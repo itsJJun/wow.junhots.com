@@ -47,7 +47,7 @@ h1 { font-size: clamp(23px, 4.4vw, 35px); color: var(--gold); line-height: 1.1; 
 .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
 
 /* Sticky level bar */
-.bar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); margin: 0; padding: 6px 0; display: grid; gap: 5px; }
+.bar { position: sticky; top: 0; z-index: 20; background: var(--bg); box-shadow: -2px 0 0 var(--bg), 2px 0 0 var(--bg); border-bottom: 1px solid var(--line); margin: 0; padding: 6px 0; display: grid; gap: 5px; }
 .bar-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bar label { font-weight: 700; }
 .stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -99,7 +99,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .bands { display: grid; gap: 6px; }
 .band { display: grid; grid-template-columns: 79px 1fr; gap: 9px; align-items: start; padding: 7px 9px; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; text-align: left; color: inherit; font: inherit; width: 100%; }
 .band.current { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.band.past { opacity: .55; }
+.band.past { opacity: .75; }
 .band .lv { font-family: var(--display); color: var(--gold); font-size: 18px; line-height: 1.1; }
 .band .lv small { display: block; font-family: var(--body); font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
 .band .strip { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-bottom: 4px; }
@@ -114,7 +114,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .dun span { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }
 .dun.now { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .dun.now span { color: var(--gold); }
-.dun.past { opacity: .45; }
+.dun.past { opacity: .75; }
 
 /* Talent trees */
 .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -158,6 +158,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .e60-vs .bar60.dv i { inset: 0 auto 0 auto; border-radius: 0; }
 .e60-vs .bar60.dv::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--ink); opacity: .6; }
 .e60-vs .val { font-weight: 700; white-space: nowrap; color: var(--c); font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .e60-vs .val { color: color-mix(in srgb, var(--c) 60%, var(--ink)); }
+:root[data-theme="light"] :is(.band, .dun, .tr, .drow, .wand).past, :root[data-theme="light"] .step.done { opacity: .9; }
 .e60-vs p { grid-column: 1 / -1; color: var(--muted); }
 .unv { display: inline-block; font: 700 10px var(--body); color: var(--gold); border: 1px dashed var(--gold); border-radius: 4px; padding: 0 3px; margin-left: 3px; vertical-align: 1px; cursor: help; }
 .tile.skip img { opacity: .55; }
@@ -165,14 +167,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 /* Level road */
 .road { display: grid; grid-template-columns: repeat(51, 1fr); gap: 2px; }
 .road button { height: 25px; border: 0; padding: 0; border-radius: 3px; background: var(--c); cursor: pointer; }
+@media (pointer: coarse), (max-width: 560px) { html.ws-site .road button { height: 40px; min-width: 0; } }   /* at 40 px wide each step lay over the next five */
 .road button.future { opacity: .22; }
 .road button.now { outline: 2px solid var(--gold); outline-offset: 1px; }
 .ticks { display: grid; grid-template-columns: repeat(51, 1fr); font-size: 11px; color: var(--muted); }
 .ticks span { grid-column: span 10; }
 .ticks span:last-child { grid-column: span 1; text-align: right; }
 .steps { display: grid; gap: 4px; }
-.step { display: grid; grid-template-columns: 67px 34px 1fr auto; gap: 7px; align-items: center; padding: 5px 7px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--c); cursor: pointer; }
-.step.done { opacity: .5; }
+.past-rows > summary { cursor: pointer; width: fit-content; padding: 6px 8px; font-size: 13px; color: var(--muted); } .past-rows > summary:hover { color: var(--ink); }
+.past-rows { grid-column: 1 / -1; } .past-rows > div { display: grid; gap: 4px; } .wands .past-rows > div { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 6px; }
+.step { display: grid; grid-template-columns: 67px 34px 1fr auto; gap: 10px; align-items: center; padding: 5px 7px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--c); cursor: pointer; }
+.step.done { opacity: .75; }
 .step.current { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .step .lv { font-weight: 700; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .step h3 { font-size: 14px; }
@@ -180,7 +185,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .pips { display: flex; gap: 2px; }
 .pip { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--c); }
 .pip.on { background: var(--c); }
-.status { font-size: 11px; font-weight: 700; padding: 2px 5px; border-radius: 4px; background: var(--gold); color: var(--on-accent); margin-left: 4px; vertical-align: 2px; }
+.status { font-size: 12px; font-weight: 700; color: var(--gold); margin-left: 6px; }
 
 /* Cards rows */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(189px, 100%), 1fr)); gap: 7px; }
@@ -194,11 +199,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .trainer { display: grid; gap: 4px; }
 .tr { display: grid; grid-template-columns: 55px 1fr; gap: 7px; align-items: center; padding: 5px 7px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
 .tr.next { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.tr.past { opacity: .5; }
+.tr.past { opacity: .75; }
 .tr .lv { font-family: var(--display); color: var(--gold); font-size: 18px; text-align: center; }
 
 ul.tips { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-ul.tips li { display: grid; grid-template-columns: 34px 1fr; gap: 7px; align-items: center; }
+ul.tips li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
 .note { border-left: 4px solid var(--fel); background: color-mix(in srgb, var(--good) 10%, var(--panel)); padding: 7px 9px; border-radius: 0 8px 8px 0; font-size: 13px; }
 footer { font-size: 11px; color: var(--muted); display: grid; gap: 4px; }
 
@@ -217,7 +222,7 @@ footer { font-size: 11px; color: var(--muted); display: grid; gap: 4px; }
   .step { grid-template-columns: 34px 1fr; }
   .step .lv { grid-column: 1 / -1; }
   .step .pips { display: none; }
-  .road button { height: 20px; }
+  .road { gap: 1px; } .road button { border-radius: 2px; }
   .rot-step { width: 64px; }
   header.hero { align-items: flex-start; }
   .hero-icons img { width: 40px; height: 40px; }
@@ -246,7 +251,7 @@ nav.tabs button[aria-selected="true"] img { filter: none; }
 .drow b { font-weight: 600; }
 .drow.now { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--line)) inset; }
 .drow.now b { color: var(--gold); }
-.drow.past { opacity: .4; }
+.drow.past { opacity: .75; }
 .drow .rng { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .drow.now .rng { color: var(--gold); font-weight: 700; }
 .track { position: relative; height: 16px; background: var(--sunken); border-radius: 4px; }
@@ -261,21 +266,21 @@ nav.tabs button[aria-selected="true"] img { filter: none; }
 
 /* Wands */
 .wands { display: grid; gap: 4px; }
-.wand { display: grid; grid-template-columns: 40px 34px 1fr auto; gap: 7px; align-items: center; padding: 5px 7px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+.wand { display: grid; grid-template-columns: 40px 34px 1fr auto; gap: 10px; align-items: center; padding: 5px 7px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
 .wand .lv { font-family: var(--display); color: var(--gold); font-size: 18px; text-align: center; }
 .wand h3 { font-size: 14px; }
 .wand p { font-size: 11px; color: var(--muted); }
-.wand .why { font-size: 12px; color: var(--ink); text-align: right; max-width: 240px; }
+.wand .why { font-size: 12px; color: var(--ink); text-align: right; }
 .wand.cur { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
-.wand.past { opacity: .45; }
+.wand.past { opacity: .75; }
 .q2 { color: var(--q2); } .q3 { color: var(--q3); } .q4 { color: var(--q4); }
 .star { color: var(--gold); }
-.pill { font-size: 11px; font-weight: 700; padding: 2px 5px; border-radius: 4px; background: var(--gold); color: var(--on-accent); margin-left: 4px; vertical-align: 2px; }
-.pill.next { background: transparent; color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.pill { font-size: 12px; font-weight: 700; color: var(--gold); margin-left: 6px; }
+.pill.next { color: var(--muted); }
 
 /* Stats */
 .stats { display: grid; gap: 4px; }
-.stat { display: grid; grid-template-columns: 29px 34px 1fr; gap: 7px; align-items: center; padding: 5px 7px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+.stat { display: grid; grid-template-columns: 29px 34px 1fr; gap: 10px; align-items: center; padding: 5px 7px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
 .stat .no { font-family: var(--display); font-size: 19px; color: var(--gold); text-align: center; }
 .stat:nth-child(n+4) .no { color: var(--muted); }
 .stat h3 { font-size: 14px; }
@@ -292,9 +297,9 @@ nav.tabs button[aria-selected="true"] img { filter: none; }
 .box > h3 { font-size: 13px; color: var(--gold); }
 .box > p { font-size: 12px; color: var(--muted); }
 .items { display: grid; gap: 5px; }
-.item { display: grid; grid-template-columns: 24px 1fr; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.item { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
 .item b { color: var(--ink); font-weight: 600; }
-.badge { font-size: 11px; font-weight: 700; padding: 2px 4px; border-radius: 4px; background: var(--fel); color: var(--on-good); margin-left: 2px; vertical-align: 1px; }
+.badge { font-size: 12px; font-weight: 700; color: var(--good, var(--fel)); margin-left: 4px; }
 .mini .badge { justify-self: start; }
 
 /* Spell power bars */
@@ -322,8 +327,8 @@ nav.tabs button[aria-selected="true"] img { filter: none; }
   .drow .track { grid-column: 1 / -1; grid-row: 2; }
   .dscale > :first-child, .dscale > :last-child { display: none; }
   .dscale { grid-template-columns: 1fr; }
-  .wand { grid-template-columns: 34px 34px 1fr; }
-  .wand .why { grid-column: 1 / -1; text-align: left; max-width: none; }
+  .wand { grid-template-columns: 30px 34px 1fr; }
+  .wand .why { grid-column: 3; text-align: left; margin-top: -4px; }
   .spr { grid-template-columns: 120px 1fr 45px; gap: 5px; }
   .nav-label { display: none; }
 }
@@ -390,7 +395,7 @@ input, select, textarea { color-scheme: inherit; }
 
 /* wand and stat lists: two columns of short rows instead of one wide row with a gap in the middle */
 .wands, .stats { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 6px; }
-.wand .why { max-width: 190px; font-size: 11.5px; }
+@media (min-width: 561px) { .wand .why { max-width: 190px; font-size: 11.5px; } }
 .milestone { background: color-mix(in srgb, var(--accent) 9%, var(--panel)) !important; }
 .now { align-items: stretch; }
 .tree { background: var(--raised) !important; }
@@ -1255,12 +1260,23 @@ const STAVES = [
   ['inv_staff_10', 'Spine of the Devourer', 'City of Dalaran'],
   ['inv_wand_04', 'Illusionary Rod', 'Arcanist Doan, Scarlet Monastery: Library']
 ];
+// the row for your level comes first: three or more rows below it fold into one line (as on the other class guides)
+function foldPast(box, rows, n, word) {
+  let d = box.querySelector(':scope > details');
+  if (!d) { d = document.createElement('details'); d.className = 'past-rows'; d.innerHTML = '<summary></summary><div></div>'; }
+  n = n < 3 ? 0 : n;
+  d.firstChild.textContent = n + ' earlier ' + word + 's'; d.hidden = !n;
+  d.lastChild.append(...rows.slice(0, n)); box.append(d, ...rows.slice(n));
+}
 const wandIdx = l => { let i = -1; WANDS.forEach((w, k) => { if (w[0] <= l) i = k; }); return i; };
+let wandsOpen = false;
 function renderWands() {
   const ci = wandIdx(L);
   document.getElementById('staffRows').innerHTML = STAVES.map(([ic, n, src]) => `<div class="item">${img(ic, 's')}<span><b>${n}</b>: ${src}</span></div>`).join('');
   document.getElementById('wandRows').innerHTML = WANDS.map(([lv, n, ic, q, src, why, star], k) => `<div class="wand ${k === ci ? 'cur' : ''} ${k < ci ? 'past' : ''}" ${tipAttrs(n, 'Wand · level ' + lv, why, src)}>
     <div class="lv">${lv}</div>${img(ic, 'm')}<div><h3 class="q${q}">${n}${star ? ' <span class="star" aria-label="worth going out of your way for">★</span>' : ''}${k === ci ? '<span class="pill">Best now</span>' : k === ci + 1 ? '<span class="pill next">Next</span>' : ''}</h3><p>${src}</p></div><div class="why">${why}</div></div>`).join('');
+  const box = document.getElementById('wandRows'); foldPast(box, [...box.querySelectorAll('.wand')], ci, 'wand');
+  box.firstChild.open = wandsOpen; box.firstChild.ontoggle = e => { wandsOpen = e.target.open; };
 }
 const STATS = [
   ['spell_shadow_shadowpower', 'Spell Power', 'Your strongest stat. It raises the damage of almost all your spells, and on Forever it shows up even on low-level gear. Take it on every piece you can.'],
@@ -1628,6 +1644,7 @@ function renderRoad() {
     s.classList.toggle('done', p.to < L); s.classList.toggle('current', cur);
     s.querySelector('.status').hidden = !cur;
   });
+  foldPast(document.getElementById('steps'), [...document.querySelectorAll('.step')], PLAN.filter(p => p.to < L).length, 'step');
 }
 
 function renderStatic() {

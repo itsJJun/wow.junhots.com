@@ -914,7 +914,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div id="quests" class="ql2"></div>
 </section>
 
-<footer>Bosses, drops, quests and boss spots: the Dungeon Journal addon (by Exehn). Lower Blackrock Spire's boss spots and the map file list: <a href="https://github.com/openmap-world/openmap" target="_blank" rel="noopener">OpenMap</a> (MIT license). Maps and boss pictures: Blizzard's own dungeon maps and Dungeon Journal portraits, from the game's files. The nine new Forever dungeons have no map in the game: those pictures are the ground itself, seen from above. Upgrades for your spec: the same scoring as the <a href="/level-route/">Level 1-60 route</a> and Gear upgrades.</footer>
+<footer>Bosses, drops, quests and boss spots: the Dungeon Journal addon (by Exehn). Lower Blackrock Spire's boss spots and the map file list: <a href="https://github.com/openmap-world/openmap" target="_blank" rel="noopener">OpenMap</a> (MIT license). Maps and boss pictures: Blizzard's own dungeon maps and Dungeon Journal portraits, from the game's files. The nine new Forever dungeons have no map in the game: those pictures are the ground itself, seen from above, and the four boss spots in City of Dalaran come from <a href="https://github.com/Questie/Questie" target="_blank" rel="noopener">Questie</a> (GPL). Upgrades for your spec: the same scoring as the <a href="/level-route/">Level 1-60 route</a> and Gear upgrades.</footer>
 </div>
 <script>
 /* Dungeon map with numbered boss spots. Shared by the Dungeons page and the Level route (both inline this file).
@@ -929,8 +929,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   };
   window.DGMap = function (el, d, base, opt) {
     opt = opt || {};
-    var nums = DGNum(d), fl = d.fl && d.fl.length ? d.fl : d.ov ? [].concat(d.ov) : [], sel = -1;   // ov: the ground seen from above, no boss spots known
-    var cur = Math.max(0, (d.b.filter(function (b) { return b.p; })[0] || { p: [1] }).p[0] - 1);   // open on the first boss's floor
+    var nums = DGNum(d), fl = d.fl && d.fl.length ? d.fl : d.ov ? [].concat(d.ov) : [], sel = -1;   // ov: the ground seen from above, few boss spots known
+    var cur = d.ov ? 0 : Math.max(0, (d.b.filter(function (b) { return b.p; })[0] || { p: [1] }).p[0] - 1);   // open on the first boss's floor (a new dungeon: where you come in)
     if (!fl.length) { el.innerHTML = ''; return { show: function () {} }; }
     var floorOf = function (i) { var b = d.b[i]; return b && b.p ? b.p[0] - 1 : -1; };
     function draw() {
@@ -954,12 +954,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       });
       (f.pl || []).forEach(function (p) { h.push('<span class="dgm-pl" style="left:' + p[0] * 100 + '%;top:' + p[1] * 100 + '%">' + esc(p[2]) + '</span>'); });
       h.push('</div>' + (f.nt ? '<p class="dgm-nt">' + esc(f.nt) + '</p>' : ''));
-      el.innerHTML = h.join(''); label(); names();
+      el.innerHTML = h.join(''); names();
     }
-    // names of places: each stays inside the map and off the others (a little to the side when two meet; no room at all: that one is left out)
+    // names of places: each stays inside the map and off the others and the boss numbers and the picked boss's name (a little to the side when two meet; no room at all: that one is left out)
     function names() {
       var m = el.querySelector('.dgm-map'), W = m && m.clientWidth, H = m && m.clientHeight; if (!W) return;
-      var done = [].map.call(m.querySelectorAll('.dgm-in'), function (e) { return [parseFloat(e.style.left) * W / 100, parseFloat(e.style.top) * H / 100, e.offsetWidth + 6, e.offsetHeight + 4]; });
+      var done = [].map.call(m.querySelectorAll('.dgm-in, .dgm-pin'), function (e) { return [parseFloat(e.style.left) * W / 100, parseFloat(e.style.top) * H / 100, e.offsetWidth + 6, e.offsetHeight + 4]; }), picked = label(); if (picked) done.push(picked);
       [].forEach.call(m.querySelectorAll('.dgm-pl'), function (q) {
         q.style.visibility = '';
         var w = q.offsetWidth + 6, h = q.offsetHeight + 2, x0 = parseFloat(q.style.left) * W / 100, y0 = parseFloat(q.style.top) * H / 100, x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x0));
@@ -976,9 +976,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var m = el.querySelector('.dgm-map'), p = m && m.querySelector('.dgm-pin.sel'); if (!p || !m.clientWidth) return;
       var W = m.clientWidth, H = m.clientHeight, a = getComputedStyle(p, '::after'), w = parseFloat(a.width) + 14, h = parseFloat(a.height) + 6, at = function (q) { return [parseFloat(q.style.left) * W / 100, parseFloat(q.style.top) * H / 100]; };
       if (!(w > 14)) return;
-      var c = at(p), half = p.offsetHeight / 2, x = Math.max(4 + w / 2, Math.min(W - 4 - w / 2, c[0])), others = [].slice.call(m.querySelectorAll('.dgm-pin')).filter(function (q) { return q !== p; }).map(at);
-      var hits = function (top) { return (top < 0 || top + h > H ? 9 : 0) + others.filter(function (o) { return Math.abs(o[0] - x) < w / 2 + half && o[1] > top - half && o[1] < top + h + half; }).length; };
-      p.style.setProperty('--dx', (x - c[0]) + 'px'); p.classList.toggle('lb', hits(c[1] + half + 5) < hits(c[1] - half - 5 - h));
+      var c = at(p), half = p.offsetHeight / 2, others = [].slice.call(m.querySelectorAll('.dgm-pin, .dgm-in')).filter(function (q) { return q !== p; }).map(function (q) { return at(q).concat(q.offsetWidth / 2, q.offsetHeight / 2); });
+      var best = null;   // a little to the side when another number is in the way
+      [0, -.2, .2, -.4, .4].forEach(function (k) { [0, 1].forEach(function (lb) {
+        var x = Math.max(4 + w / 2, Math.min(W - 4 - w / 2, c[0] + k * w)), top = lb ? c[1] + half + 5 : c[1] - half - 5 - h;
+        var n = (top < 0 || top + h > H ? 9 : 0) + others.filter(function (o) { return Math.abs(o[0] - x) < w / 2 + o[2] && o[1] + o[3] > top && o[1] - o[3] < top + h; }).length;
+        if (!best || n < best[0]) best = [n, x, lb, top + h / 2];
+      }); });
+      p.style.setProperty('--dx', (best[1] - c[0]) + 'px'); p.classList.toggle('lb', !!best[2]); return [best[1], best[3], w, h];
     }
     el.addEventListener('click', function (e) {
       var t = e.target.closest('[data-fl]');
@@ -1146,7 +1151,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (l) tags.push('<a class="go" href="/level-route/#dun=' + encodeURIComponent(d.n) + '" title="Opens your route at this dungeon">' + (l[4] ? '✓ Done on your route' : 'Your route: stop ' + l[2] + (l[3] ? ', level ' + l[3] : '') + ' ›') + '</a>');
     else if (r) tags.push('<a class="go" href="/level-route/#dun=' + encodeURIComponent(d.n) + '">On your route at level ' + Math.floor(r.lv) + ' ›</a>');
     $('dhead').innerHTML = '<img class="dico" src="' + icon(d.ic) + '" alt="">' +
-      '<div><div class="dname" role="heading" aria-level="2">' + esc(d.n) + '</div><p class="muted">Level ' + d.lv[0] + '-' + d.lv[1] + ' · ' + esc(d.z) + ' · ' + nb + '\u00a0bosses' + (d.fl.length > 1 ? ' · ' + d.fl.length + ' floors' : '') + '</p></div>' +
+      '<div><div class="dname" role="heading" aria-level="2">' + esc(d.n) + '</div><p class="muted">Level ' + d.lv[0] + '-' + d.lv[1] + ' · ' + esc(d.z) + ' · ' + nb + '\u00a0bosses' + (d.fl.length > 1 ? ' · ' + d.fl.length + '\u00a0floors' : '') + '</p></div>' +
       '<div class="dtags">' + tags.join('') + '</div>' + (d.tx ? '<p class="lead2" style="flex-basis:100%">' + esc(d.tx) + '</p>' : '');
     if ($('backBtn')) $('backBtn').onclick = function () { history.back(); };
     var spec = specLabel($('spec').value) + ' ' + $('cls').value;
@@ -1211,7 +1216,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var hasPt = d.b.some(function (b) { return b.pt; });
     var pic = function (b) { return !hasPt ? '' : b.pt ? '<img class="bp" src="/dungeons/boss/' + b.pt + '.webp" alt="" width="64" height="32" loading="lazy">'
       : '<span class="bp" aria-hidden="true"></span>'; };
-    $('bossSum').textContent = d.fl.length ? '' : d.ov ? 'not marked on the map yet' : 'no map yet for this Forever dungeon';
+    $('bossSum').textContent = d.fl.length ? '' : d.ov ? (function (k, n) { return k ? k + ' of ' + n + ' marked on the map' : 'not marked on the map yet'; })(d.b.filter(function (b) { return b.p; }).length, d.b.filter(function (b) { return !b.tr; }).length) : 'no map yet for this Forever dungeon';
     $('bosses').innerHTML = d.b.map(function (b, i) {
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
       var wn = b.l.filter(function (x) { return needOf(x[0]); }).length;

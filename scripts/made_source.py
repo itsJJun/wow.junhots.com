@@ -68,7 +68,7 @@ def main(write):
         if i[0] == '*': continue
         if i[0] == '+':   # only where nothing else is known, and only with things this world has
             m = next((l for l in m if all(str(a) in item for a, n in l)), None); x = item.get(i[1:])
-            if m and x and '(DND)' not in x['n'] and 'Azzinoth' not in x['n'] and not set(x.get('src') or {}) - {'pt'}:
+            if m and x and not x.get('sod') and '(DND)' not in x['n'] and 'Azzinoth' not in x['n'] and not set(x.get('src') or {}) - {'pt'}:
                 want[i[1:]] = ({'pt': [card(*r) for r in m]}, {}, None, 4)
                 for a, n in m: into.setdefault(str(a), []).append(card(i[1:]))
             continue
