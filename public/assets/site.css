@@ -1174,6 +1174,9 @@ html.ws-site #tiles .tile .d { white-space: normal; line-height: 1.35; }   /* (t
   /* the Enchants table (its head stays, so only the end fades) and, where they scroll on their own, the Level route's steps and the World map's side */
   html.ws-site .tablebox::after { content: ""; display: block; position: sticky; bottom: 0; z-index: 1; height: 28px; margin-top: -28px; pointer-events: none; opacity: 0;
     background: linear-gradient(to top, var(--panel), transparent); animation: ws-edge-in linear reverse both; animation-timeline: scroll(); animation-range: calc(100% - 28px) 100%; }
+  /* the search's results */
+  .ws-sres::after { content: ""; display: block; position: sticky; bottom: -8px; z-index: 1; height: 28px; margin: -28px 0 0; pointer-events: none; opacity: 0;
+    background: linear-gradient(to top, #0d0b09, transparent); animation: ws-edge-in linear reverse both; animation-timeline: scroll(); animation-range: calc(100% - 28px) 100%; }
   @media (min-width: 961px) {
     html.ws-site :is(#side.side, .wm-side)::before, html.ws-site :is(#side.side, .wm-side)::after { content: ""; position: sticky; z-index: 3; height: 28px; pointer-events: none; opacity: 0;
       background: linear-gradient(to bottom, var(--bg), transparent); animation: ws-edge-in linear both; animation-timeline: scroll(); }

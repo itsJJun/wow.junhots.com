@@ -294,7 +294,7 @@
       var needs = r[7] && r[7].length ? '<span class="hq-cneed">Also needs ' + r[7].map(function (p) { return '<a href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>'; }).join(' and ') + '</span>' : '';
       return '<li class="' + cls2 + '"><b class="hq-disc">' + (d ? TICK : st + letter) + '</b><div class="hq-cb"><span class="hq-tcl">' + name + tags + '</span><span class="hq-cm">' + meta + '</span>' + needs + '</div></li>';
     }).join('');
-    var sub = rows.length + ' quests' + (GAME ? ' · ' + nDone + ' done' : '') + (stepN && Object.keys(stepN).some(function (k) { return stepN[k] > 1; }) ? ' · same number = any order' : '');
+    var sub = rows.length + (rows.length === 1 ? ' quest' : ' quests') + (GAME ? ' · ' + nDone + ' done' : '') + (stepN && Object.keys(stepN).some(function (k) { return stepN[k] > 1; }) ? ' · same number = any order' : '');
     var more = function (n, w) { return n ? '<li class="hq-cmore ' + w + '"><button type="button" data-chall>' + n + (w === 'up' ? ' earlier' : ' later') + ' quest' + (n > 1 ? 's' : '') + '</button></li>' : ''; };
     return '<div class="hq-chainbox">' + head(sub) + '<ol class="hq-chl' + (long ? ' clip' : '') + '" id="hqChain">' + (long ? more(lo, 'up') : '') + li + (long ? more(rows.length - hi, 'down') : '') + '</ol>' +
       (long ? '<button type="button" class="hq-call" data-chall>Show all ' + rows.length + ' quests</button>' : '') + '</div>';
