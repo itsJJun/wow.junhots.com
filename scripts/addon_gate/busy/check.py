@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.dont_write_bytecode = True
 from busy import judge
-from first_login.check import known_faults
+from first_login.check import known_faults, no_quests
 
 KNOWN = os.environ.get('JUNHOTS_BUSY_KNOWN') or '/mnt/project-files/addon-gate/tools/busy/known.txt'
 SCREENS = {'1365x768': '1080p/1440p', '2100x1181': '1080p at 65%', '1187x668': '1080p at 115%',
@@ -101,6 +101,8 @@ def wrong_screens(known):
 
 def gate(rep, set_dir, name, walks=None):
     """gate.py's view: what involves the addon under test, by name or as the one who has to fix it."""
+    if no_quests():
+        return rep.err('busy moments: ' + no_quests())
     walks = walks or (WALKS if name in GUIDES else WALKS[:1])
     known, late, bad = known_faults(set_dir, KNOWN)
     for ln in bad + wrong_screens(known):
@@ -129,6 +131,8 @@ def due(who):
 
 
 def main():
+    if no_quests():
+        sys.exit('FAIL ' + no_quests())
     set_dir, walks = sys.argv[1], sys.argv[2:] or WALKS
     known, late, wrong = known_faults(set_dir, KNOWN)
     wrong += wrong_screens(known)

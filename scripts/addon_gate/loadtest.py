@@ -353,25 +353,33 @@ widgetMT = { __index = function(t, k)
 end }
 GAME.frames = frames
 -- ---------- running a script, timed ----------
-local okp, prof = pcall(require, "jit.profile"); if not okp then prof = nil end
+-- (where the time goes: the three innermost lines of Lua, taken each 10000 steps. Not jit.profile: started and stopped around every
+-- run, the LuaJIT in lupa 2.9 crashes now and then, because a timer signal that comes while it stops finds its state gone, 23 Dec)
+local function here()
+  local k, n, lv = "", 0, 3
+  while n < 3 do
+    local i = debug.getinfo(lv, "Sl"); if not i then break end
+    if i.currentline > 0 and i.source:find("/AddOns/", 1, true) then k = k .. i.source:gsub("^@", "") .. ":" .. i.currentline .. ";"; n = n + 1 end
+    lv = lv + 1
+  end
+  return k
+end
 GAME.abortS, GAME.worldBudget = 3, 50
 function GAME.Run(what, f, ...)
   local samples, world = nil, GAME.phase ~= nil
   if world then
-    -- in the world pass: sample where the time goes (1 ms)
-    samples = {}
-    if prof then prof.start("i1", function(th, n) local k = prof.dumpstack(th, "l;", 3); samples[k] = (samples[k] or 0) + n end) end
+    samples = {}   -- in the world pass: where the time goes
   end
   -- a run that never ends must not hang the gate: stop it (3 s in the world, 10 s at login; the game would be frozen)
   local tA, lim = clock(), world and GAME.abortS or 10
   debug.sethook(function()
+    if samples then local k = here(); samples[k] = (samples[k] or 0) + 1 end
     if clock() - tA > lim then debug.sethook(); error("gate-abort: still running after " .. lim .. " s") end
   end, "", 10000)
   local t0 = clock()
   local ok, err = xpcall(f, debug.traceback, ...)
   local ms = (clock() - t0) * 1000
   debug.sethook()
-  if world and prof then prof.stop() end
   local r = { what = what, ms = ms, phase = GAME.phase, addon = GAME.current }
   if samples and ms > GAME.worldBudget then
     local top = {}
