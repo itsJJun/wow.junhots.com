@@ -57,7 +57,7 @@ def faults(d):
             if b.get('host') == 'WorldMapFrame': continue   # (the map's own key names the quests it draws)
             for t in {clean(x) for x in b['words'].split(' | ')}:
                 if len(t) > 11 and re.search('[A-Za-z]{4}', t): said.setdefault(t, set()).add(b['owner'])
-        for t, o in said.items():
+        for t, o in sorted(said.items()):
             if len(o) > 1: add('twice', *sorted(o), text=t)
     return out
 def table(files):
