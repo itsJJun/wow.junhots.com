@@ -231,7 +231,7 @@ html.ws-site[data-theme="light"] .hd-la.q1t, html.ws-site[data-theme="light"] .h
 #hdPrice:empty { display: none; }
 .hd-from { margin-left: 12px; padding-left: 14px; border-left: 1px solid var(--hrule); }
 .hd-mk { flex: none; min-width: 64px; text-align: right; font-size: 12.5px; } .hd-mk:empty { display: none; }
-@media (max-width: 760px) { .hd-drop .hd-lvt { display: none; } }
+@media (max-width: 760px) { .hd-drop .hd-lvt, .hd-boss .hd-lvt, .hd-boss .hd-pc i { display: none; } .hd-boss .hd-rows .hd-pc, .hd-boss .hd-rows .hd-pc.none { min-width: 40px; } .hd-boss .hd-pc:has(> i) { grid-template-columns: minmax(40px, auto); } }
 /* board review 5 Dec: columns never overflow, the game's own tooltip look, plain words for Classic numbers, make it yourself */
 .hd-grid > .hd-box, .hd-box > * { min-width: 0; }
 .hd-rows li { overflow: hidden; }
@@ -466,3 +466,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 .hd-pc:has(> i) { display: inline-grid; grid-template-columns: 34px minmax(40px, auto); min-width: 0; text-align: right; } @media (max-width: 760px) { .hd-pc:has(> i) { grid-template-columns: 22px minmax(40px, auto); width: auto; } }
 .hd-cost .hd-profit { margin-inline: -10px; }
 .hd-rows .hd-pc.none { min-width: 80px; } @media (max-width: 760px) { .hd-rows .hd-pc.none { min-width: 68px; } }  /* no chance known: the place still ends where the others' places end */
+.hq-q.hd-gone { color: var(--hink); }   /* the only news on the page of an item that is not in WoW Forever */

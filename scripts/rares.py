@@ -108,7 +108,9 @@ def main():
         if best: near[best[1]['s']] = [best[1]['n'], best[1]['ic']]
     out.sort(key=lambda r: (r[2], r[1]))
     os.makedirs(os.path.join(PUB, 'rares/data'), exist_ok=True)
-    json.dump({'r': out, 'z': zones, 'i': items, 'd': near}, open(os.path.join(PUB, 'rares/data/rares.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+    res = {'r': out, 'z': zones, 'i': items, 'd': near}
+    import season_items; season_items.rares(res)   # no runes of Season of Discovery
+    json.dump(res, open(os.path.join(PUB, 'rares/data/rares.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
     print('rares:', len(out), 'in', len(zones), 'zones;', sum(r[5] for r in out), 'new; not on a map:', len(skipped))
 
 

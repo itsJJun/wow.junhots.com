@@ -2,6 +2,46 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Class guides open at your level",
+    "text": "The weapon and talent lists started at level 2 and 10, so at 60 the row you need was at the very end. Now the row for your level is first and the earlier ones are one tap away. The same on the Warlock guide.",
+    "link": "/hunter-guide/?l=60#gear",
+    "linkText": "See the Hunter guide"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Class guides: weapon lists and stats from the newest item scores",
+    "text": "The eight class guides still had an older copy of our item scores. The best weapon for each level and what a stat is worth now come from the same scores as Items and Gear upgrades. Rows below your level are easier to read, and on a phone a weapon's numbers stand under its name.",
+    "link": "/hunter-guide/?l=60#gear",
+    "linkText": "See the Hunter guide"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "City of Dalaran: four bosses on the map",
+    "text": "Fel Ancient, Mana Devourer, Arcanic Enigma and Lyn the Ignored are marked on the map, and the city's places have their names from the game's files. Arcanic Enigma is the Mana Elemental that the quest Power Overwhelming asks for, and its row now says so. Two bosses that were missing from Dungeons are there too: Highland Horror in Excavation Site: Wetlands and King Op, a rare gorilla in Shaper's Terrace.",
+    "link": "/dungeons/#city-of-dalaran",
+    "linkText": "See City of Dalaran"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Item pages name each boss once, and where it is",
+    "text": "A dungeon boss stood in two lists next to each other on about 1,200 item pages. Now each stands once, with its level, its chance and a link to its dungeon. 171 monsters of the nine new Forever dungeons had no place or only the zone outside; they now say their dungeon, found by the drops that only that dungeon has.",
+    "link": "/item/10788/",
+    "linkText": "See an example"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "368 things from another version of the game are no longer listed",
+    "text": "The game's files still hold Season of Discovery's 269 runes and 99 \"Waylaid Supplies\". WoW Forever has no runes, and has Waylaid Crates instead of the supplies, so they are gone from Items, the search and the loot of rares. The Rune Broker and six Supply Officers left the World map of the capitals. An old link still opens and says so.",
+    "link": "/item/",
+    "linkText": "See Items"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "“The best” is the best",
     "text": "Best gear by level, Gear upgrades and jj Gear in the game now pick with one score, made new for every damage class on today's items, by leveling speed and at 60 by boss damage. A slot says the best only when nothing you can get beats it. Hunters' lists were the most wrong and are fixed: attack power on gear now counts for the bow, and a melee weapon for its stats, hardly for its swings. Goggles only an engineer can wear no longer head everyone's list. A drop that can beat the pick with luck stands beside it. Healer and tank picks are still estimates.",
     "link": "/item/?v=best",

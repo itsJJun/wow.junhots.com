@@ -127,9 +127,16 @@
     else if (nxt.length) h += '<p class="mut" style="font-size:12px">All of it: ' + coin(sum(TR(nxt[0]))) + '</p>';
     return h + '</div>';
   }
+  // the row for your level comes first: three or more rows below it fold into one line (open stays open while the level changes)
+  var OPEN = {};
+  function earlier(key, rows, n, word) {
+    if (n < 3) return rows.join('');
+    return '<details class="cg-past" data-past="' + key + '"' + (OPEN[key] ? ' open' : '') + '><summary>' + n + ' ' + word + 's</summary><div class="cg-rows">' + rows.slice(0, n).join('') + '</div></details>' + rows.slice(n).join('');
+  }
+  document.addEventListener('toggle', function (e) { var k = e.target.dataset && e.target.dataset.past; if (k) OPEN[k] = e.target.open; }, true);
   function roadAt(l) { var r = (D.road || {})[FAC] || [], c = -1; r.forEach(function (x, i) { if (x[0] <= l) c = i; }); return [r, c]; }
   function wline(x) {   // [lv, id, name, icon, q, kind, where, dps, speed, stats, slug, score]
-    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).sort(function (a, b) { return CAST ? /spl/.test(b) - /spl/.test(a) : 0; }).map(function (k) { return (x[9][k] < 0 ? '' : '+') + x[9][k] + (/Pct$/.test(k) ? '% ' : ' ') + SN[k][0]; });
+    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).sort(function (a, b) { return CAST ? /spl/.test(b) - /spl/.test(a) : 0; }).map(function (k) { return (x[9][k] < 0 ? '' : '+') + x[9][k] + (/Pct$/.test(k) ? '%\u00a0' : '\u00a0') + SN[k][0].replace(/ /g, '\u00a0'); });   // a stat never breaks in two on a phone
     if (CAST) return st.join(', ');
     return x[7].toFixed(1) + ' DPS, ' + x[8].toFixed(1) + ' speed' + (st.length ? ', ' + st.join(', ') : '');
   }
@@ -254,12 +261,12 @@
     var road = '', ticks = '';
     for (var l = 10; l <= 60; l++) { var p = byLv[l]; road += '<button type="button" data-go="' + l + '" class="' + (l > L ? 'fut' : '') + (l === L ? ' now' : '') + '" style="--c:' + TC[TAL[p.name].t] + '"' + tipA('Level ' + l, p.name + ' ' + p.rank + '/' + TAL[p.name].max, '') + ' aria-label="Level ' + l + ': ' + esc(p.name) + '"></button>'; }
     [10, 20, 30, 40, 50, 60].forEach(function (l) { ticks += '<span>' + l + '</span>'; });
-    var stepsH = D.plan.map(function (p) {
+    var stepsH = earlier('steps', D.plan.map(function (p) {
       var t = TAL[p[2]], done = p[1] < L, cur = L >= p[0] && L <= p[1], have = Math.min(p[1], Math.max(p[0] - 1, L)) - p[0] + 1, n = p[1] - p[0] + 1, pips = '';
       for (var i = 0; i < n; i++) pips += '<i class="cg-pip' + (i < have ? ' on' : '') + '"></i>';
       return '<div class="cg-st' + (done ? ' done' : '') + (cur ? ' cur' : '') + '" data-go="' + p[0] + '" style="--c:' + TC[t.t] + '"><span class="lv">' + (p[0] === p[1] ? 'Lvl ' + p[0] : 'Lvl ' + p[0] + '–' + p[1]) + '</span>' + img(t.ic, 'm') +
         '<div><h3>' + esc(p[2]) + (cur ? '<span class="cg-pill lit">Now</span>' : '') + (p[4] ? '<span class="cg-pill warn"' + tipA('Guides differ', '', D.differ[p[2]]) + '>guides differ</span>' : '') + '</h3><p>' + esc(p[3]) + '</p></div><span class="cg-pips">' + pips + '</span></div>';
-    }).join('');
+    }), D.plan.filter(function (p) { return p[1] < L; }).length, 'earlier step');
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('ability_marksmanship', '') + 'Talents at level ' + L + '</h2><span class="mut">' + esc(D.spec.name) + ' ' + esc(D.spec.split) + ' · ' + sp.join(' / ') + ' now</span></div>' +
       '<div class="cg-trees">' + trees + '</div><div><div class="cg-road">' + road + '</div><div class="cg-ticks">' + ticks + '</div></div><div class="cg-steps">' + stepsH + '</div>';
     el.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { setL(+b.dataset.go); }; });
@@ -278,7 +285,7 @@
     var ranks = ['bite', 'claw', 'dash', 'dive'].map(function (k) {
       var a = AB[k]; if (!a) return ''; var cur = petRank(k, L).c;
       return '<div class="cg-tr"><span class="lv">' + img(a[2], 'm') + '</span><div><h3>' + esc(a[1]) + '</h3><div class="cg-chips" style="margin-top:3px">' + a[3].map(function (r, i) {
-        var t = teacher(r); return '<span' + (!t ? ' style="opacity:.4;border-style:dashed"' : i === cur ? ' style="border-color:var(--gold)"' : r[0] > L ? ' style="opacity:.55"' : '') + tipA(a[1] + ' ' + (i + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ')' : 'No beast in our beast list knows this rank.') + '>' + (i + 1) + ' <em>lvl ' + r[0] + '</em></span>';
+        var t = teacher(r); return '<span class="rkn' + (!t ? ' no' : i === cur ? ' cur' : r[0] > L ? ' lat' : '') + '"' + tipA(a[1] + ' ' + (i + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ')' : 'No beast in our beast list knows this rank.') + '>' + (i + 1) + ' <em>lvl ' + r[0] + '</em></span>';
       }).join('') + '</div></div></div>';
     }).join('');
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('ability_hunter_beasttaming', '') + 'Your pet</h2><a class="mut" href="/hunter-pets/">Every tameable beast and where it is →</a></div>' +
@@ -289,10 +296,10 @@
   // ---------------------------------------------------------------- Gear
   function drawGear() {
     var rc = roadAt(L), r = rc[0], c = rc[1], w = weightsAt(L), base = (spellW(w) && w.splpwr) || w.rgdatkpwr || w.atkpwr || 1, unit = spellW(w) ? 'spell power' : (w.rgdatkpwr ? 'ranged ' : '') + 'attack power', el = document.getElementById('cg-gear');
-    var rows = r.map(function (x, i) {
+    var rows = earlier('road', r.map(function (x, i) {
       return '<div class="cg-r' + (i === c ? ' cur' : i < c ? ' past' : '') + '"><span class="lv">' + x[0] + '</span>' + img(x[3], 'm') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a>' +
         (i === c ? '<span class="cg-pill lit">Best now</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + esc(x[5]) + ': ' + esc(x[6]) + '</p></div><div class="x">' + (CAST ? esc(wline(x).split(', ')[0]) + '<small>' + esc(wline(x).split(', ').slice(1).join(', ')) : x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', '))) + '</small></div></div>';
-    }).join('');
+    }), Math.max(c, 0), 'earlier weapon');
     var pts = ['agi', 'str', 'sta', 'int', 'spi'].concat(spellW(w) ? ['manargn'] : []).filter(function (k) { return w[k] > 0.05; }).sort(function (a, b) { return w[b] - w[a]; });
     var pct = ['hitPct', 'critPct'].filter(function (k) { return w[k]; }).sort(function (a, b) { return w[b] - w[a]; });
     var mx = Math.max.apply(null, pts.map(function (k) { return w[k]; }));
