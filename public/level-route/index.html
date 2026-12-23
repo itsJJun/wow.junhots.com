@@ -2290,6 +2290,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // turn-in, if they still give XP there. "Leave out" (lr.logoff) keeps one off.
   var ORDER = null, LOGST = {}, LOGKEEP = {}, OWX = {}, LOGAT = {};   // (OWX: route step -> quests from your log to get there too)
   var LOGRUN = false;   // this draw has put the lines from your log ahead already
+  var LRMISS = false;   // (the trip lacks an objective only behind you, seen on a pass before that)
   var logOff = function () { return (ls.get('lr.logoff') || '').split(',').filter(Boolean).map(Number); };
   function addLogSteps() {
     LOGRUN = true;
@@ -3594,10 +3595,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // Western Plaguelands: its part no longer made a trip of its own, the trip went to other parts only)
     // (only once the lines from your log are put ahead, addLogSteps, and it got none there: before that every such quest looks
     // the same, and all of them landed on the trip back in place of their line ahead, CI 22 Dec, Orc Shaman 38)
-    if (LOGRUN) { var hA = hereStop.rows[0].n, tiA = {}, doA = {}, doB = {};
+    LRMISS = false; if (logQ.size) { var hA = hereStop.rows[0].n, tiA = {}, doA = {}, doB = {};
       rows.forEach(function (r) { if (r.k !== 'step' || isDone(r)) return; stepsOf(r).forEach(function (s) { if (!s.q || !logQ.has(s.q) || logQ.get(s.q).ready || doneQ.has(s.q) || TT[s.q] || rdOff(s) || hidden(s)) return;
         if (r.n >= hA) { if (s.t === 'turnin') tiA[s.q] = 1; else if (s.t === 'do') doA[s.q] = 1; } else if (s.t === 'do' && !inLogDone(s)) (doB[s.q] = doB[s.q] || []).push(r); }); });
-      Object.keys(tiA).forEach(function (q) { if (!doA[q]) (doB[q] || []).forEach(function (r) { var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0 && skip.indexOf(st.ch.name) < 0) best.sts.push(st); }); }); }
+      Object.keys(tiA).forEach(function (q) { if (!doA[q]) (doB[q] || []).forEach(function (r) { var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0 && skip.indexOf(st.ch.name) < 0) { if (LOGRUN) best.sts.push(st); else LRMISS = true; } }); }); }
     // a stop where you ticked a line on the trip back stays on it until its lines are done: you're there (a WANTED
     // poster's two quests: ticking one quest's kill first used to drop the other quest's lines from the trip)
     stops.forEach(function (st) {
@@ -3925,7 +3926,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (R.n0) R.steps.length = R.n0;
     LOGRUN = false;
     tinTicks(); rdTicks(); LKST = {}; LOGKEEP = {}; setLock({}); WORTH = {}; WTRIP = {}; WLATER = {}; ORDER = null; PMN.w = {}; PMN.s = {}; applyHide();
-    var lrun = false, pass = function () { lrun = LOGRUN; build(); group(); dungeons(); findHere(); };   // (lrun: LOGRUN as the last pass had it)
+    var lrun = false, pass = function () { LRMISS = false; lrun = LOGRUN; build(); group(); dungeons(); findHere(); };   // (lrun: LOGRUN as the last pass had it)
     if (!PMREC) NFNEW = null;   // (new game files draw up to three times: the order may still be put right in each)
     pass();
     var lk = lkAll = doneQ.size ? locked() : {};
@@ -3969,6 +3970,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (Object.keys(keep2).length) coverAll();
       if (QA && logQ.size && addLogSteps()) pass();
     }
+    // (the lines from your log were in with nothing to add, so no pass came after: the trip still lacks an objective only behind you.
+    // CI 23 Dec, Skyborne Alliance Rogue 38: only the passes that weigh the trip's order had it, and the slower order was kept)
+    if (LOGRUN && !lrun && LRMISS) pass();
     // the trip's order was asked on the first pass, before the lines from your log were in. So both orders are drawn to the end
     // and the whole trip timed as you'd make it, from where you stand to where you left off: the faster one is kept (23 Dec, Orc
     // Warlock 52 at Dalaran: 77 minutes more travel. When one order leaves stops out, the two orders of the same stops decide.
@@ -3976,9 +3980,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (NFNEW && NEARF && NEARF.k === NFNEW && Math.abs(NEARF.near - NEARF.route) > 60) { var nfC = function () { return NEARF ? NEARF.kept ? NEARF.near : NEARF.route : Infinity; },
         nfSet = function (v) { try { var m = JSON.parse(ls.get('lr.nearf.' + R.id)); m.m[NFNEW] = v; ls.set('lr.nearf.' + R.id, JSON.stringify(m)); } catch (e) {} },
         nfT = function () { var q = goSeq().filter(function (x) { return x !== skipStop; }), w = snap && snap.where; return { c: nfC(), n: q.length, t: q.length && w && w.cont != null && w.wx != null ? orderSecs(q, [], w, skipStop)[0] : null }; };
-      // (all of them drawn as the last pass was: its addLogSteps may have set LOGRUN after it, and the other order then had stops this
-      // one didn't. CI 23 Dec, Skyborne Alliance Rogue 38: The Glowing Shard's objective at Ratchet, the slower order kept)
-      LOGRUN = lrun; var nf0 = NEARF.kept, a0 = nfT(); nfSet(!nf0); pass(); var b0 = nfT();
+      var nf0 = NEARF.kept, a0 = nfT(); nfSet(!nf0); pass(); var b0 = nfT();
       if (!(a0.t != null && b0.t != null && a0.n === b0.n ? b0.t < a0.t - 60 : b0.c < a0.c - 60)) { nfSet(nf0); pass(); } }
     holdSave(); onWay();
     if (sel) sel = stops[sel.gi] || null;   // stops were rebuilt: same place, new object
