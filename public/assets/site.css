@@ -1102,7 +1102,7 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
   html.ws-site a.ws-pend { min-height: 40px; }
   html.ws-site .ws-pend { flex-wrap: wrap; } html.ws-site .ws-pend .btn { height: 40px; flex: 1 1 auto; justify-content: center; }
   html.ws-site .hq-one { grid-template-columns: 44px minmax(0, 1fr) auto; } html.ws-site .hq-one .hd-sq { width: 44px; height: 44px; } html.ws-site .hq > .hq-crumb:has(+ .hq-one) { display: none; } html.ws-site .hq-crumb + .hq-one { margin-top: 0; }   /* the lit tab above is the way back */
-  html.ws-site .hq-one .hq-find { display: none; } html.ws-site .hq-one .hq-share { width: 44px; height: 44px; justify-content: center; }
+  html.ws-site .hq-one .hq-find { display: none; } html.ws-site .hq-one .hq-share { min-width: 44px; height: 44px; justify-content: center; }
   .ws-prose > .ws-phone-note + h2 { margin-top: 26px; }
   /* filters: switches and the search box run the full width, buttons sit in equal parts, selects share a row */
   html.ws-site .hq-flt :is(.hq-find, .hq-chip, .hq-lvr input, .hq-sel select, .hd-stf, .hq-reset, .hq-seg) { height: 40px; }
