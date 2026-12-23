@@ -82,7 +82,7 @@
 .hd-box h3 .hd-hr { margin-left: auto; font: 400 12.5px var(--body); white-space: nowrap; } .hd-box h3 .hd-hr span { font: inherit; }
 #hdPat { flex: none; } .hd-ahs { display: none; }
 .hd-rows { list-style: none; margin: 0; padding: 0; display: grid; }
-.hd-rows li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 2px; font-size: 13.5px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 45%, transparent); }
+.hd-rows li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 0; font-size: 13.5px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 45%, transparent); }
 .hd-rows li:hover { background: var(--hrow); }
 .hd-rows li[hidden] { display: none; }
 .hd-rt { margin-left: auto; font-size: 12.5px; color: var(--hquiet); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -211,7 +211,7 @@ html.ws-site[data-theme="light"] .hd-qc.q0t { color: #6d6d6d; } html.ws-site[dat
 html.ws-site[data-theme="light"] .hd-la.q1t { color: var(--ink) !important; } html.ws-site[data-theme="light"] .hd-la.q2t { color: #138a00 !important; }
 .hd-profit i { font: 400 12.5px var(--body); font-style: normal; opacity: .75; margin-left: 4px; }
 .hd-many { font-style: normal; font-size: 12px; color: var(--hquiet); white-space: nowrap; flex: none; }
-.hd-rows li > .hq-fd + .hq-fd { margin-left: -5px; }
+.hd-fds { display: inline-flex; align-items: center; gap: 3px; flex: none; } .hd-rows:has(.hd-fds > i + i) .hd-fds { min-width: 17px; }   /* (one dot or two: the names start in one column) */
 .hd-np, .hd-ql, .hd-rl { flex: 0 1 auto; } .hd-rt { flex: 0 20 auto; }
 .hd-skn { height: 16px; } .hd-skn span { position: absolute; transform: translateX(-4px); white-space: nowrap; }
 .hd-me.past, .hd-me.before { width: 0; height: 0; top: -2px; background: none; box-shadow: none; border: 7px solid transparent; }
@@ -451,3 +451,6 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 /* Items: Sold a day beside the price; a narrow list shows one of the two, sold a day while nothing is picked, else the item level (23 Dec) */
 .hq-tbl td.so { color: var(--hink); }
 @media (max-width: 760px) { .hq-tbl table:not(.by-so) :is(td.so, th.so), .hq-tbl table.by-so :is(td.il, th.il) { display: none; } }
+/* Columns that wandered with their words (23 Dec, check `columns`): a drop chance is the bar plus one width of number, and the profit stands under the other sums. */
+.hd-pc:has(> i) { display: inline-grid; grid-template-columns: 34px minmax(40px, auto); min-width: 0; text-align: right; } @media (max-width: 760px) { .hd-pc:has(> i) { grid-template-columns: 22px minmax(40px, auto); width: auto; } }
+.hd-cost .hd-profit { margin-inline: -10px; }

@@ -47,7 +47,7 @@
 //   cheapstack  20 cheap pieces of a material save no more than those 20: leveling plans, trends, Craft finder's batch, Mat timing (23 Dec, board)
 //   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
-//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
+//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's leveling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
@@ -1744,7 +1744,7 @@ print(json.dumps([
     // "1 match" / "2 matches" on the boss heads (board), and Ring, Trinket, Off-hand under Slot, not Armour
     const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .tg.lfm')].map(t => t.textContent));
     const grp = await pg.evaluate(() => { const g = {}; let cur = ''; document.querySelectorAll('#lfPanel > *').forEach(e => { if (e.tagName === 'B') cur = e.textContent; else e.querySelectorAll('[data-lft]').forEach(c => { g[c.dataset.lft] = cur; }); }); return g; });
-    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armour' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
+    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armor' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
     headsOk && grpOk ? ok('dungeon', '/dungeons/', `boss heads say ${heads.join(', ')}; Ring, Trinket, Off-hand under Slot`) : fail('dungeon', '/dungeons/', JSON.stringify({ heads, grp }));
     ids.length === nWant && ids.every(want) && new RegExp('Cloth · Intellect: ' + nWant + ' of ' + nAll + ' items').test(sum) && /[?&]lf=-cloth-8\b/.test(pg.url()) && rwOk
       ? ok('dungeon', '/dungeons/?lf=-cloth-8', `Library, Cloth + Intellect: ${nWant} of ${nAll} drops, the address keeps it, ${rw.filter(r => r[1]).length} of ${rw.length} quest rewards fade`) : fail('dungeon', '/dungeons/', JSON.stringify({ ids, nWant, sum, url: pg.url(), rw }));
@@ -3857,7 +3857,7 @@ print(json.dumps([
     await until(pg, async () => /Blackrock Depths dungeon/.test(await txt('.hd-mapbox')), 8000);
     { const l = await txt('.hd-learn'), b = await txt('.hd-grid'), m = await txt('.hd-mapbox'), sk = await txt('.hd-skill'), tot = await pg.evaluate(() => [...document.querySelectorAll('.hd-ctot')].map(e => e.textContent).join('|'));
       /Talk to Gloom'rel in Blackrock Depths after the quest The Spectral Chalice, Mining 230/.test(l) && /Taught when you talk to/.test(b) && /Inside the Blackrock Depths dungeon/.test(m)
-        && /230 · no skill-up colours known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
+        && /230 · no skill-up colors known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
         ? ok('items', '/recipe/14891', "Smelt Dark Iron: talk to Gloom'rel after the quest and Mining 230, his card, one skill number, no 0c total") : fail('items', '/recipe/14891', [l, m.slice(0, 60), sk, tot].join(' | ')); }
     await pg.goto(BASE + 'recipe/9972', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
     { const l = await txt('.hd-learn'); /Reward from the quest The Mithril Kid/.test(l) && await pg.$('.hd-grid a.hd-ql') ? ok('items', '/recipe/9972', 'Ornate Mithril Breastplate: quest reward, linked') : fail('items', '/recipe/9972', l); }
@@ -3921,7 +3921,7 @@ print(json.dumps([
     await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     const known = await until(pg, async () => /You know this recipe/.test(await txt('#hdKnown')), 6000), skw = await txt('#hdSkill');
-    cost === 2 && known && /Your skill 300: grey/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
+    cost === 2 && known && /Your skill 300: gray/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
       ? ok('items', '/recipe/2385', 'Brown Linen Vest: 2 reagents, known recipe ticked, your skill on the bar') : fail('items', '/recipe/2385', `reagents ${cost}, known ${known}, skill "${skw}"`);
     await pg.goto(BASE + 'item/4045', { waitUntil: 'load' });
     const up = await until(pg, async () => /(better than|big upgrade over) Soldier's Wristguards/i.test(await txt('#hdUp')), 8000);
@@ -4056,7 +4056,7 @@ print(json.dumps([
           key: (document.querySelector('#hqList .dkey') || {}).textContent || '',
           cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
       });
-      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$|^hb0$/.test(c))
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /gray \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$|^hb0$/.test(c))
         ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
         : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
     }
@@ -4429,7 +4429,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.context().close();
   }
 
-  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
+  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's leveling tiles in one strip (8 Dec, Jun) ----
   console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
   {
     const pg = await newPage();
@@ -4445,7 +4445,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const cs = await pg.evaluate(() => { const o = document.querySelector('.mc.wf-open'), n = document.querySelector('.mc:not(.wf-open)'); if (!o || !n) return null;
       const a = getComputedStyle(o), b = getComputedStyle(n); return { bi: a.borderImageSource, bg: a.backgroundColor, nbg: b.backgroundColor, bc: a.borderTopColor, nbc: b.borderTopColor }; });
     cs && cs.bi === 'none' && cs.bg !== cs.nbg && cs.bc !== cs.nbc ? ok('looks', '/mat-timing/', 'an open card has its own face and edge') : fail('looks', '/mat-timing/', 'open card blends in: ' + JSON.stringify(cs));
-    // Who's levelling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
+    // Who's leveling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
     const tl = await pg.evaluate(() => [...document.querySelectorAll('#tiles .tile')].map((t, i) => ({ top: Math.round(t.getBoundingClientRect().top), k: t.querySelector('.k').textContent, t: (t.querySelector(i === 6 ? '.d' : '.v') || {}).textContent || '' })));
     const pcs = tl.slice(1).map(t => parseFloat(t.t) || 0), sum = Math.round(pcs.reduce((a, b) => a + b, 0));
     tl.length === 7 && new Set(tl.map(t => t.top)).size === 1 && /10.19/.test(tl[1].k) && /60/.test(tl[6].k) && Math.abs(sum - 100) <= 3
@@ -5486,6 +5486,22 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     for (const p of ['', 'quest/', 'item/', 'recipe/', 'tailoring-finder/', 'auction-house/', 'enchants/', 'farm-finder/', 'dungeons/', 'rares/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(500);
       cut.push(...await pg.evaluate(p => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll('input[placeholder]')].filter(i => { if (!i.checkVisibility()) return false; const s = getComputedStyle(i); c.font = s.font; return c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).map(i => '/' + p + ' ' + i.placeholder); }, p)); }
     cut.length ? fail('boxes', cut[0].split(' ')[0], 'the words in a search box are cut on a phone: ' + cut.join(' · ')) : ok('boxes', '/', 'phone: no search box cuts its words'); await pg.context().close(); }
+
+  // ---- columns: in a list whose rows have the same parts, every part shares its left or its right edge with the rows around it (23 Dec: the bars of "Best zones"
+  //      and of the drop chances moved with the width of the number behind them). A level or note right behind a name may follow it: .hd-lvt, em ----
+  console.log('columns: the parts of a list stand in columns');
+  for (const w of [390, 1280]) { const pg = await newPage({ viewport: { width: w, height: 900 }, ...(w < 900 ? { isMobile: true, hasTouch: true } : {}) });
+    for (const p of ['item/14047', 'item/13468', 'recipe/2385', 'quest/783', 'gathering-map/', 'rares/', 'census/', 'hunter-pets/', 'waylaid-crates/', 'dungeons/', 'profession-leveling/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      if (p === 'gathering-map/') await pg.evaluate(() => document.querySelectorAll('.gm-zb').forEach((b, i) => { const g = b.querySelector('.gm-zg') || b.appendChild(Object.assign(document.createElement('span'), { className: 'gm-zg' })); g.textContent = ['9g 93s', '117g 26s', '1s'][i % 3]; }));   // (no prices on the test server)
+      const r = await pg.evaluate(() => { const out = [];
+        for (const par of document.querySelectorAll('main *')) { const by = {};
+          for (let e of par.children) { if (!e.checkVisibility()) continue; while (e.children.length === 1 && e.firstElementChild.children.length > 1) e = e.firstElementChild;
+            if (e.children.length < 2 || !/grid|flex/.test(getComputedStyle(e).display)) continue; const s = e.tagName + [...e.children].map(x => x.tagName + '.' + (x.classList[0] || '')) + Math.round(e.getBoundingClientRect().left); (by[s] = by[s] || []).push(e); }
+          for (const L of Object.values(by)) for (let k = 1; L.length > 2 && k < L[0].children.length; k++) { const c = L[0].children[k]; if (c.matches('.hd-lvt, em')) continue;
+            const R = L.map(e => e.children[k].getBoundingClientRect()).filter(r => r.width), sp = f => Math.max(...R.map(f)) - Math.min(...R.map(f)); if (R.length > 2 && sp(r => r.left) > 1.5 && sp(r => r.right) > 1.5) out.push((c.className || c.tagName) + ' "' + c.textContent.trim().slice(0, 20) + '" moves ' + Math.round(Math.min(sp(r => r.left), sp(r => r.right))) + ' px'); } }
+        return out; });
+      r.length ? fail('columns', '/' + p, w + ': ' + r.slice(0, 4).join(' · ')) : ok('columns', '/' + p, w + ' px'); }
+    await pg.context().close(); }
 
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');

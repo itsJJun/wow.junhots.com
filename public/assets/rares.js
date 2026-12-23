@@ -59,7 +59,7 @@
   }
   function row(r, withZone) {
     var on = r[0] === S.r;
-    return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Grey to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
+    return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Gray to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
       '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
@@ -267,7 +267,7 @@
       var r = byId(+c.dataset.id);
       tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lvc(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em>' + (r[9] ? '<small>' + door(r, 1) + '</small>' : '') + '<small>' + where(r) +
         (r[8].length ? ' · drops ' + esc(D.i[r[8][0]][0]) + (r[8].length > 1 ? ' and ' + (r[8].length - 1) + ' more' : '') : '') + '</small>' +
-        (low(r) ? '<small>Grey to you: no XP at level ' + ME + '</small>' : '');
+        (low(r) ? '<small>Gray to you: no XP at level ' + ME + '</small>' : '');
     }
     tp.hidden = false;
     var tw = tp.offsetWidth, th = tp.offsetHeight, mx = e.clientX - bx.left, my = e.clientY - bx.top;

@@ -865,7 +865,7 @@
     // the game's quest colours: red 5+ above you, orange 3-4 above, yellow 2 below to 2 above, green down to the grey level, then grey
     function greyLv(p) { return p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9; }
     function qcol(q, p) { var d = q - p; return d >= 5 ? 'red' : d >= 3 ? 'ora' : d >= -2 ? 'yel' : q > greyLv(p) ? 'grn' : 'gry'; }
-    var QCOLN = { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: your level', grn: 'green: easy', gry: 'grey: little XP' };
+    var QCOLN = { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: your level', grn: 'green: easy', gry: 'gray: little XP' };
     function mineGroups() {
       var by = {}; INDEX.forEach(function (x) { by[x.id] = x; });
       var m = me(), fac = GAME.fac, ci = LCLS.indexOf(m.cls), lv = GAME.level || m.lv || 1, grey = greyLv(lv);
@@ -960,7 +960,7 @@
         sec('go', 'Pick up where you left off', 'Chains you started: what to do next, and where.') +
         sec('ready', 'Ready to start', 'Chains you haven\'t started, open to you now, near your level.') +
         sec('wait', 'Waiting on something', 'The next quest needs a higher level or another quest first.') +
-        sec('left', 'Left behind', 'Chains where everything left is grey for you (level ' + G.grey + ' or lower).') +
+        sec('left', 'Left behind', 'Chains where everything left is gray for you (level ' + G.grey + ' or lower).') +
         (G.go.length + G.ready.length + G.wait.length + G.left.length ? '' : '<p class="hq-none">Every chain open to you is done.</p>');
     }
     document.getElementById('hqList').addEventListener('click', function (e) {

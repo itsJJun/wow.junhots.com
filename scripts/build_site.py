@@ -514,7 +514,7 @@ def build_home(updates):
                        ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True),
                        ('/world-map/', icon_url('inv_misc_map08'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
-                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
+                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, colored by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
              'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery', 'Level 1 to 60', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
                         ('/paladin-guide/', icon_url('classicon_paladin'), 'Paladin leveling', 'Retribution', 'Level 1 to 60', 'Paladin leveling guide: your talent point, trainer, best two-handed weapon, seals and how to fight at every level.', True),
@@ -844,7 +844,7 @@ def build_gather():
             '<link rel="stylesheet" href="/assets/gather.css">\n<script src="/assets/mapbase.js" defer></script>\n<script src="/assets/gather.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'gathering-map'), exist_ok=True)
     open(os.path.join(PUB, 'gathering-map/index.html'), 'w').write(
-        own_page('/gathering-map/', 'Gathering map · WoW Forever · jjWoW', 'Every herb and ore spot on WoW Forever, zone by zone: coloured by your skill, '
+        own_page('/gathering-map/', 'Gathering map · WoW Forever · jjWoW', 'Every herb and ore spot on WoW Forever, zone by zone: colored by your skill, '
                  'today\'s auction price, the best zones for you, and the real ground when you zoom in.', body, active_top='gather'))
 
 
