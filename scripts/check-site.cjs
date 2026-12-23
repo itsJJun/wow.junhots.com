@@ -4163,6 +4163,13 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- share: the words search engines and shared links show (23 Dec: three still told how the pages worked in November) ----
+  console.log('share: the words search engines and shared links show');
+  { const pages = fs.readdirSync(ROOT).filter(d => d !== 'level-route' && fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];   // (the route's page is changed by its own pull requests)
+    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', ds = g(/name="description" content="([^"]*)/);
+      if (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/)) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
+    bad.length ? bad.forEach(b => fail('share', '/' + b.split(':')[0] + '/', b)) : ok('share', '/', pages.length + ' pages'); }
+
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
   console.log('search: one box finds tools, dungeons, zones, quests and items from any page');
   {
@@ -4184,6 +4191,16 @@ print(json.dumps([
     await pg.click('.ws-side [data-ws-search]'); await until(pg, shown, 3000); await pg.fill('.ws-search input', 'arcanite bar');   // items too (5 Dec)
     await until(pg, async () => /^\/item\/12360\//.test(await first()), 10000);
     /^\/item\/12360\//.test(await first()) ? ok('search', '/gear-upgrades/', 'finds the item Arcanite Bar first') : fail('search', '/gear-upgrades/', 'top result for "arcanite bar": ' + await first());
+    // a word for a material finds the material first, not the quests and gear named after it; ten quests of one name are one line (23 Dec: "runecloth" gave six lines of "Additional Runecloth")
+    for (const [q, want] of [['copper', /^\/item\/(2770|2840)\//], ['linen', /^\/item\/2589\//], ['runecl', /^\/item\/14047\//]]) { await pg.fill('.ws-search input', q); await until(pg, async () => want.test(await first()), 6000);
+      const n = await pg.evaluate(() => { const c = {}; document.querySelectorAll('.ws-sres a[href^="/quest/"] b').forEach(b => { c[b.textContent] = (c[b.textContent] || 0) + 1; }); return Math.max(0, ...Object.values(c)); }), f = await first();
+      want.test(f) && n < 3 ? ok('search', '/gear-upgrades/', '"' + q + '" finds the material first') : fail('search', '/gear-upgrades/', `"${q}": first ${f}, ${n} quests of one name`); }
+    // what people type for a page or a dungeon with another name (23 Dec: "enchanting", "price" and "ubrs" found no page)
+    for (const [q, want] of [['enchanting', '/profession-leveling/#enchanting'], ['price', '/auction-house/'], ['ubrs', '/dungeons/#upper-blackrock-spire'], ['dm', '/dungeons/#the-deadmines'], ['addon', '/setup/']]) {
+      await pg.fill('.ws-search input', q); await until(pg, async () => (await first()) === want, 6000); const f = await first();
+      f === want ? ok('search', '/gear-upgrades/', `"${q}" finds ${want}`) : fail('search', '/gear-upgrades/', `top result for "${q}": ${f}, not ${want}`); }
+    { const bad = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/index.json'), 'utf8')).q).filter(([, v]) => /^\d+$/.test(v[2]));
+      bad.length ? fail('search', '/quest/', 'quests with a number for a zone: ' + bad.slice(0, 5).map(b => b[1][0] + ' ' + b[1][2]).join(', ')) : ok('search', '/quest/', 'every quest zone has a name'); }
     await pg.keyboard.press('Escape'); await until(pg, async () => !await shown(), 3000);
     await pg.click('.ws-side [data-ws-search]'); await until(pg, shown, 3000);
     await pg.keyboard.type('love potion');

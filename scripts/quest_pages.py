@@ -195,6 +195,8 @@ def main():
     for a, zz in NPCS['z'].items():
         name, um = zz[0], zz[1]
         if um: A2U.setdefault(int(a), um); UNAME.setdefault(um, name)
+    # two area ids Questie has no name for: their other people stand in these dungeons (8890 Anvilrage Warden, 14566 Ancient Equine Spirit)
+    QAZ.setdefault('1585', 'Blackrock Depths'); QAZ.setdefault('10024', 'Dire Maul: West')
     zname = lambda a: QAZ.get(str(a)) or (NPCS['z'].get(str(a)) or [''])[0] or UNAME.get(A2U.get(a), '')
     DUN = {}
     for d in DUNS:

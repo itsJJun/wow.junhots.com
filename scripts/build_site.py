@@ -115,12 +115,23 @@ def builtin_scan():
 BUILTIN_SCAN = None
 
 
+# what a search result or a shared link says, where the Hub's own line is out of date
+DESC = {
+    'tailoring-finder': "Every recipe of every crafting profession ranked by profit at today's auction prices: what it costs, how fast it sells, how many are worth making and how to learn it.",
+    'enchants': 'Which enchant formulas to get first, ranked by how many players on your side would ask for each, plus every enchanting formula with where to get it.',
+    'mat-timing': "Buy now or wait for every cloth, leather, enchanting mat and ore: today's price against its usual price, and how many players are at the levels where it drops.",
+    'vendor-flips': 'Items on the auction house for less than a vendor pays, recipes that sell to a vendor for more than their materials cost, and deals far under their usual price.',
+    'gear-upgrades': 'Every upgrade over your gear in one list (quests, dungeons, auction house, crafting), for any class and spec, scored with our own leveling sims, plus the cheapest plan to get them.',
+}
+
+
 def head_tags(title, desc, path, og=None):
     global BUILTIN_SCAN
     if BUILTIN_SCAN is None:
         BUILTIN_SCAN = builtin_scan()
     url = SITE + path
     og = og or '/assets/og/default.jpg'
+    desc = DESC.get(path.strip('/'), desc)
     tags = [
         '<meta name="ws-prices" content="%d">' % BUILTIN_SCAN,
         '<link rel="canonical" href="%s">' % url,
