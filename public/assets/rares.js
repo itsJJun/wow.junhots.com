@@ -32,10 +32,10 @@
     for (var z in BYZ) {
       if (!hasMap(z) || off.indexOf(+z) >= 0) continue;
       var k = BYZ[z].filter(function (r) { return r[3] > grey(ME) && r[2] <= ME + 2; }).length, d = D.z[z];
-      if (k) c.push([z, k + (d[1] === home ? ME < 13 ? 20 : 2 : 0), d[2] <= ME && ME <= d[3] && k > 2]);
+      if (k) c.push([z, k + (d[1] === home ? 2 : 0), d[2] <= ME && ME <= d[3] && k > 1, ME < 13 && d[1] === home]);
     }
-    // a zone your level is in comes before one you have outgrown (once three of its rares are near your level); then the most rares, about equal (below 13: always) your race's own continent
-    c.sort(function (a, b) { return b[2] - a[2] || b[1] - a[1] || (b[0] === '1413') - (a[0] === '1413'); });
+    // below 13 you stay on your race's own continent; a zone your level is in comes before one you have outgrown (once two of its rares are near your level); then the most rares, about equal: your own continent
+    c.sort(function (a, b) { return b[3] - a[3] || b[2] - a[2] || b[1] - a[1] || (b[0] === '1413') - (a[0] === '1413'); });
     return c.length ? c[0][0] : me ? String({ 1: 1429, 3: 1426, 4: 1438, 5: 1420, 6: 1412, 7: 1426 }[me.id] || (me.fac === 'A' ? 1429 : 1411)) : '1413';   // (too low for any rare: where you start)
   }
   var kind = function (r) { return r[4] === 2 ? 'Rare elite' : 'Rare'; };
