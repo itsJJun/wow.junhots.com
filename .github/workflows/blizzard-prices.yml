@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: [scripts/blizzard_prices.py, scripts/data/bonus_suffix.json, .github/workflows/blizzard-prices.yml]
+    paths: [scripts/blizzard_prices.py, scripts/deals.py, scripts/data/bonus_suffix.json, .github/workflows/blizzard-prices.yml]
 permissions:
   contents: read
   issues: write   # an issue when Forever patches (rebuild the item data)

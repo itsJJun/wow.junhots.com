@@ -452,7 +452,7 @@
   function box(title, count, body, more, cls, right) {
     return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
-  function costs(v) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1); }   // the vendors' price, at the right end of their head
+  function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none">—</span>';
@@ -497,7 +497,7 @@
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
         return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
-      }), '', 'hd-vend', x.buy ? costs(x.buy) : ''));
+      }), '', 'hd-vend', x.buy ? costs(x.buy, x.bs) : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';

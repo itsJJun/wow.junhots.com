@@ -42,6 +42,8 @@
 //            formulas, Craft finder's recipes and sale speed, "of the Bear" gear stood still for a month); live: the prices are under a day old
 //   soldbest a craft is only "best" when its sales are known, and its profit counts from the usual price, not one lone listing above it:
 //            Craft finder, recipe pages and the Recipes list; the opened recipe says one thing about its sales (22 Dec, board)
+//   selltime  "Time to sell" follows the table tested on 4.7 million sales; sold a day is the lower of TSM's average and our own count (22 Dec)
+//   deals     Flips and deals: a deal follows the rule tested on real sales, says cost and possible gain, never on old prices (22 Dec, board)
 //   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
@@ -248,14 +250,14 @@ function pages() {
   let srv = null, BASE = process.env.BASE;
   if (!BASE) { srv = await serve(); BASE = `http://127.0.0.1:${srv.address().port}/`; }
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-  const newPage = async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const newPage = async o => {   // o: another window, e.g. { viewport: { width: 390, height: 844 } }
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...o });
     const pg = await ctx.newPage();
     pg.errs = []; pg.missing = [];
     pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
     // a page's own file that is not there (Level route's upgrade arrow was a 404 for a week, 27 Nov - 4 Dec)
     pg.on('response', r => { const u = r.url(); if (r.status() === 404 && u.startsWith(BASE) && !/\/api\//.test(u)) pg.missing.push(u.slice(BASE.length - 1)); });
-    await pg.addInitScript(() => { window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
+    await pg.addInitScript(() => { window.wsNoPrices = 1; window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
     // the site's own price feeds are not part of these checks
     await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
     return pg;
@@ -2345,6 +2347,9 @@ print(json.dumps([
     // what a vendor pays: Blizzard changes it (22 Dec: Flips said to buy Bottled Screams at 50s for a vendor's 2g 50s, which had become 50s). Old ones: python3 scripts/vendor_changes.py
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_changes.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/vendor-flips/', 'what vendors pay: every page has the price since Blizzard\'s last change') : fail('recipeskill', '/vendor-flips/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // what a vendor asks for ONE: 18 prices were 10% low (read with a reputation discount) and vials, sold by the 5, cost five times too much on recipe pages (22 Dec)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_buy.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/recipe/', 'what vendors ask: the same price for one on every page, no discount in it, and item pages say when it is sold by the 5') : fail('recipeskill', '/recipe/', `${few[few.length - 1]}, such as ${few[0]}`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
@@ -4818,11 +4823,76 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
   }
 
+  // ---- selltime: "Time to sell" and "sold a day" are as true as our 4.7 million recorded sales allow (22 Dec, Market thread; jj Market says the same).
+  // The lower of TradeSkillMaster's average and our own count counts; the time follows from it, the price against the usual one, and the kind of item. ----
+  console.log('selltime: how fast it sells, in words that hold');
+  {
+    const pg = await newPage(); await pg.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' });
+    const r = await pg.evaluate(() => {
+      const T = [[.5, 1.2, '', '< 1 h'], [.5, 1.3, '', '< 1 day'], [2.9, 1.6, '', '< 1 day'], [2.9, 1.7, '', 'Not sure'], [15, 1, '', '< 1 day'], [15, 1.1, '', '< 5 days'], [15, null, '', '< 5 days'], [16, 1, '', 'Not sure'],
+        [.5, 1, 'g', '< 1 day'], [15, 1.2, 'g', '< 5 days'], [47, 1, 'g', '< 7 days'], [47, 1.1, 'g', 'Not sure'], [48, 1, 'g', 'Not sure'], [.5, 1, 'o', '< 5 days'], [47, 1, 'o', '< 7 days'], [2, 1.2, 'o', '< 7 days'], [4, 1.2, 'o', 'Not sure'], [Infinity, 1, '', 'Not sure']];
+      const day = (d, own, tsm) => [d, 5, 5, 9, own, 0, tsm === undefined ? null : tsm, null, null, null, null], run = (own, tsm) => [94, 95, 96, 97, 98, 99, 100].map(d => day(d, own, d === 100 ? tsm : undefined));
+      const H = { today: 100, items: { 1: run(2, 8), 2: run(20, 8), 3: run(0, 8), 4: run(2, 0), 5: [99, 100].map(d => day(d, null, 8)) } }, N = { today: 100, items: { 1: run(null, 8) } }, q = (h, i) => { const t = wsTsm(h, i); return t && [t.spd, !!t.own]; };
+      return { bad: T.filter(t => wsSellTime(t[0], t[1], t[2]) !== t[3]).map(t => t.join('/') + ' = ' + wsSellTime(t[0], t[1], t[2])), sold: [q(H, 1), q(H, 2), q(H, 3), q(H, 4), q(N, 1)] };
+    });
+    r.bad.length || JSON.stringify(r.sold) !== '[[2,true],[8,false],[0.05,true],[0,false],[8,false]]' ? fail('selltime', '/tailoring-finder/', JSON.stringify(r)) : ok('selltime', '/tailoring-finder/', 'the time to sell follows the tested table; sold a day is the lower of the two counts');
+    await pg.context().close();
+    if (!process.env.BASE) { const c = require('child_process').spawnSync('python3', [path.join(__dirname, 'craft_class.py'), '--check'], { cwd: path.join(ROOT, '..'), encoding: 'utf8' }); c.status ? fail('selltime', 'scripts/craft_class.py', (c.stdout + c.stderr).slice(-200)) : ok('selltime', 'scripts/craft_class.py', 'the kind of each craft is up to date'); }
+  }
+
+  // ---- deals: Flips and deals only calls something a deal by the rule that was tested on real sales (22 Dec, board: 84 of 96 made gold):
+  // 40% or more under the usual price, under every one of the last days, sells once a day by the lower count, never on one lone listing, never
+  // while the price is falling, never on old prices, never what a vendor of your side sells for less, nor under 1s a piece. It says what it costs and may
+  // gain; the line on top leads to it. The price job's daily score sets the words; under 7 in 10 the list hides. scripts/deals.py picks the same. ----
+  console.log('deals: a deal is far under its usual price, sells, and is still there');
+  for (const [old, score, odds] of [[0, '', 'about 8 in 10'], [5, 'd,home,88,120\nd,bb,30,40\n', 'about 7 in 10'], [0, 'd,home,60,100\nd,bb,99,100\n', null]]) {
+    const pg = await newPage({ viewport: { width: 390, height: 844 } });
+    const now = Math.floor(Date.now() / 1000) - old * 3600, today = Math.floor((now - 1577836800) / 86400), head = '#' + now + ',113,1\n';
+    const h = (id, us, listed, own, tsm) => 'h,' + id + ',' + us.map((u, i) => [today - us.length + i, u, u, listed, own, 0, tsm].join(':')).join(';') + ';' + [today, 1, us[0], listed, 0, 0, tsm].join(':');
+    const flat = Array(7).fill(1000), IDS = { good: 2592, near: 4306, slow: 4338, lone: 14047, fall: 2589, lowday: 2447, cheap: 765, vendor: 2376, small: 2770 };
+    const hist = head + [h(IDS.good, flat, 9, 4, 8), h(IDS.near, flat, 9, 4, 8), h(IDS.slow, flat, 9, .5, 8), h(IDS.lone, flat, 1, 4, 8), h(IDS.fall, [1000, 1000, 1000, 1000, 1000, 1000, 700], 9, 4, 8),
+      h(IDS.lowday, [1000, 1000, 600, 1000, 1000, 1000, 1000], 9, 4, 8), h(IDS.cheap, Array(7).fill(20), 9, 4, 8), h(IDS.vendor, Array(7).fill(60000), 9, 4, 8), h(IDS.small, Array(7).fill(190), 9, 4, 8)].join('\n') + '\n' + score;
+    const MINE = { good: 500, near: 650, slow: 400, lone: 400, fall: 400, lowday: 500, cheap: 5, vendor: 20000, small: 90 }, AWAY = { good: 290, near: 500 };
+    const bz = p => head + Object.entries(p).map(([k, v]) => 'i,' + IDS[k] + ',' + v + ',10,3').join('\n') + '\n';
+    await pg.route(/\/api\/bliz\?/, r => r.fulfill({ contentType: 'text/plain', body: /h=us-113/.test(r.request().url()) ? bz(MINE) : bz(AWAY) }));
+    await pg.route(/\/api\/blizhs?[/?]/, r => /blizh\?/.test(r.request().url()) ? r.fulfill({ contentType: 'text/plain', body: hist }) : r.fulfill({ status: 404, body: '' }));
+    await pg.addInitScript(() => localStorage.setItem('ws.house', 'us-113'));
+    await pg.goto(BASE + 'vendor-flips/', { waitUntil: 'load' }); await pg.waitForSelector('.ws-wait', { state: 'detached', timeout: 20000 }).catch(() => {});
+    await pg.evaluate(() => document.querySelector('#dealSec').scrollIntoView());
+    await pg.waitForFunction(() => !document.querySelector('#dealGrid .ws-load, #bbGrid .ws-load'), null, { timeout: 20000 }).catch(() => {});
+    const r = await pg.evaluate(() => { const T = s => [...document.querySelectorAll(s)].map(c => ['.nm', '.rt', '.meta'].map(q => c.querySelector(q).textContent).join(' | ').replace(/\s+/g, ' ')); return { deal: T('#dealGrid .sc'), bb: T('#bbGrid .sc'), none: document.querySelector('#dealGrid').textContent, age: document.querySelector('#dealSum').textContent, best: document.querySelector('#answer').textContent, odds: document.querySelector('#odds').textContent, ways: document.querySelector('#ways').innerText.replace(/\s+/g, ' ').trim(), dead: [...document.querySelectorAll('#ways a')].filter(a => { const s = document.querySelector(a.hash); return !s || s.hidden; }).length, steps: document.querySelector('.wf-start').textContent, hid: [dealSec.hidden, bbSec.hidden].join(), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    const good = !odds ? r.hid === 'true,false' : r.hid === 'false,false' && r.odds.startsWith(odds) && (old ? !r.deal.length && !r.bb.length && /too old/.test(r.none) && r.age === 'prices 5 h old'
+      : r.deal.join() === 'Wool Cloth | 50% undermay gain 9s | 2 for 10susual price 20s' && r.bb.join() === 'Wool Cloth | 42% undermay gain 3s 70c | 2 for 5s 80cusual price 10s' && /^prices \d+ min old$/.test(r.age) && !/deal/i.test(r.best));
+    const line = !odds ? /Bigger, not sure: 1 from Booty Bay$/ : old ? /^Sure: \d+ vendor flips?$/ : /^Sure: \d+ vendor flips? Bigger, not sure: 1 deal · 1 from Booty Bay$/;
+    good && line.test(r.ways) && !r.dead && !/scan|reload/i.test(r.steps) && !r.wide ? ok('deals', '/vendor-flips/', !odds ? 'the score is 60 of 100: the list is hidden, From Booty Bay (99 of 100) stays' : old ? 'prices 5 h old: no deals, and it says why; the words follow the score (88 of 120)' : 'one deal of nine, one from Booty Bay; the line on top counts and links them') : fail('deals', '/vendor-flips/', JSON.stringify({ old, score, ...r }));
+    if (!old && odds) {   // the price job's score is about the same deals as the page's
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'deals-')), f = [hist, bz(MINE), bz(AWAY)].map((t, k) => { const x = path.join(d, k + '.txt'); fs.writeFileSync(x, t); return x; });
+      const py = a => require('child_process').spawnSync('python3', [path.join(__dirname, 'deals.py'), '--pick', ...a], { encoding: 'utf8' }).stdout.trim(), got = py(f.slice(0, 2)) + py(f);
+      got === '[["2592", 2, 1000, 1000.0]][["2592", 2, 580, 500]]' ? ok('deals', 'scripts/deals.py', 'picks what the page picks') : fail('deals', 'scripts/deals.py', got);
+      if (!process.env.BASE) { const c = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_sold.py'), '--check'], { encoding: 'utf8' }); c.status ? fail('deals', 'scripts/vendor_sold.py', c.stdout + c.stderr) : ok('deals', 'scripts/vendor_sold.py', 'what vendors sell is up to date'); }
+    }
+    await pg.context().close();
+  }
+
   // ---- slowprices: on slow internet a page waits for today's prices (22 Dec, board: Craft finder gave up after 8 s and ranked with the
   // prices of 23 Nov, "Mooncloth first"). The answer is held back 15 s, or fails once: no page may show a price, a ranking or a November
   // date meanwhile; it says when prices can't be reached, and fills in by itself or with Try again. Only the days behind the prices late:
   // prices show, a craft's sales are "Loading", never "May not sell". (With no price server at all, a plain copy of the site, pages keep their own.) ----
   console.log('slowprices: slow or failed prices never bring old ones back');
+  {   // the shapes stand in as many columns as the cards that take their place (22 Dec, board: two, then three on a wide screen)
+    const cols = (g, sel) => g.evaluate(sel => { const E = [...document.querySelectorAll(sel)].filter(e => e.offsetWidth), t = E.length && E[0].getBoundingClientRect().top; return E.filter(e => Math.abs(e.getBoundingClientRect().top - t) < 3).length; }, sel), bad = [];
+    for (const [p, sel] of [['vendor-flips/', '#craftGrid > .sc'], ['mat-timing/', '.grid > .mat, .grid > *'], ['enchants/', '#next > *'], ['tailoring-finder/', '.picks > *']]) for (const w of [1440, 1100, 820]) {
+      const n = [];
+      for (const hold of [true, false]) {
+        const pg = await newPage({ viewport: { width: w, height: 900 } }); if (hold) await pg.route(/\/api\/blizh?(\?|$)/, () => new Promise(() => {}));
+        await pg.goto(BASE + p, { waitUntil: 'load' });
+        if (!hold) await pg.waitForSelector('.ws-wait', { state: 'detached', timeout: 20000 }).catch(() => {});
+        await pg.waitForFunction(q => [...document.querySelectorAll(q)].some(e => e.offsetWidth), hold ? '.ws-sk-g > i' : sel, { timeout: 15000 }).catch(() => {}); n.push(await cols(pg, hold ? '.ws-sk-g > i' : sel)); await pg.context().close();
+      }
+      if (n[0] !== n[1] || !n[0]) bad.push(p + ' @' + w + ': ' + n.join(' shapes across, then '));
+    }
+    bad.length ? fail('slowprices', 'card shapes', bad.join('; ')) : ok('slowprices', 'card shapes', 'as many across as the cards after them, on 4 pages at 3 widths');
+  }
   {
     const P1 = 7777, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400);
     const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
@@ -4856,9 +4926,18 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const filled = (p, pg) => until(pg, () => pg.evaluate(tool => { const m = document.querySelector('main:not(.ws-shell), .wrap, .ah, .gm') || document.body; return !document.querySelector('.ws-wait, .ws-nopx') && (tool ? [...m.querySelectorAll('.coin')].some(e => e.getClientRects().length) : /77\s*s?\s*77/.test(m.innerText)); }, TOOL(p)), 40000);
     const said = (p, bad, pg, what) => { bad = bad.concat(pg.errs || []); return bad.length ? fail('slowprices', '/' + p, bad.join(' | ').slice(0, 500)) : ok('slowprices', '/' + p, what); };
     const four = async (L, f) => { const q = L.slice(); await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) await f(q.shift()); })); };
+    // while they are on their way soft shapes stand where the cards will be (22 Dec, board: one grey line on an empty page looked broken); none once the
+    // prices can't be reached. Mat timing's player chart needs no prices: it always shows, without Buy now or Wait. Farm finder counts no monsters yet.
+    const shape = (p, pg, off) => TOOL(p) && !/^sell/.test(p) ? pg.evaluate(([p, off]) => {
+      const on = e => !!e && e.getClientRects().length > 0, o = [], n = [...document.querySelectorAll('.ws-sk i')].filter(on).length, w = document.querySelector('.wrap').innerText;
+      if (off ? n : n < 2 || !/Getting today's prices/.test(w)) o.push(n + ' card shapes' + (off ? ' though the prices failed' : ' while it waits'));
+      if (/^mat/.test(p) && (document.querySelectorAll('#chart rect').length < 50 || !on(document.querySelector('#chart svg')) || /Buy now\b(?! or)|\bWait\b/.test(document.querySelector('#chart').textContent))) o.push('the player chart is missing, or gives advice without prices');
+      if (/^farm/.test(p) && (/\d/.test(document.getElementById('sum').textContent) || !on(document.getElementById('lvA')))) o.push('monsters counted over an empty list, or no level to set: ' + document.getElementById('sum').textContent);
+      if (/^gear/.test(p) && on(document.querySelector('.cb-sum'))) o.push('"Level ?" while it waits');
+      return o; }, [p, off]) : [];
     await four(ALLP, async p => {   // held back 15 s
       const { pg, free } = await open(p, { p: 'hold', h: 'hold' }), bad = [];
-      for (const s of [3, 9, 15]) { await pg.waitForTimeout(s === 3 ? 3000 : 6000); const r = await see(pg), b = bare(p, r); if (b.length) { bad.push('after ' + s + ' s: ' + b.join(', ')); break; } if (r.note) { bad.push('gave up after ' + s + ' s'); break; } }
+      for (const s of [3, 9, 15]) { await pg.waitForTimeout(s === 3 ? 3000 : 6000); const r = await see(pg), b = bare(p, r); if (s === 3) b.push(...await shape(p, pg)); if (b.length) { bad.push('after ' + s + ' s: ' + b.join(', ')); break; } if (r.note) { bad.push('gave up after ' + s + ' s'); break; } }
       free(); if (!await filled(p, pg)) bad.push('did not fill in when the prices came: ' + (await see(pg)).words);
       said(p, bad, pg, 'held back 15 s: no old price meanwhile, then today\'s'); await pg.context().close();
     });
@@ -4866,7 +4945,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const { pg, free } = await open(p, { p: 'fail', h: 'fail' }), bad = [];
       await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-nopx')), 15000); await pg.waitForTimeout(900);
       const r = await see(pg); if (!r.note || !r.note.startsWith(NOTE) || !/Try again/.test(r.note)) bad.push('does not say that prices can\'t be reached: ' + r.note);
-      bad.push(...bare(p, r)); free(); await pg.click('.ws-nopx button').catch(() => bad.push('no Try again'));
+      bad.push(...bare(p, r), ...await shape(p, pg, true)); free(); await pg.click('.ws-nopx button').catch(() => bad.push('no Try again'));
       if (!await filled(p, pg)) bad.push('Try again did not fill it in: ' + (await see(pg)).words);
       said(p, bad, pg, 'fails once: says so, no old price, Try again brings today\'s'); await pg.context().close();
     });
@@ -4888,6 +4967,12 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   {
     const said = (p, bad, what) => bad.length ? fail('phonefit', '/' + p, bad.slice(0, 5).join(' | ')) : ok('phonefit', '/' + p, what);
     const at = async (p, w, prep) => { const c = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 900, hasTouch: w < 900 }); if (prep) await c.addInitScript(prep); const pg = await c.newPage(); await pg.goto(BASE + p, { waitUntil: 'load' }); return pg; };
+    {   // Profession leveling: the cheapest one keeps its whole name beside its tag (22 Dec: "A" and the tag at 1280 wide)
+      const p = 'profession-leveling/', bad = [];
+      for (const w of [1280, 1024, 390]) { const pg = await at(p, w); if (!await until(pg, () => pg.evaluate(() => !!document.querySelector('.pchip.best')), 30000)) { bad.push('no cheapest profession at ' + w); await pg.context().close(); continue; }
+        bad.push(...(await pg.evaluate(() => [...document.querySelectorAll('.pchip .pnm')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent))).map(n => '"' + n + '" is cut at ' + w)); await pg.context().close(); }
+      said(p, bad, 'every profession shows its whole name');
+    }
     // nothing with words, no box and no table passes the page's 16 px side padding (frames may draw 2 px outside); rows to swipe are left out
     const past = pg => pg.evaluate(() => { const W = document.documentElement.clientWidth, o = [];
       for (const e of document.querySelectorAll('main *, body > .wrap *')) {

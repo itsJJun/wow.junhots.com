@@ -58,6 +58,7 @@ History section:
           empty before 28 Nov 2026 or when TSM had no row); tsm market / historical (its ~2-week and ~2-month value,
           copper) only on today's entry, and from 22 Dec its sale rate (thousandths of the listings that sell) and
           average sale price (Craft finder: the ones in the page were a month old). TSM's public file updates once a day (about 08:30 UTC), read once per UTC day.
+  d,home|bb,<made gold>,<of>      last lines: how the deals of /vendor-flips/ did in 14 days (scripts/deals.py; not in the shards)
   o,<item id>,<day>:<usual>      (22 Dec) an item with no price in those 14 days: the last one seen here and its day, up to
           30 days back. Only in the full file, not in the shards. jj Market's price file reads it ("Last seen 22 days ago").
 Fingerprint section ("fp"):
@@ -71,6 +72,8 @@ Bundle (what is posted): one JSON line {"v":1,"region":"us","k":"p","asOf":...,"
 import base64, bisect, csv, email.utils, gzip, io, json, os, pickle, re, statistics, sys, time, urllib.parse, urllib.request
 from array import array
 from concurrent.futures import ThreadPoolExecutor
+
+import deals   # keeps score of the deals on /vendor-flips/
 
 RULESET = 1
 SITE = 'https://wow.junhots.com/api/admin/bliz'
@@ -182,6 +185,8 @@ def prices_text(snap, house, cur, suffix_of):
 
 
 LIFE_HOUSE = ('us', 113)   # the house whose ended listings are logged one by one (checking the sold rule, 29 Nov 2026)
+LIFE_BB = 116              # the Booty Bay house beside it
+SCORE = ['']               # how the deals did (scripts/deals.py), the same lines for every house
 LIFE_DAYS = 2   # a dump is made every day at 12 UTC, so 2 days overlap
 LIFE_V = {'sold': 1, 'cheaper': 2, 'relist': 3, 'out': 4, 'part': 5}
 
@@ -470,13 +475,13 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
             if after: state['tsmFresh'] = today
     for d in list(tsm):
         if d <= today - DAYS: del tsm[d]
-    p_secs, h_secs, meta, per_house = [], [], {}, {}
+    p_secs, h_secs, meta, per_house, lifelog = [], [], {}, {}, []
     for h, t, cur in sorted(got):
         text, items = prices_text(snap, h, cur, suffix_of)
         prev = state['prev'].get(h)
         log = [] if (region, h) == LIFE_HOUSE else None
         sold = sold_units(prev, cur, log) if compare and prev else None
-        if log: life_add(state, snap, log)
+        if log: life_add(state, snap, log); lifelog = log
         update_history(state['hist'].setdefault(h, {}), today, items, sold)
         last = state.setdefault('last', {}).setdefault(h, {})
         keep_last(last, state['hist'][h], today)
@@ -485,6 +490,13 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         state['prev'][h] = {aid: (x if x[4] else x[:4]) for aid, x in cur.items()}   # bonuses kept only where there are some
         print(region, h, fac.get(h), '| listings', len(cur), '| items', len(items), '| sold, ran out',
               'not compared' if sold is None else (sum(sold[0].values()), sum(sold[1].values())))
+    if region == LIFE_HOUSE[0]:
+        try:   # an extra: without it the page keeps the words of the test
+            P, H = dict(p_secs), dict(h_secs)
+            deals.keep(state, snap, lifelog, H[LIFE_HOUSE[1]], P[LIFE_HOUSE[1]], P.get(LIFE_BB)); SCORE[0] = deals.lines(state)
+            print('deals', SCORE[0].split(), '| open', len(state['deals']['open']))
+        except Exception as e:
+            print(region, 'deals skipped:', type(e).__name__, str(e)[:200])
     p_secs.append(('fp', fingerprint(snap, per_house)))
     patch = patch_of(tok, region)
     if patch and state.get('patch') and state['patch'] != patch and send:
@@ -492,7 +504,7 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
     if patch:
         state['patch'] = patch
     extra = {'patch': patch} if patch else {}
-    pb, hb = bundle(region, 'p', snap, p_secs, meta, extra), bundle(region, 'h', snap, h_secs, meta, extra)
+    pb, hb = bundle(region, 'p', snap, p_secs, meta, extra), bundle(region, 'h', snap, [(h, text + SCORE[0]) for h, text in h_secs], meta, extra)
     try:
         sb = shard_bundle(region, snap, [(h, shard_texts(snap, h, text)) for h, text in h_secs])
     except Exception as e:   # never stops the job: the full history is what pages fall back to

@@ -663,7 +663,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <section class="card" id="topSec">
   <p class="wf-answer" id="answer" style="visibility:hidden">&nbsp;</p>
-  <div class="bar" data-ws-later>
+  <div class="bar" id="bar" data-ws-later>
     <label>Level <input type="number" id="lvA" min="1" max="63"> to <input type="number" id="lvB" min="1" max="63"></label>
     <label>Zone <select id="zone"><option value="">All zones</option></select></label>
     <div class="chips" id="chips"></div>
@@ -674,6 +674,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <input id="snapFile" type="file" accept=".lua" hidden><div id="msg" hidden></div>
 </section>
 
+<div class="ws-sk sec"><p class="ws-sk-t"><b>Monsters</b> <span role="status">Getting today's prices</span></p><div class="ws-sk-g rw" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <section class="card" id="listSec" data-ws-later>
   <h2 data-wf-name="Monsters">Monsters <span class="muted" id="sum"></span></h2>
   <table id="mobs">
@@ -897,7 +898,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function render() {
     if (!D) return;
     // page jumps (site speed, 6 Dec): the list shows with its data, today's prices and what sells (22 Dec: nothing is ranked before those are in)
-    document.querySelector('.wrap').classList.toggle('ws-wait', !MK);
+    document.querySelector('.wrap').classList.toggle('ws-wait', !MK); $('bar').removeAttribute('data-ws-later');   // (what you look for can be set while the prices are on their way)
     VER++; defaults();
     $('lvA').value = S.a; $('lvB').value = S.b; $('q').value = S.q || ''; chips();
     const list = D.m.filter(matches);
@@ -906,9 +907,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     // gold you can count on first; with Rares on, the most gold first. The line above always names the first row.
     list.sort((a, b) => (S.rare ? 0 : steady(b) - steady(a)) || b._pk - a._pk);
     const n = Math.min(shown, list.length);
-    $('rows').innerHTML = !MK ? '' : list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
+    $('rows').innerHTML = !MK ? '<tr><td colspan="3" class="empty">Getting today\'s prices</td></tr>' : list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
     $('moreBtn').hidden = !MK || list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
-    $('sum').textContent = list.length ? list.length + (S.rare ? ' · most gold first' : ' · steady gold first') : '';
+    $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length + (S.rare ? ' · most gold first' : ' · steady gold first') : '';
     const top = list[0], ans = $('answer');
     ans.style.visibility = MK ? '' : 'hidden';   // (its line keeps its place)
     if (!MK) ans.innerHTML = '<span>&nbsp;</span>';
