@@ -1285,15 +1285,18 @@ def busy_cases(root):
         bad += not ok
     # what jj Guide and jj Travel's arrow say together (board 23 Dec): the Guide's title is meant, a count or a whole line said
     # twice is not; and with a way to go there is an arrow (it stayed away at the trainer)
-    def pair(guide, arrow, addons=('JunhotsGuide', 'JunhotsTravel')):
+    def pair(guide, arrow, addons=('JunhotsGuide', 'JunhotsTravel'), other='JunhotsTravelArrow', owner='JunhotsTravel'):
         box = lambda n, o, l, t: {'name': n, 'owner': o, 'kind': 'jj', 'l': l, 'b': 300, 'r': l + 200, 't': 400, 'strata': 1, 'words': t}
-        boxes = [box('JunhotsGuideFrame', 'JunhotsGuide', 100, guide)] + ([box('JunhotsTravelArrow', 'JunhotsTravel', 500, arrow)] if arrow else [])
+        boxes = [box('JunhotsGuideFrame', 'JunhotsGuide', 100, guide)] + ([box(other, owner, 500, arrow)] if arrow else [])
         return [(k, t) for _, k, _, t in BJ.faults({'screen': [1365, 768], 'addons': addons, 'moments': [{'name': '0 standing', 'boxes': boxes, 'said': []}]})]
     g = 'Durotar | 1-10 | 2 | Vile Familiars | %d yd | Vile Familiar Head | 0/6 | Report to Sen\'jin Village'
     for name, got, want in [
             ('bm_title', pair(g % 120, '39 | Vile Familiars'), []),
             ('bm_count', pair(g % 120, '39 | Get Vile Familiar Head 0/6 | Vile Familiars'), [('twice', 'Vile Familiar Head 0/6')]),
             ('bm_line', pair(g % 120, "39 | Report to Sen'jin Village"), [('twice', "Report to Sen'jin Village")]),
+            # (at the auction house: jj Market's window is named like the Guide's stop, 23 Dec)
+            ('bm_title_window', pair('Orgrimmar | 7 | Auction House | Sell 3 items', 'Auction House | Buy', ('JunhotsGuide',), 'JunhotsMarketWindow', 'JunhotsMarket'), []),
+            ('bm_line_window', pair('Orgrimmar | 7 | Orgrimmar | Auction House', 'Auction House | Buy', ('JunhotsGuide',), 'JunhotsMarketWindow', 'JunhotsMarket'), [('twice', 'Auction House')]),
             ('bm_lost', pair(g % 120, ''), [('lost', 'the Guide says 120 yd, no arrow')]),
             ('bm_lost_near', pair(g % 20, ''), []),
             ('bm_lost_alone', pair(g % 120, '', ('JunhotsGuide',)), [])]:
@@ -1362,7 +1365,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 26
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 28
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
