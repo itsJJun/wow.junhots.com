@@ -498,6 +498,14 @@ def export(data_dir):
     # who repairs and who sells arrows or bullets, for the one quiet vendor line (0.3.161, Buy.lua): scripts/guide_vendors.py
     vp = os.path.join(REPO, 'scripts/data/guide-vendors.json')
     b.append('-- "continent,x,y,side,repairs,least arrow level,least bullet level;"\nns.VENDORS = %s\n' % lua(''.join(','.join(map(str, v)) + ';' for v in json.load(open(vp)))))
+    # the class guides' leveling builds, for the one line about a free talent point (0.3.164, Notes.lua): scripts/guide_talents.py,
+    # read from the guides on every build
+    subprocess.run([sys.executable, os.path.join(REPO, 'scripts/guide_talents.py')], check=True, stdout=subprocess.DEVNULL)
+    tal = json.load(open(os.path.join(REPO, 'scripts/data/guide-talents.json'), encoding='utf-8'))
+    # (one string a class, read when it is needed: as tables they cost 60 KB)
+    b.append('-- [class] = spec, its trees (their nodes, 0 = a talent that is gone), then a line a step: talent node, its rank after it, first level, why\nns.TALENTS = {\n')
+    for c in sorted(tal): b.append('["%s"]=%s,\n' % (c, lua('\n'.join([tal[c]['spec'], '|'.join(' '.join(map(str, t)) for t in tal[c]['trees'])] + ['%d,%d,%d,%s' % tuple(s) for s in tal[c]['steps']]))))
+    b.append('}\n')
     out['Data_Names.lua'] = ''.join(b)
     # quests that start from a random monster drop: where their monsters stand (data/rdmobs.json, game spawn data) and
     # the quest's minimum level, for the guide's "Monsters here can drop ..." note: {min level, {map, x, y, ...}}
@@ -615,7 +623,14 @@ def export(data_dir):
     out['Data_L60.lua'], _ = export_l60(lines, ZN)
     # (the export's own lines too: a change in how lines are made, like loot_here, is new data for the page's paste)
     built = hashlib.sha1((''.join(sorted(v['v'] for v in routes.values())) + hashlib.sha1(json.dumps(lines).encode()).hexdigest()).encode()).hexdigest()[:10]
-    out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
+    # what a quest below you still gives, by the page's own rule (its xpf): 0, 1, 2 ... levels below you; more than the list = its last
+    # number (0.3.164: a change on the page reaches the addon with the next build)
+    pg = open(os.path.join(REPO, 'public/level-route/index.html'), encoding='utf-8').read()
+    fn = re.search(r'\bvar xpf = (function \(d\) \{ return [^;{}]+; \});', pg).group(1)
+    xs = json.loads(subprocess.run(['node', '-e', 'const f = %s; const o = []; for (let d = 0; d <= 60; d++) o.push(f(d)); process.stdout.write(JSON.stringify(o))' % fn], capture_output=True, text=True, check=True).stdout)
+    assert xs[0] == 1 and all(a >= b > 0 for a, b in zip(xs, xs[1:])), 'the page\'s xpf reads oddly: %s' % xs
+    while len(xs) > 1 and xs[-1] == xs[-2]: xs.pop()
+    out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.XPSHARE = %s\nns.ROUTES = {\n' % (lua(built), lua(xs)) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
         'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])]) + \
         'ns.PACE = {\n' + ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(PACE.items())) + '}\n' + \
