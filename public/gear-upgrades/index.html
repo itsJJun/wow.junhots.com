@@ -1885,20 +1885,59 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     return w || { n: "nothing (empty slot)", st: {}, q: 0, rl: 0 };
   }
 
-  // ---------- leveling cost (precomputed with the Profession Leveling Planner's optimizer) ----------
+  // ---------- leveling cost: Profession leveling's own answer (22 Dec) ----------
+  // That page is opened unseen and asked for each skill the crafts here need, so the cost is the same on both pages: today's prices,
+  // your recipes, your settings, trainer fees. Until it has answered: its answer from your last visit, else the table below ("about").
+  const LVKEY = "gu-lv", LV = { got: {}, want: new Map(), scan: null, fr: null, run: 0 };
+  try { LV.got = JSON.parse(localStorage.getItem(LVKEY) || "{}") || {}; for (const k in LV.got) LV.got[k].old = 1; } catch (e) { LV.got = {}; }
+  const lvKey = (prof, from, to) => prof + "|" + from + "|" + to, lvWin = li => !!li && li.net < -50,   // its crafts bring in more than they cost: 0 in every total, and said as what it earns
+    lvCoin = li => lvWin(li) ? "earns about " + coin(-li.net) : (li && li.est && li.cost ? "about " : "") + coin(li ? li.cost : 0);
+  // the part of a route between two skills
+  function lvPart(li, a, b) {
+    const segs = li.segs.filter(x => x[0] >= a && x[1] <= b), unl = li.unl.filter(u => u[2] >= a && u[2] < b), sum = (g, u) => g.reduce((t, x) => t + (x[4] || 0), 0) + u.reduce((t, x) => t + x[1], 0);
+    const all = sum(li.segs, li.unl), part = sum(segs, unl);   // mats you own come off the whole route: each part gets its share
+    const net = all ? part * li.net / all : 0;
+    return { cost: Math.max(0, net), net, crafts: segs.reduce((t, x) => t + (x[3] || 0), 0), segs, unl };
+  }
+  function lvStart() {
+    if (LV.run || ![...LV.want.values()].some(w => !LV.got[lvKey(...w)] || LV.got[lvKey(...w)].old)) return;
+    if (document.readyState !== "complete") { addEventListener("load", () => setTimeout(lvStart, 300), { once: true }); return; }
+    const run = LV.run = Date.now() + Math.random(), mine = () => LV.run === run;
+    const ask = () => {
+      const w = LV.fr.contentWindow, todo = [...LV.want.values()].filter(x => !LV.got[lvKey(...x)] || LV.got[lvKey(...x)].old);
+      if (!w || !w.plCost) { LV.run = -1; return; }   // it did not open: the table stays
+      Promise.all(todo.map(x => w.plCost(x[0], x[1], x[2], [...LV.want.values()].filter(y => y[0] === x[0] && y[1] === x[1]).map(y => y[2])).then(a => [lvKey(...x), a]))).then(rs => {
+        if (!mine()) return;
+        const keep = {}; let ch = false;
+        rs.forEach(([k, a]) => { const o = LV.got[k]; a.net = Math.round(a.cost); a.cost = Math.max(0, a.net); if (!o || o.net !== a.net) ch = true; LV.got[k] = a; });
+        LV.want.forEach((v, k) => { if (LV.got[k]) keep[k] = LV.got[k]; });
+        try { localStorage.setItem(LVKEY, JSON.stringify(keep)); } catch (e) {}
+        LV.run = 0; window.__lvAsked = (window.__lvAsked || 0) + rs.length;
+        clearTimeout(LV.x); LV.x = setTimeout(() => { if (!LV.run && LV.fr) { LV.fr.remove(); LV.fr = null; } }, 60000);   // unused for a minute: closed again
+        if (ch) render(); else lvStart();
+      }, () => { if (mine()) LV.run = -1; });
+    };
+    if (LV.fr) { ask(); return; }
+    const f = LV.fr = document.createElement("iframe"); f.hidden = true; f.tabIndex = -1; f.setAttribute("aria-hidden", "true"); f.title = "Profession leveling";
+    f.onload = () => { if (LV.fr === f) ask(); }; f.src = "/profession-leveling/?costs"; document.body.appendChild(f);
+  }
+  // new prices, or your settings changed on Profession leveling: ask again
+  function lvAgain() { for (const k in LV.got) LV.got[k].old = 1; if (LV.fr) LV.fr.remove(); LV.fr = null; LV.run = 0; }
   const LVPAT = { 12059: 10301, 12084: 10320, 18420: 14484, 18444: 14498, 18449: 14504 };   // patterns of those routes that only the auction house has (the others: vendors)
-  function levelInfo(prof, from, to) {
+  function levelInfo(prof, from, to, quiet) {   // quiet: one of many the plan weighs, not asked for
     const T = DB.lv && DB.lv[prof]; if (!T || from >= to) return { cost: 0, crafts: 0, segs: [], unl: [] };
+    const key = lvKey(prof, from, to); if (LV.got[key]) { if (!quiet) LV.want.set(key, [prof, from, to]); return LV.got[key]; }
     const k = T.targets.indexOf(to); if (k < 0) return null;
     let fi = 0; T.fs.forEach((f, i) => { if (f <= from) fi = i; }); // rows every 5 skill points: the one at or just below yours
     const v = T.rows[fi] && T.rows[fi][k];
+    if (!quiet) LV.want.set(key, [prof, from, to]);
     if (!v) return { cost: 0, crafts: 0, segs: [], unl: [] };
     let crafts = 0; v[1].forEach(s => { if (s[2]) crafts += s[3]; });
     // the route and its cost were worked out with the built-in prices: today's cost goes up and down with its materials
     let was = 0, now = 0;
     v[1].forEach(s => ((DB.recs[s[2]] || {}).r || []).forEach(r => { was += s[3] * r[1] * (MI0[r[0]] || 0); now += s[3] * r[1] * ((MI[r[0]] || {}).p || MI0[r[0]] || 0); }));
     const unl = (v[2] || []).map(u => { const q = AHREC && LVPAT[u[0]] && AHREC.p[LVPAT[u[0]]]; return q && q[0] ? [u[0], q[0]] : u; }), sum = a => a.reduce((t, u) => t + u[1], 0);
-    return { cost: Math.round(Math.max(0, v[0] - sum(v[2] || [])) * (was > 0 ? now / was : 1) + sum(unl)), crafts, segs: v[1], unl, missing: !!v[3] };
+    return { cost: Math.round(Math.max(0, v[0] - sum(v[2] || [])) * (was > 0 ? now / was : 1) + sum(unl)), crafts, segs: v[1], unl, missing: !!v[3], est: true };
   }
   function favorValue() { const b = MI["4305"]; return b && b.p ? b.p * 10 / 20 : 300; } // 10 Bolt of Silk Cloth fill a Journeyman Fabrics crate = 20 favor
   const vendorOf = prof => { const v = DB.vend && DB.vend[prof] && DB.vend[prof][P.side]; return v ? v[0] + (v[1] ? ' (' + v[1] + ')' : '') : "your faction's Waylaid Supplies vendor"; };
@@ -2090,7 +2129,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       else if (now) picks[slot] = now;
     }
     const cur = +S.skill.tailoring || 1;
-    const li = tSkill && tSkill > cur ? levelInfo("tailoring", cur, tSkill) : { cost: 0, crafts: 0, segs: [], unl: [] };
+    const li = tSkill && tSkill > cur ? levelInfo("tailoring", cur, tSkill, true) : { cost: 0, crafts: 0, segs: [], unl: [] };
     let gain = 0, spend = li ? li.cost : 0, favNeed = 0;
     Object.values(picks).forEach(p => { if (!p.interim) gain += p.g; spend += p.o.kind === "craft" ? p.o.pat + p.o.mat : (p.o.cost || 0); favNeed += p.o.fav || 0; });
     const favShort = Math.max(0, favNeed - (+S.favor || 0));
@@ -2198,7 +2237,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const bc = b && !b.unpriced ? b.cost : null, kc = k ? k.cost : mat;
     const win = bc == null || kc == null ? "" : bc <= kc ? "b" : c.suf ? "" : "k"; // a craft rolls a random suffix: not the same item
     const tag = '<i class="cheap">cheaper</i>';
-    const extra = k ? [k.fav && '+ ' + GI('favor') + k.fav + ' favor', k.lev && '+ ' + coin(k.lev) + ' leveling'] : ['materials'];
+    const extra = k ? [k.fav && '+ ' + GI('favor') + k.fav + ' favor', lvWin(k.li) ? 'leveling ' + lvCoin(k.li) : k.lev && '+ ' + lvCoin(k.li) + ' leveling'] : ['materials'];
     if (c.suf) extra.push('random suffix');
     return '<div class="vs"><span class="v' + (win === "b" ? " win" : "") + '">' + GI('ah') + 'Buy ' + (bc != null ? '<b>' + coin(bc) + '</b>' : '<span>' + (b && b.none ? 'none listed' : b ? 'price ?' : 'none listed') + '</span>') + (win === "b" ? tag : '') + '</span>' +
       '<span class="v' + (win === "k" ? " win" : "") + '">' + PI(c.prof) + 'Craft <b>' + coin(k ? k.pat + k.mat : mat) + '</b>' + extra.filter(Boolean).map(t => '<span>' + t + '</span>').join('') + (win === "k" ? tag : '') + '</span></div>';
@@ -2220,18 +2259,26 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     $("tiles").innerHTML =
       '<div class="tile main"><span class="k">Plan total</span><span class="v">' + coin(b.spend) + '</span><span class="d">' + n + ' upgrade' + (n === 1 ? "" : "s") + freeTxt(b) + (b.target ? ', Tailoring to ' + b.target : '') + '.' + (money !== null ? ' You have ' + coin(money) + '.' : '') + '</span></div>' +
       '<div class="tile"><span class="k">Gear score gained</span><span class="v gain">+' + b.gain.toFixed(1) + '</span><span class="d">+' + now.toFixed(1) + ' of it you can get right now</span></div>' +
-      (tailor() && b.target ? '<div class="tile"><span class="k">Tailoring crafts</span><span class="v num">' + (b.li ? Math.ceil(b.li.crafts) : 0) + '</span><span class="d">' + (b.target ? 'to go ' + S.skill.tailoring + ' → ' + b.target + ', about ' + coin(b.li.cost) : 'none, you already have the skill') + '</span></div>' : '') +
+      (tailor() && b.target ? '<div class="tile"><span class="k">Tailoring crafts</span><span class="v num">' + (b.li ? Math.ceil(b.li.crafts) : 0) + '</span><span class="d">' + (b.target ? 'to go ' + S.skill.tailoring + ' → ' + b.target + ', ' + (b.li.est || lvWin(b.li) ? '' : 'costs ') + lvCoin(b.li) : 'none, you already have the skill') + '</span></div>' : '') +
       '<div class="tile"><span class="k">Biggest upgrade</span><span class="v" style="font-size:17px">' + (biggest ? '<span class="q' + biggest.o.c.q + '">' + esc(biggest.o.c.n) + '</span>' : '—') + '</span><span class="d">' + (biggest ? (verdictOf(biggest.o.c).empty ? 'for your empty ' + SLOTNAME[biggest.o.c.slot].toLowerCase() + ' slot' : gainTxt(biggest.o.c) + ', ' + SLOTNAME[biggest.o.c.slot].toLowerCase()) : '') + '</span></div>';
   }
   function matsHtml(spell, qty) {
     const m = DB.mats && DB.mats[spell]; if (!m) return "";
     return '<div class="mats">' + m[1].map(([id, n, u]) => '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + n * (qty || 1) + '×</span> ' + esc(itemName(id)) + ' <span class="muted">' + coin(u) + '</span></span>').join("") + '</div>';
   }
+  // what the leveling part buys once: patterns and rods, and what the trainer asks for the recipes
+  function lvBuys(unl) {
+    const f = (unl || []).filter(u => u[4] === "trainer"), p = (unl || []).filter(u => u[4] !== "trainer"), li = u => esc(u[3] || (DB.recs[u[0]] || {}).n || "?") + ' (' + coin(u[1]) + ')';
+    return (p.length ? '<p class="small muted">Patterns to buy on the way: ' + p.map(li).join(", ") + '</p>' : '') +
+      (f.length ? '<p class="small muted">Trainer lessons on the way: ' + coin(f.reduce((t, u) => t + u[1], 0)) + '</p>' : '');
+  }
   function levelChips(segs) {
-    return '<div class="lvlrow">' + segs.map(s => {
+    const run = [];   // the same recipe in a row is one chip
+    segs.forEach(s => { const l = run[run.length - 1]; if (l && l[2] === s[2] && l[1] === s[0]) { l[1] = s[1]; if (s[2]) l[3] += s[3]; } else run.push(s.slice()); });
+    return '<div class="lvlrow">' + run.map(s => {
       if (!s[2]) return '<span class="lchip"><span class="r">' + s[0] + '–' + s[1] + '</span> no recipe found</span>';
-      const r = DB.recs[s[2]] || { n: "?" };
-      return '<span class="lchip">' + icon(r.ic, "sm") + '<span class="r">' + s[0] + '→' + s[1] + '</span> ' + esc(r.n) + ' <b class="num">×' + Math.ceil(s[3]) + '</b></span>';
+      const r = DB.recs[s[2]] || { n: s[5] || "?" };
+      return '<span class="lchip">' + (s[6] ? '<img class="ico sm" alt="" src="' + esc(s[6]) + '">' : icon(r.ic, "sm")) + '<span class="r">' + s[0] + '→' + s[1] + '</span> ' + esc(r.n) + ' <b class="num">×' + Math.ceil(s[3]) + '</b></span>';
     }).join("") + '</div>';
   }
   function renderPlan(P2) {
@@ -2321,12 +2368,12 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     craftAt(cur).forEach(p => h += craftStep(p));
     for (const s of stops) {
       if (s <= at) continue;
-      const li = levelInfo("tailoring", at, s);
+      const li = b.li && !b.li.est && s <= tTarget ? lvPart(b.li, at, s) : levelInfo("tailoring", at, s, true);
       if (li && li.cost >= 0) {
         n++;
-        h += '<article class="step lvl"><div class="shead"><div class="t"><span class="k">Step ' + n + '</span><span class="nm">Level Tailoring ' + at + ' → ' + s + '</span></div><div class="right"><span class="num">' + coin(li.cost) + '</span><span class="small muted">about ' + Math.ceil(li.crafts) + ' crafts</span></div></div>' +
-          levelChips(li.segs) + (li.unl && li.unl.length ? '<p class="small muted">Patterns to buy on the way: ' + li.unl.map(u => esc((DB.recs[u[0]] || {}).n || "?") + ' (' + coin(u[1]) + ')').join(", ") + '</p>' : '') +
-          '<p class="small muted">Counts are the expected crafts; yellow and green recipes can take a few more. The Tailoring &amp; Enchanting leveling page has the full shopping list for this.</p></article>';
+        h += '<article class="step lvl"><div class="shead"><div class="t"><span class="k">Step ' + n + '</span><span class="nm">Level Tailoring ' + at + ' → ' + s + '</span></div><div class="right"><span class="num">' + lvCoin(li) + '</span><span class="small muted">about ' + Math.ceil(li.crafts) + ' crafts</span></div></div>' +
+          levelChips(li.segs) + lvBuys(li.unl) +
+          (at > cur ? '' : '<p class="small muted">Counts are the expected crafts; yellow and green recipes can take a few more. <a href="/profession-leveling/?go=' + cur + '-' + tTarget + '#tailoring">Profession leveling</a> has the full shopping list.</p>') + '</article>';
       }
       at = s;
       craftAt(s).forEach(p => h += craftStep(p));
@@ -2398,7 +2445,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       h += '<tr tabindex="0" data-t="' + (t === null ? "" : t) + '" class="' + (P2.best.target === t && P2.forced ? "pick" : "") + '" style="cursor:pointer"><td><b>' + (t ? t : 'Stay at ' + cur) + '</b>' + (recT === t ? ' <span class="pill acc">your plan</span>' : '') + '</td>' +
         '<td>' + list + '</td>' +
         '<td class="r ' + (add > 0.05 ? 'gain' : 'muted') + '" data-l="Gear score it adds: ">' + (t === null ? '<span class="muted">—</span>' : (add > 0.05 ? '+' + add.toFixed(1) : '<span class="small">nothing new</span>')) + '</td>' +
-        '<td class="r" data-l="Total extra cost: ">' + (t === null ? '<span class="muted">—</span>' : (ds >= 0 ? '+' : '−') + coin(Math.abs(ds)) + '<br><span class="small muted">' + coin(p.li ? p.li.cost : 0) + ' of it to level, about ' + (p.li ? Math.ceil(p.li.crafts) : 0) + ' crafts</span>') + (p.favNeed ? '<br><span class="small muted">incl. ' + p.favNeed + ' favor</span>' : '') + '</td></tr>';
+        '<td class="r" data-l="Total extra cost: ">' + (t === null ? '<span class="muted">—</span>' : (ds >= 0 ? '+' : '−') + coin(Math.abs(ds)) + '<br><span class="small muted">' + (lvWin(p.li) ? 'leveling ' + lvCoin(p.li) : lvCoin(p.li) + ' of it to level') + ', about ' + (p.li ? Math.ceil(p.li.crafts) : 0) + ' crafts</span>') + (p.favNeed ? '<br><span class="small muted">incl. ' + p.favNeed + ' favor</span>' : '') + '</td></tr>';
     });
     $("ms").innerHTML = h + '</tbody>';
     // The answer in one line, above the table.
@@ -2466,7 +2513,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
         const orBuy = !vs && isFree(o) && x.alts.find(a => a.kind === "buy" && !a.unpriced && a.cost);
         h += '<div class="opt' + (isPick ? " best" : "") + (x.xtra ? " xtra" : "") + '" data-cid="' + c.id + '" data-card-beside>' + iconC(c, "") + '<div><div class="nm q' + c.q + '"><span' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span></div><div class="small muted">' + (o.own && obtainLv(c) <= L ? '' : whenTag(c, o)) + ' ' + (c.setup ? SETUP_NAME[c.setup] : '') + '</div>' + statsHtml(c, w) + '</div>' +
           '<div class="rt"><span class="gain' + gainCls(c) + '">' + gainTxt(c) + '</span>' + (vs && !isFree(o) ? '' : '<span class="small">' + (o.own ? '<span class="muted" title="You already have it: ' + esc(o.own.w) + '">' + esc(WSGEAR.ownedLabel(o.own)) + '</span>' : isFree(o) ? '<span class="muted">free</span>' + (orBuy ? ' <span class="muted">or</span> ' + coin(orBuy.cost) : '') : cost === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : o.none ? "none listed" : "price ?") + '</span>' : coin(cost)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>') + '</div>' + vs +
-          '<div class="how">' + optHow(o) + x.alts.map(optHow).join('') + (ko && ko.lev && !vs ? '<span>Leveling to ' + c.sk + ': <b>' + coin(ko.lev) + '</b></span>' : '') + (ko && !ko.ok ? '<span class="pill bad">pattern not on the AH right now</span>' : '') + '</div>' +
+          '<div class="how">' + optHow(o) + x.alts.map(optHow).join('') + (ko && (ko.lev || lvWin(ko.li)) && !vs ? '<span>Leveling to ' + c.sk + ': <b>' + lvCoin(ko.li) + '</b></span>' : '') + (ko && !ko.ok ? '<span class="pill bad">pattern not on the AH right now</span>' : '') + '</div>' +
           '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">' + (o.own ? 'I equipped it' : 'I got this') + '</button>' + (ko && ko.prof && !S.known[c.spell] && ko.patHow !== "trainer" ? '<button class="btn tiny" type="button" data-known="' + c.spell + '">I know the pattern</button>' : (ko && ko.prof && S.known[c.spell] ? '<button class="btn tiny" type="button" data-unknown="' + c.spell + '">forget pattern</button>' : '')) + '</div></div>';
       });
       if (nX) h += '<button class="btn tiny allopts" type="button" data-all="' + slot + '">Show all ' + top.length + '</button>';
@@ -2535,7 +2582,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       return '<div class="trow k-' + r.cat + '" data-more tabindex="0" aria-expanded="false">' + iconC(c.pair && newOf(c).length === 1 ? newOf(c)[0] : c, "") +
         '<div class="tm"><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + namesOf(c, newOf(c)) + '</span><span class="sub">' + (r.cat === "craft" && c.prof ? PI(c.prof) : CAT_ICON[r.cat] ? GI(CAT_ICON[r.cat]) : '<i class="dot"></i>') + '<span class="slw">' + SLOTNAME[r.slot] + '</span><span class="srw">· ' + (SRC[r.cat] || r.cat) + '</span>' + (o.own && obtainLv(c) <= +S.level ? '' : whenTag(c, o).replace(/^<span class="wn now">.*$/, '')) + tags + '</span></div>' +
         '<div class="rt"><span class="gain' + gainCls(c) + '">' + gainTxt(c) + '</span>' + cost + '</div>' +
-        '<div class="more">' + (spiritLed(c) ? '<div class="spn">' + esc(SPIRIT_NOTE) + '</div>' : '') + (o.own ? '' : vsHtml(c)) + '<div class="how">' + (o.own ? '' : optHow(o)) + (o.kind === "craft" && !o.unpriced ? '<span>Pattern + materials <b>' + coin(o.pat + o.mat) + '</b></span>' + (o.lev ? '<span>Leveling to ' + c.sk + ': <b>' + coin(o.lev) + '</b></span>' : '') : '') + '</div>' +
+        '<div class="more">' + (spiritLed(c) ? '<div class="spn">' + esc(SPIRIT_NOTE) + '</div>' : '') + (o.own ? '' : vsHtml(c)) + '<div class="how">' + (o.own ? '' : optHow(o)) + (o.kind === "craft" && !o.unpriced ? '<span>Pattern + materials <b>' + coin(o.pat + o.mat) + '</b></span>' + (o.lev || lvWin(o.li) ? '<span>Leveling to ' + c.sk + ': <b>' + lvCoin(o.li) + '</b></span>' : '') : '') + '</div>' +
         '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">' + (o.own ? 'I equipped it' : 'I got this') + '</button><span class="small muted">replaces ' + esc(wornFor(r.slot).n) + '</span></div></div></div>';
     };
     const sub = t => '<h3 style="font-size:14px;color:var(--muted);margin-top:4px">' + t + '</h3>';
@@ -2929,7 +2976,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     CRAFT_ITEMS.forEach(([p, sp, n]) => { if (!S.known[sp] && KNOWN.has(p, sp, n)) { S.known[sp] = 1; ch = true; } });
     return ch;
   }
-  addEventListener("storage", e => { if (e.key === "wf-known" && syncFromKnown()) { save(); render(); } showSkillSrc(); });
+  addEventListener("storage", e => { if (e.key === "prof-leveling-v1") { clearTimeout(LV.t); LV.t = setTimeout(() => { lvAgain(); render(); }, 800); } if (e.key === "wf-known" && syncFromKnown()) { save(); render(); } showSkillSrc(); });
   function showGearState() {
     showSkillSrc();
     $("gearreset").hidden = !S.gear;
@@ -2976,7 +3023,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   if (window.WFAH) WFAH.on((rec, err, name) => {
     const m = $("msg"); if (!m) return;
     if (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } m.className = "msg err"; m.textContent = "Couldn't read " + (name || "that file") + ": " + err.message; return; }
-    Promise.resolve(sfxRead).then(() => { const was = holdAh; holdAh = false; if (applyAH(rec) || was) { for (const k in byId) delete byId[k]; changed(); } });
+    Promise.resolve(sfxRead).then(() => { const was = holdAh; holdAh = false; if (applyAH(rec) || was) { if (LV.scan !== rec.scan) { LV.scan = rec.scan; lvAgain(); } for (const k in byId) delete byId[k]; changed(); } });
     if (name && rec && !/site scan/i.test(name)) { m.className = "msg"; m.textContent = "Loaded " + Object.keys(rec.p).length.toLocaleString() + " prices from " + name + ". Prices updated."; }
   });
   $("file").addEventListener("change", e => { setTimeout(() => { e.target.value = ""; }, 0); });
@@ -3015,13 +3062,15 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
   function render() {
     if (holdAh) return;
-    optCache.clear();
+    optCache.clear(); LV.want.clear();
     renderSettings();
     buildPool();
     shareQuestUps();
     const P2 = bestPlan(); P2.rec = P2.best;
     if (forced !== undefined && forced !== false) { P2.best = plan(forced, 0); P2.forced = true; }
     renderTop(P2); renderDoll(P2); renderTiles(P2); renderPlan(P2); renderMilestones(P2); renderSlots(P2); renderFav(P2);
+    if (P2.best.target) levelInfo("tailoring", +S.skill.tailoring || 1, P2.best.target);
+    lvStart();
     document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait'));   // page jumps (site speed, 6 Dec): your character, gear and plan show together
   }
   // events

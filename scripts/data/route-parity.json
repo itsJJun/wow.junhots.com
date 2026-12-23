@@ -172,8 +172,8 @@
    "test": "pull_far_test"
   },
   "page:applyHide": {
-   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP and drop-quest XP times the miss chance). Not yet: repHide (reputation) is called here",
-   "fp": "ff022846a9fd",
+   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP; a drop quest you have adds the rest of its XP: Guide: the same in 0.3.161 (Levels)). Not yet: repHide (reputation) is called here",
+   "fp": "d26f85505391",
    "status": "live",
    "test": "dun_off_test"
   },
@@ -912,7 +912,7 @@
    "status": "live"
   },
   "page:rdLoss": {
-   "addon": "Core.lua Levels (own route lines; a pasted plan with the page's lines keeps the page's levels)",
+   "addon": "Core.lua Levels (own route lines; a pasted plan with the page's lines keeps the page's levels). Guide: the same in 0.3.161 (Levels)",
    "fp": "a15f1f8c9d6b",
    "status": "live",
    "test": "dun_off_test"

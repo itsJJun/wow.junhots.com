@@ -2126,7 +2126,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // levels without the dungeon XP: each step's level less the quest XP left out before it. The files count a random-drop quest's XP times
     // its chance; one you do have adds the rest (23 Dec)
     var lost = 0;
-    R.steps.forEach(function (s) { if (lost) s.lv = Math.round(lvOf(Math.max(0, cumXP(s._lv0) - lost)) * 100) / 100; if (s.t === 'turnin') lost += !dunOn && hidden(s) ? s.xp || 0 : rdLoss(s); });
+    R.steps.forEach(function (s) { if (lost) s.lv = Math.round(lvOf(Math.max(0, cumXP(s._lv0) - lost)) * 100) / 100; if (s.t === 'turnin') lost += !dunOn && hidden(s) ? (s.xp || 0) * (s.rd && s.rd[1] ? s.rd[1] / 100 : 1) : rdLoss(s); });
   }
   // pre-quests: on the route behind you (before here) and not done. Only those: a pre-quest the route never has is
   // left to the game.
