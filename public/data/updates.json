@@ -10,6 +10,30 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Item pages answer first",
+    "text": "“Upgrade for you?” is now the first card beside every item, over its auction house price.",
+    "link": "/item/3021",
+    "linkText": "See an item"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quests at the end of a chain show the level you can take them",
+    "text": "75 quests need a higher level than they say, because of a quest before them. Onu is Meditating stood first in the Quests list as a level 1 quest; now it says \"from 12\" and stands with the level 12 ones, and its page names the quest that asks for it.",
+    "link": "/quest/?z=Darkshore",
+    "linkText": "See the quests of Darkshore"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "new",
+    "title": "Maps of the nine new Forever dungeons",
+    "text": "Hall of Thanes, Ruins of Lordaeron, Excavation Site: Wetlands, City of Dalaran, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and Shaper's Terrace have no map in the game. Dungeons now shows each one from above, made from the game's own files, with the names of its places and, where the files show it, the way in. City of Dalaran has two, the sewers you come in through and the city. The bosses are not marked on them yet.",
+    "link": "/dungeons/#city-of-dalaran",
+    "linkText": "See City of Dalaran"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Dungeons, Quests and Craft finder read more easily",
     "text": "On a phone, the name of a dungeon on your route broke into one letter per line; now it has its room, and boss pins no longer hide each other. Dungeons opens on the first dungeon of your route. The Quests list shows quests that look the same as one line, and a quest's page says what sets the others with its name apart. Craft finder has room for the recipes' names, with gold under gold and silver under silver. Profession leveling opens on a profession that suits your class.",
     "link": "/dungeons/",
@@ -54,14 +78,6 @@
     "text": "The level on each stop is now the one your quests and kills really give you, so you never reach a quest giver too early. All 56 routes were worked out again and are about 14 hours shorter to level 60 on average, by our reckoning; XP per kill and time per kill are still estimates until we measure them. Quest parts found only inside a dungeon now have their step on that visit. Download jj Guide again to get the new routes in game.",
     "link": "/level-route/",
     "linkText": "See your route"
-  },
-  {
-    "date": "2026-12-23",
-    "kind": "fix",
-    "title": "Item pages answer first",
-    "text": "“Upgrade for you?” is now the first card beside every item, over its auction house price.",
-    "link": "/item/3021",
-    "linkText": "See an item"
   },
   {
     "date": "2026-12-23",
