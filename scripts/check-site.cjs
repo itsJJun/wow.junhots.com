@@ -863,13 +863,20 @@ print(json.dumps([
       if (z[1] && !NPCMAP.has(String(z[1]))) npcBad.push(`${n[0]}: ${z[0]} map missing`);
     }
     const dw = Object.values(N.z).find(z => z[0] === 'Deadwind Pass');
+    // a quest's giver and taker stand where their own card says, and are not the other side's (24 Dec: Storm, Earth, and Fire, Alliance, was handed in to a Horde shaman; Ansirem's card had his old spot)
+    for (const q of Object.values(Q)) for (const w of [q.s, q.t]) {
+      const n = w && w.k === 'n' && N.n[w.id]; if (!n) continue;
+      if (q.f && n[2] && !n[2].includes(q.f) && !(n[2] === 'H' && w.n === 'Orgrul')) npcBad.push(`${q.n}: ${w.n} is the other side's`);
+      const at = n[3].filter(s => (N.z[s[0]] || [])[0] === w.z);
+      if (w.x && at.length && !at.some(s => Math.abs(s[1] - w.x) + Math.abs(s[2] - w.y) <= 3)) npcBad.push(`${q.n}: ${w.n} at ${w.x}, ${w.y}, the card says ${at[0].slice(1, 3)}`);
+    }
     !npcBad.length && dw && dw[1] ? ok('sweep', 'data/npcs.json', `${Object.keys(N.n).length} NPCs: every spot inside its zone map; Deadwind Pass has its map`)
       : fail('sweep', 'data/npcs.json', JSON.stringify({ bad: npcBad.slice(0, 6), deadwind: dw }));
     // 4. every item link on item and recipe pages opens an item page (1,368 "Comes in" links went to 149 boxes with no page:
-    //    Sturdy Junkbox, the Darkmoon prizes...); only an item the game files don't name ("Item 23567", no icon) is shown unlinked
+    //    Sturdy Junkbox, the Darkmoon prizes...); and no "Item 23567": a recipe with a material the game took out can't be made (recipe_mats.py GONE)
     const deadI = [], isCard = x => Array.isArray(x) && x.length >= 4 && Number.isInteger(x[0]) && typeof x[1] === 'string' && Number.isInteger(x[2]) && x[2] >= 0 && x[2] <= 7 && typeof x[3] === 'string';
     const walkI = (x, from) => {
-      if (isCard(x)) { if (!II[x[0]] && !(x[3] === '' && /^Item \d+$/.test(x[1]))) deadI.push(`${from} → ${x[1]}`); return; }
+      if (isCard(x)) { if (!II[x[0]]) deadI.push(`${from} → ${x[1]}`); return; }
       if (Array.isArray(x)) x.forEach(v => walkI(v, from)); else if (x && typeof x === 'object') for (const v of Object.values(x)) walkI(v, from);
     };
     for (const r of Object.values(I)) walkI(r, r.n);
@@ -925,8 +932,13 @@ print(json.dumps([
       const say = async (id, want) => { await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-steps')), 8000); const s = await ph.evaluate(() => document.querySelector('.hq').innerText.replace(/\s+/g, ' ')); want.forEach(w => { if (!w.test(s)) bad.push('/quest/' + id + '/ does not say ' + w); }); if (/\b0 zones|Read what says|undefined/.test(s)) bad.push('/quest/' + id + '/ says ' + /\b0 zones|Read what says|undefined/.exec(s)[0]); };
       await say(93568, [/Partially Digested Collar Starts the quest/, /Drops from Prowler/, /Quests \/ Shen'dralas/]); const dt = await ph.evaluate(() => document.querySelectorAll('.hq-map circle.hq-d').length); if (dt < 20) bad.push('Partially Digested Collar: ' + dt + ' spots of the Prowlers on its map'); await say(95599, [/Old Key Starts the quest/, /Inside Old Crate/, /Take it to Old Chest/]);
       await say(93609, [/Reward from Not on Squealing Terms/]); await say(8296, [/In Warsong Gulch/, /From winning in Warsong Gulch/, /Read the quest text/]); await say(94245, [/Starts the quest Where to get it/]); await say(8308, [/Drops from Hive'Ashi Stinger, Hive'Ashi Worker, Hive'Ashi Defender and \d+ more/]);
+      await say(71, [/Rolf and Malakai's Medallions You get it when you take the quest/, /^(?!.*Kills \d)/, /^(?!.*Murloc Raider)/]);   // (quest_given.py)
+      await say(91608, [/^(?!.*Also needs)/]);   // (it asked for the Alliance's Home on the Range, quest_chain.py)
       await say(92516, [/Kills\s*15/]); await say(92422, [/kills\s*1\b/i]);   // (the one boss was left out of the total: 14)
-      await say(8124, [/We don’t know who gives it yet/, /In Arathi Basin and Arathi Highlands/, /Deathstalker Mortis Hand it in/, /Arathi Highlands 73, 30/]); await say(94825, [/High Priestess Mims Hand it in · Ironforge/]); await say(7401, [/Sergeant Yazra Bloodsnarl Hand it in/, /Kills 1 (?!.*Stand-alone)/]); }   // (who takes it: named in the quest's own words, 55 quests)
+      await say(8124, [/We don’t know who gives it yet/, /In Arathi Basin and Arathi Highlands/, /Deathstalker Mortis Hand it in/, /Arathi Highlands 73, 30/]); await say(94825, [/High Priestess Mims Hand it in Ironforge/]); await say(7401, [/Sergeant Yazra Bloodsnarl Hand it in/, /Kills 1 (?!.*Stand-alone)/]); }   // (who takes it: named in the quest's own words, 55 quests)
+    { const g6 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_chain.py'), '--check'], { encoding: 'utf8' }); if (g6.status) bad.push((g6.stdout + g6.stderr).trim().split('\n').pop()); }
+    // what a quest hands you is no hunt (24 Dec: Report to Thomas sent you to kill murlocs for the medallions it gives you)
+    { const g5 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_given.py'), '--check'], { encoding: 'utf8' }); if (g5.status) bad.push((g5.stdout + g5.stderr).trim().split('\n').pop()); }
     // a step names monsters and sellers that fit the quest (23 Dec: A New Plague, level 9, sent you to level 17-19 murlocs in Silverpine Forest; Ice Cold Milk came "from Foreman Silixiz")
     { const g4 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_drops.py'), '--check'], { encoding: 'utf8' }); if (g4.status) bad.push((g4.stdout + g4.stderr).trim().split('\n').pop());
       for (const [id, want, not] of [[368, /5 Vile Fin Scale from Vile Fin Minor Oracle/, /Silverpine|Tidecaller, |above this quest/], [6962, /Ice Cold Milk sold by .{10,90} and other vendors/, /Silixiz|Orgrimmar 1\b/], [748, /Prairie Wolf Paw .{0,200}40% drop/, /undefined/], [1387, /15 Centaur Ear from Kolkar Scout/, /Necromancer/], [8515, /10 Thick Leather Where to get it/, /Razzashi Cobra/]]) {
@@ -942,15 +954,25 @@ print(json.dumps([
       for (const f of fs.readdirSync(path.join(ROOT, 'quest', 'data')).filter(f => /^q\d+\.json$/.test(f))) for (const q of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest', 'data', f))))) for (const w of [q.s, q.t]) {
         const re = w && w.fly && far[w.z], n = re && (w.fly[w.z === 'Mulgore' ? 0 : 1] || [])[0]; if (n && !re.test(n)) bad.push(`${q.n}: ${w.n} in ${w.z}, "Fly to ${n}"`); } }
     // the Dungeons page and the quest page never say two numbers (board, 24 Dec: Twisted Evils 25 and 15)
+    if (!/cmn \|\| 'other classes'\)\.replace\(\/, /.test(fs.readFileSync(path.join(ROOT, 'assets/db.js'), 'utf8'))) bad.push('an item for two classes says "Only for Shamans, Druids.", it must read "Shamans and Druids"');
     if (/title="Straight line/.test(fs.readFileSync(path.join(ROOT, 'assets/quest.js'), 'utf8'))) bad.push('quest.js calls every way from a flight point a straight line');
     { const g9 = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_quest_chains.py'), '--check'], { encoding: 'utf8' }); if (g9.status) bad.push((g9.stdout + g9.stderr).trim().split('\n').pop()); }
     { const g8 = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_counts.py'), '--check'], { encoding: 'utf8' }); if (g8.status) bad.push((g8.stdout + g8.stderr).trim().split('\n').pop()); }
     { const g6 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_inside.py'), '--check'], { encoding: 'utf8' }); if (g6.status) bad.push((g6.stdout + g6.stderr).trim().split('\n').pop());
-      for (const [id, want] of [[92066, /All inside the dungeon .*Totem of Ursoc .*inside Blackmaw Hold/], [79963, /All inside the dungeon .*Aeonas Inside Scarlet Monastery: Cathedral/], [8946, /Stratholme and Eastern Plaguelands .*Ysida Harmon Inside Stratholme: Undead Door: Eastern Plaguelands 44, 19/], [5122, /Stratholme: Living and Undead .*All inside the dungeon .*Aurius Inside Stratholme: Undead .*Door: Eastern Plaguelands 44, 19 .*Malor.s Strongbox .{0,3}inside Stratholme: Living Door: Eastern Plaguelands 30, 15/],   // (the right gate of two, 24 Dec)
+      for (const [id, want] of [[92066, /Inside Blackmaw Hold .*Totem of Ursoc .*inside Blackmaw Hold/], [84192, /4 places (?!.*Places 4)/], [79963, /Inside Scarlet Monastery: Cathedral .*Aeonas Inside Scarlet Monastery: Cathedral/], [95483, /Alcaz Prison .*Commander Folkar Inside Alcaz Prison .*Thrall/], [95454, /Quests \/ Alcaz Prison .*Level 53 · needs 48 · Alcaz Prison · Horde only .*Inside Alcaz Prison .*Look for King Varian Wrynn in Alcaz Prison\.(?! · inside)/], [8869, /Lilith the Lithe/],   // (we know who gives it, 24 Dec)
+        [8946, /Stratholme and Eastern Plaguelands .*Ysida Harmon Inside Stratholme: Undead Door: Eastern Plaguelands 44, 19/], [5122, /Inside Stratholme: Living and Undead .*Aurius Inside Stratholme: Undead .*Door: Eastern Plaguelands 44, 19 .*Malor.s Strongbox .{0,3}inside Stratholme: Living Door: Eastern Plaguelands 30, 15/],   // (the right gate of two, 24 Dec)
         [8944, /Orgrimmar and Stratholme.*Belt of Valor from .{10,80}inside Stratholme: Undead or Lower Blackrock Spire.*Fly to Light.s Hope Chapel.*inside Stratholme: Undead/], [9108, /Eastern Plaguelands and Naxxramas.*inside Naxxramas/], [1740, /Large Soran.ruk Fragment from .{5,40}inside Shadowfang Keep/], [846, /Kills about 15\b/],
         // the best source first (23 Dec: "Yellow Power Crystal from Mor'vek", level 60; "0% drop, about 20000 kills"; Jaina "Elite 63"; "Red Power Crystal from Red Power Crystal")
         [4284, /Red Power Crystal Pick them up .*Yellow Power Crystal Pick them up/], [410, /All in Tirisfal Glades .*from Crate of Candles/], [93429, /One task, then come back .*What to do Slay 10 Lost Ones in the Fallow Sanctuary\./], [95108, /One task, then on to Elder Mistpaw/], [82662, /Bring them to Ironus Coldsteel .*4 Moonsteel Broadsword Where to get it/], [8554, /Elite kills 1 .*First get 10 Barbecued Buzzard Wing and 5 Junglevine Wine/], [6645, /Bring them to Lokhtos Darkbargainer .*Lokhtos Darkbargainer Inside Blackrock Depths/], [9032, /One task, then on to Blackrock Mountain (?!.*needs ([^·]*?) and \1 )/], [5519, /1·5·6 .*All in Dire Maul .*Knot Thimblejack Inside Dire Maul.*Bolt of Runecloth Where to get it.*Ogre Tannin from Ogre Tannin Basket/], [8602, /Idol of Life from Large Scarab Coffer,/], [558, /given by Lady Jaina Proudmoore (?!.*Elite)/], [8549, /Peacebloom Herb/], [1579, /8 Gaffer Jack Fish for them in the ocean/], [95056, /Not much known yet/], [8166, /Farm Assaulted in Arathi Basin/]]) {
         await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-steps')), 8000); const s = await ph.evaluate(() => document.querySelector('.hq').innerText.replace(/\s+/g, ' ')); if (!want.test(s)) bad.push('/quest/' + id + '/ says: ' + s.slice(60, 400)); } }
+    // a narrow window (1010-1240 px): the words of a step get the room; no name over the edge, no dot alone on a line (24 Dec: "Marshal's Refuge" ran into the next step's map)
+    { const cx = await browser.newContext({ viewport: { width: 1100, height: 900 } }), g = await cx.newPage();
+      for (const [id, W] of [[95790, 1100], [95483, 1100], [8292, 1100], [3802, 1024], [5122, 1024]]) { await g.setViewportSize({ width: W, height: 900 }); await g.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hq-steps')), 8000); await g.waitForTimeout(400);
+        const r = await g.evaluate(() => { const o = document.documentElement.scrollWidth > innerWidth ? ['the page scrolls sideways'] : []; document.querySelectorAll('.hq-steps .hq-sb').forEach(b => { const R = b.getBoundingClientRect().right; b.querySelectorAll('b, .hq-num, .hq-at, .hq-warn, h3').forEach(e => { if (e.getBoundingClientRect().right > R + 1) o.push(e.textContent.slice(0, 30) + ' over the edge'); });
+            const m = b.closest('article'), z = m && m.querySelector('.hq-map .hq-zl'), k = m && m.querySelector('.hq-map .hq-pin'); if (z && k) { const t = document.createRange(); t.selectNodeContents(z); const a = t.getBoundingClientRect(), c = k.getBoundingClientRect(); if (c.right > a.left && c.left < a.right && c.bottom > a.top + 3 && c.top < a.bottom) o.push('the mark lies on ' + z.textContent); }
+            b.querySelectorAll('p').forEach(p => { if (/^\s*·|·\s*$/m.test(p.innerText)) o.push('a dot alone: ' + p.innerText.replace(/\s+/g, ' ')); }); }); return o; });
+        if (r.length) bad.push('/quest/' + id + '/ at ' + W + ' px: ' + r.slice(0, 3).join(', ')); }
+      await cx.close(); }
     // as many as the quest's own words ask for (23 Dec: "5 Sigil Fragment" while its text says 11, and Blizzard's own text "eleven pieces": later versions of the game made some quests shorter)
     // 95924 Panic at the Digsite: its own text says 9 Ironhide Ravasaurs, the counter in the game stops at 8 (the Dungeon Journal addon, 24 Dec)
     // open: two sources, two numbers, and Blizzard's file has none. They keep the database's number until the game itself tells (the board's rule, 23 Dec)
@@ -3024,6 +3046,8 @@ print(json.dumps([
         : fail('rares', '/rares/ zones', `EK: ${ek.slice(0, 80)} | Kalimdor: ${ka.slice(0, 80)} | ${nul.slice(0, 2)}`);
       await pz.close();
     }
+    // a rare's loot is what the item pages say (24 Dec: 70 rares "No loot of its own", Mazzranache drops the Sleek Feathered Tunic)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'rares.py'), '--loot', '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop()); }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,

@@ -53,7 +53,7 @@
     return plain ? 'By the ' + esc(d[0]) + ' entrance' : '<a class="rr-dg" href="/dungeons/#' + esc(r[9]) + '">' + ic(d[1], 'rr-dic') + 'By the ' + esc(d[0]) + ' entrance</a>';
   }
   function loot(r, big) {
-    if (!r[8].length) return big ? '<p class="rr-none">No loot of its own: the usual drops for its level.</p>' : '';
+    if (!r[8].length) return big ? '<p class="rr-none">We know no loot of its own: the usual drops for its level.</p>' : '';
     return big ? '<ul class="rr-loot">' + r[8].map(function (i) {
       var it = D.i[i], u = UPS[i];
       return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span>' +

@@ -730,6 +730,7 @@ def main():
     profs = {k: [PROF_NAME[k], PROF_ICON[k]] for k in sorted({r['p'] for r in recs.values()})}
     open(os.path.join(PUB, 'recipe/data/index.json'), 'w').write(json.dumps({'v': 1, 'r': rindex, 'p': profs}, ensure_ascii=False, separators=(',', ':')))
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof'], 'startw': GDB['startw'], 'wtrain': GDB['wtrain']}, separators=(',', ':')))
+    import quest_given; quest_given.main(True)   # "Comes with a quest"
     import made_source; made_source.main(True)   # camping things, Craftsman's Writs, Waylaid Crates, what a mage conjures
     import source_tidy; source_tidy.main(True)   # monsters and chests without a place or with a stand-in level
     import tip_marks; tip_marks.main(True)       # colour marks and money icons in tooltips (23 Dec)
@@ -737,6 +738,8 @@ def main():
     import effect_text; effect_text.main(True)   # what food, drink, poisons and more do; the newest build's numbers (24 Dec)
     import gear_source; gear_source.main(True)   # who sells the Theramore Expeditionary Force's gear (24 Dec)
     import item_needs; item_needs.main(True)     # "Requires Timbermaw Hold - Revered", "Requires Knight-Captain" (24 Dec)
+    import vendor_changes; vendor_changes.main(True)   # what a vendor pays, by the game's own rule (24 Dec)
+    import subprocess; subprocess.run([sys.executable, os.path.join(REPO, 'scripts/rares.py'), '--loot'], check=True)   # a rare's loot = what these pages say (24 Dec)
     import season_items; season_items.items(True)   # Season of Discovery's runes: nobody can get them on Forever
     # Best gear by level (5 Dec, wowf.io idea 11): g.json + best.json, shared with jj Gear (scripts/best_gear.py)
     import best_gear

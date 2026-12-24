@@ -382,7 +382,7 @@
   // the verdict for one item against what you wear (Items pages and Dungeons use the same; jj Gear's tooltip says the same:
   // the shared WSGEAR.compare and WSGEAR.verdict, board 22 Dec): {no: why} | {nost} | {wear} | {two} | {c, v, lab, mine, vsc, vs}
   function judge(x, W, WORN, me) {
-    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc(x.cmn || 'other classes') + '.' };
+    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc((x.cmn || 'other classes').replace(/, ([^,]*)$/, ' and $1')) + '.' };
     if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
       var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return { no: CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.' };
     }
@@ -593,6 +593,7 @@
     if (s.c) out.push(box('Crafted', '', rowsOf(s.c, craftedRow)));
     if (s.b) { var bd = bosses(s.b, s.d, s.o); if (bd.l.length) out.push(bossBox(bd.l)); if (s.d) { s = Object.assign({}, s, { d: bd.left, dn: (s.dn || s.d.length) - s.d.length + bd.left.length }); if (!bd.left.length) delete s.d; } }
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
+    if (s.gq) { var gq = sortFac(oneQ(s.gq), 5); out.push(box('Comes with a quest', gq.length > 1 ? gq.length : '', rowsOf(gq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">when you take it · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
@@ -700,6 +701,7 @@
     add(s.cj ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
+    add(s.gq && !s.q ? 1 : 0, 'Comes with a quest', '/assets/ui/hl-quest.png', 'hd-get');
     add(u.rn || 0, (u.rn || 0) > 1 ? 'recipes use it' : 'A recipe uses it', '/assets/ui/profession.png', 'hd-use');
     add(u.q ? oneQ(u.q).length : 0, u.q && oneQ(u.q).length > 1 ? 'quests need it' : 'A quest needs it', '/assets/ui/hl-turnin.png', 'hd-use');
     return c.length ? '<div class="hd-gls">' + c.join('') + '</div>' : '';

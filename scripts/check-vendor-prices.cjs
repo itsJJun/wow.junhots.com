@@ -14,6 +14,8 @@ const { chromium } = require('playwright');
 
 const PUB = path.join(__dirname, '..', 'public');
 const REF = JSON.parse(fs.readFileSync(path.join(__dirname, 'vendor-prices.json'), 'utf8'));
+// what Blizzard changed after the game showed it: {id: [the game showed, it is now, why]}
+for (const [id, [was, now]] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/vendor-since.json'), 'utf8')))) if (REF[id] === was) REF[id] = now;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 
