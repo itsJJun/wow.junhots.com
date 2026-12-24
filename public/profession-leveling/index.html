@@ -1716,7 +1716,7 @@ const ENGINE = (function () {
           tries = not; settle();
           const now = [[...unlocked], cur, curScore]; near.push(now); if (!own || curScore < own[2]) own = now;
           const other = [...unlocked].filter(z => z[0] !== "-" && !was.includes(z)).sort((a, b) => unlockCost(b) - unlockCost(a))[0];
-          if (!other) break;
+          if (!other || curScore > wasScore * 1.1) break;
           not = not.filter(z => z !== other);
         }
         tries = cands; unlocked.clear(); own[0].forEach(z => unlocked.add(z)); cur = own[1]; curScore = own[2];
