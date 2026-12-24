@@ -2,6 +2,22 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Class spells: \"What changed\" says it right",
+    "text": "Every number is compared with its own from Classic now: Demoralizing Shout says attack power +40%, lasts 45 sec instead of 30. Before, it mixed the two into one number. Spells that are the same as in Classic, such as Execute, are no longer marked Changed, and a renamed one says its old name (Bane of Agony was Curse of Agony). Six spell texts that showed the game's raw code or no number, such as Contingency Plan and Mind Soothe, read right.",
+    "link": "/class-spells/?c=warrior",
+    "linkText": "Open Class spells"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Camping things: what they give at your level",
+    "text": "The Sharpening Wheel, Enchanted Lute and the six other things you put down at a campfire left out what they do. Their pages say it now, with what they give at each level and your own level marked (Sharpening Wheel: +6 Strength at level 1, +34 from level 52).",
+    "link": "/item/279944/",
+    "linkText": "Open Sharpening Wheel"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Food, drink, poisons: what they do",
     "text": "352 item pages left out the line that says what the item does. 289 foods and drinks now say how much they restore and what \"well fed\" gives (Mightfish Steak: 2,688 health and 40 Attack Power for 15 min); poisons, armor kits and trinkets say theirs. 54 more pages still had a number from before the last game update: elixirs last 1 hour now, not 30 minutes, and heals and shields of trinkets are a quarter stronger.",
     "link": "/item/13934/",

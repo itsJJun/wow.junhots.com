@@ -418,6 +418,8 @@ def main():
                 cranks = [x for x in cranks if x[1] in kept or x[1] not in {y for _, y in ranks}]
                 ranks = [x for x in ranks if x[1] in kept]
             cby = {s: l for l, s in cranks}
+            for _, s in ranks:   # the same spell under Classic's other name: "Create Healthstone (Minor)", "Detect Lesser Invisibility" (they read "New rank")
+                if s not in cby and s in cn and str(s) in cb.name: cby[s] = cb.lvl.get(str(s)) or fb.lvl.get(str(s))
             rows, changed = [], False
             for k, (l, s) in enumerate(ranks):
                 ft, fm = fb.text(s, l); miss += fm
@@ -428,21 +430,147 @@ def main():
                     ct, _ = cb.text(cs, cby.get(cs, l)); cf = cb.facts(cs)
                     same = norm(ct) == norm(ft) and cf == ff and cby.get(cs) == l
                     st = '' if same else 'c'
-                if st: changed = True
                 if st == 'c' and norm(ct) != norm(ft): ct, ft = marks(ct, ft)
+                if st == 'c' and not what([[s, l, 0, ft, ct, ff, cf, st, cby.get(cs) if cby.get(cs) != l else None, '', None, None]], name): st = ''; ft = re.sub(r'[\x01\x02]', '', ft)   # only other words for the same thing
+                if st: changed = True
                 rows.append([s, l, price.get(cls, {}).get(s), ft, ct if st == 'c' else '', ff, cf if st == 'c' and cf != ff else None, st,
                              cby.get(cs) if st == 'c' and cby.get(cs) != l else None, fb.desc.get(str(s), ('', '', ''))[0],
                              cb.desc.get(str(cs), ('', '', ''))[0] if cs is not None and cs != s else None,   # which Classic rank it was compared with
                              fb.sp(s)])   # 11: what spell power adds (the game's tooltip includes it)
-            status = 'n' if not cranks else 'c' if changed or len(cranks) != len(ranks) else ''
+            old = {cb.name.get(str(x[0]), '') for x in rows if x[0] in cby}   # Classic's name, when it had another one
+            was = next(iter(old)) if not cranks and len(old) == 1 else ''
+            status = 'n' if not cranks and not old else 'c' if changed else ''
+            for r in rows: r.append(what([r], name) if r[7] == 'c' else '')   # 12: what changed at this rank, in a few words
+            c = [r for r in rows if r[7] == 'c']
+            top = ', '.join(x for x in ('was ' + was if was and was != name else '', what(c, name) if c else 'new rank' if status == 'c' and rows[-1][7] == 'n' else '') if x)
             n_ch += status == 'c'; n_new += status == 'n'
             m = fb.misc.get(str(ranks[-1][1])) or {}
-            spells.append([name, skill.get(str(ftree.get(name)), ''), icons.get(m.get('SpellIconFileDataID'), ''), status, rows])
+            spells.append([name, skill.get(str(ftree.get(name)), ''), icons.get(m.get('SpellIconFileDataID'), ''), status, rows, top if status == 'c' else ''])
         json.dump({'c': cls, 's': spells}, open(os.path.join(OUT, cls.lower() + '.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
         idx[cls] = [len(spells), n_ch, n_new]
         report.append('%-8s %3d spells, %3d changed, %2d new, %d tokens unread' % (cls, len(spells), n_ch, n_new, miss))
     json.dump(idx, open(os.path.join(OUT, 'index.json'), 'w'), separators=(',', ':'))
     print('\n'.join(report))
+
+
+STAT = r'strength and agility|all stats|strength|agility|stamina|intellect|spirit'
+AFTER = [(r'(?:ranged |melee )*attack power', 'attack power'), (r'spell power', 'spell power'), (r'(?:\w+ )?damage over', 'damage over time'), (r'(?:\w+ )?damage', 'damage'), (r'health', 'health'), (r'mana', 'mana'), (r'armor', 'armor'), (r'rage', 'rage'),
+         (r'energy', 'energy'), (r'attacks?\b', 'attacks'), (r'charges?\b', 'charges'), (r'(?:enem|targets?\b)', 'targets'), (r'(?:\w+ )?resistance', 'resistance')]
+BEFORE = [(r'attack power', 'attack power'), (r'spell power', 'spell power'), (r'absorb\w*', 'shield'), (r'heal(?:s|ing|ed)?\b|restor\w*|regenerat\w*', 'healing'), (r'attack speed|haste|time between \w* ?attacks', 'attack speed'),
+          (r'slow\w*', 'slow'), (r'speed', 'speed'), (r'chance', 'chance'), (r'threat', 'threat'), (r'resistances?', 'resistance'), (r'armor', 'armor'), (r'damage', 'damage'), (r'mana', 'mana'), (r'health', 'health'), (r'range|distance', 'range')]
+MAIN = ('damage', 'weapon damage', 'damage over time', 'healing', 'shield', 'attack power', 'armor')
+WORDS = set('a an the of by to for and or in on at is are be you your it its with that this which while from up per sec min second seconds will can may yds yards yard within party group total nearby into'.split())
+
+
+def numbers(t):
+    """the text's words, a # for every number -> (words, {place: (value, '%' or '')}, the words as they are)"""
+    t = re.sub(r'[\x01\x02]', '', t); t = re.sub(r' \(\+ [^)]*\)', '', t); t = re.sub(r'(\d) to (\d)', r'\1~\2', t)   # "138 (+ attack power) to 168": one number, a range
+    w, n = [], {}
+    for x in t.split():
+        m = re.match(r'^-?(\d+(?:\.\d+)?)(?:~(\d+(?:\.\d+)?))?(%?)', x)
+        if m: n[len(w)] = ((float(m.group(1)) + float(m.group(2) or m.group(1))) / 2, m.group(3)); w.append('#')
+        else: w.append(x.lower().strip('.,;:'))
+    return w, n, t.lower().split()
+
+
+def noun(raw, k):
+    """what the number at word k counts"""
+    tail = ' '.join(raw[k + 1:k + 5])
+    if not raw[k].endswith(('.', ',', ';')):
+        if re.match(r'sec|min|hour', tail): return 'time'
+        if re.match(r'yd|yard', tail): return 'reach'
+        cut = re.split(r'[.,;]|(?:^| )(?:and|for|to|by|from|plus) ', tail)[0]
+        m = re.search(STAT, cut)
+        if m: return m.group(0)
+        for r, v in AFTER:
+            if re.search(r, cut):
+                near = ' '.join(raw[max(0, k - 5):k])
+                return 'shield' if v == 'damage' and 'absorb' in near else 'healing' if v in ('damage', 'damage over time', 'health') and re.search(r'heal|restor', near) else v
+    head = re.split(r'\. ', ' '.join(raw[:k]))[-1]; best = None
+    for r, v in [(STAT, None)] + BEFORE:
+        for m in re.finditer(r, head):
+            if best is None or m.end() > best[0]: best = (m.end(), v or m.group(0))
+    return best[1] if best else ''
+
+
+def near(a, b): return a == b or a[1] == b[1] and abs(a[0] - b[0]) <= 1 and a[0] >= 50   # (788 or 789: rounding)
+
+
+def content(t): return {w for w in re.sub(r"[^a-z' ]+", ' ', re.sub(r'[\x01\x02]', '', t).lower()).split() if len(w) > 2 and w not in WORDS}
+
+
+def differ(f, c):
+    a, b = (sorted(numbers(t)[1].values()) for t in (f, c)); return len(a) != len(b) or any(not near(x, y) for x, y in zip(a, b))
+
+
+def added(f, c):
+    """words Forever's text has on top of Classic's, nothing taken away: "and melee"; None: more changed than that"""
+    w = lambda t: re.sub(r'[\x01\x02]', '', t).split(' ')
+    wf, wc = w(f), w(c); k = lambda l: [x.lower().strip('.,') for x in l]; got = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, k(wc), k(wf), autojunk=False).get_opcodes():
+        if op == 'equal': continue
+        if content(' '.join(wc[i1:i2])) or re.search(r'\d', ' '.join(wc[i1:i2])): return None
+        got.append(' '.join(wf[j1:j2]).strip(' .,'))
+    got = [x for x in got if content(x) or re.search(r'\d', x)]
+    return max(got, key=len) if got else None
+
+
+# read from both games' tables (24 Dec): these reach as far in Classic, its text only doesn't say so (SpellRadius: 10 and 8 yd); the stance passive 7376 adds 30% threat in Classic, 80% here
+SAME_REACH = ('Challenging Shout', 'Intimidating Shout')
+SAID = {'Defensive Stance': 'threat +30% \u2192 +80%'}
+
+
+def what(ranks, name):
+    """what changed from Classic, in a few words: the two that matter most of level, numbers (each compared with its own), cooldown, cast, time, cost, effects"""
+    r, out = ranks[-1], []
+    if r[8]: out.append((0, 'learn %d level%s %s' % (abs(r[8] - r[1]), '' if abs(r[8] - r[1]) == 1 else 's', 'sooner' if r[8] > r[1] else 'later')))
+    if r[6]:
+        a, b = r[6], r[5]; n = lambda t: num((re.match(r'[\d.]+', t) or ['0'])[0]); cut = lambda t, w: re.sub(r' (?:%s)$' % w, '', t or 'none').lower()
+        if a[2] != b[2]: out.append((2, 'cooldown %s \u2192 %s' % (cut(a[2], 'cooldown'), cut(b[2], 'cooldown'))))
+        if a[1] != b[1]: out.append((2, 'cast %s \u2192 %s' % (cut(a[1], 'cast'), cut(b[1], 'cast'))))
+        if a[4] != b[4] and a[4] and b[4] and not a[4] in re.sub(r'[\x01\x02]', '', r[3]): out.append((3, 'lasts %s \u2192 %s' % (a[4], b[4])))
+        if a[3] != b[3] and n(a[3]) and n(b[3]): out.append((3, 'range %s \u2192 %s' % (cut(a[3], 'yd range'), cut(b[3], 'range'))))
+        if a[0] != b[0]:
+            x, y = n(a[0]), n(b[0]); unit = lambda t: re.sub(r'^[\d.]+', '', t)
+            out.append((4, 'mana cost %s%s' % ('+' if y > x else '\u2212', fmt(abs(y - x))) if x and y and unit(a[0]) == unit(b[0]) == ' Mana' else 'costs %s' % (b[0].lower() or 'nothing')))
+    seen, times = collections.OrderedDict(), []
+    for x in ranks:
+        if not x[3] or not x[4]: continue
+        fw, fi, fraw = numbers(x[3]); cw, ci, craw = numbers(x[4])
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, cw, fw, autojunk=False).get_opcodes():
+            for i, j in zip(range(i1, i2), range(j1, j2)) if op == 'equal' else ():
+                if i not in ci or j not in fi or near(ci[i], fi[j]) or ci[i][1] != fi[j][1] or not ci[i][0]: continue
+                n = noun(fraw, j)
+                if n != noun(craw, i) or not 1 / 4 < fi[j][0] / ci[i][0] < 4 and n != 'time': continue   # (not the same thing: a new effect)
+                if n == 'time': times.append((ci[i][0], fi[j][0], ''.join(fraw[j + 1:j + 2]).strip('.,;')))
+                else: seen.setdefault('weapon damage' if n == 'damage' and fi[j][1] and fi[j][0] >= 100 else n or '?' + ' '.join(fraw[j + 1:j + 3]).strip('.,;'), []).append((ci[i], fi[j]))
+    sg = lambda v: ('+' if v > 0 else '\u2212') + str(abs(v)); small = lambda n: n[0].upper() + n[1:] if re.fullmatch(STAT, n) and n != 'all stats' else n
+    for n, l in seen.items():
+        at = 1 if n in MAIN or re.fullmatch(STAT, n) else 3; (a, pc), (b, _) = l[-1]
+        if n[0] == '?': out.append((at, '%s \u2192 %s%s %s' % (fmt(a), fmt(b), pc, n[1:]))); continue
+        if n == 'reach': out.append((at, 'reach %s \u2192 %s yd' % (fmt(a), fmt(b)))); continue
+        if pc: out.append((at, '%s %s%% \u2192 %s%%' % (n, fmt(a), fmt(b)))); continue
+        if len({(x[0], y[0]) for x, y in l}) == 1 and a < 20: out.append((at, '%s %s \u2192 %s' % (small(n), fmt(a), fmt(b)))); continue
+        ps = [round((y[0] - x[0]) / x[0] * 100) or (1 if y[0] > x[0] else -1) for x, y in l]; lo, hi = min(ps), max(ps)
+        t = ('base ' if r[11] and n in ('damage', 'healing') else '') + small(n) + ' ' + (sg(lo) + '%' if lo == hi else sg(lo) + '% to ' + sg(hi) + '%' if lo < 0 < hi else (sg(hi) + ' to ' + sg(lo) if hi < 0 else sg(lo) + ' to ' + sg(hi)) + '%')
+        out.append((at if max(-lo, hi) > 2 else 5, t))
+    if times and not any('lasts' in t for _, t in out): a, b, u = times[-1]; out.append((3, 'lasts %s \u2192 %s %s' % (fmt(a), fmt(b), u)))
+    if r[3] and r[4]:
+        f, c = content(r[3]), content(r[4]); more, gone = f - c, c - f; new = added(r[3], r[4])
+        if 'raid' in more: out.append((3, 'whole raid'))
+        elif name in SAME_REACH and re.match(r'within \d', new or ''): pass
+        elif name in SAID: out.append((4, SAID[name]))
+        elif new and re.fullmatch(r'(?:by |all.* )?\d+%?', new):   # Mortal Strike: "150% weapon damage"
+            fw, fi, fraw = numbers(r[3]); j = [k for k, v in fi.items() if '%s%s' % (fmt(v[0]), v[1]) in new]; n = j and noun(fraw, j[0])
+            out.append((4, '%s now %s' % (n, re.search(r'\d+%?', new).group(0)) if n else 'effect changed'))
+        elif new and len(new) <= 28 and re.match(r'or |and |within |from |\d', new): out.append((4, 'now \u201c%s\u201d' % re.sub(r' (?:and|or)(?: another)?$', '', new)))
+        elif len(more) >= 3 and len(gone) >= 3: out.append((4, 'effect changed'))
+        elif len(more) >= 3 and len(more) > len(gone): out.append((4, 'new effect'))
+        elif len(gone) >= 3 and len(gone) > len(more): out.append((4, 'effect removed'))
+        elif len(more) >= 3 or not out and (new or differ(r[3], r[4])): out.append((4, 'effect changed'))
+    out.sort(key=lambda t: t[0])
+    if len(out) > 1: out = [t for t in out if t[0] < 5] or out
+    return ', '.join(t for _, t in out[:2])
 
 
 def norm(t):

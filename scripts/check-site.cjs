@@ -2217,7 +2217,29 @@ print(json.dumps([
         }
       }
       for (const g of fs.readdirSync(ROOT).filter(d => /-guide$/.test(d))) { const f = path.join(ROOT, g, 'data', 'guide.json'), t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', m = /.{60}(\$[{/*@?z]|\$[a-zA-Z]\d|—\d| — (damage|Health)).{20}/.exec(t); if (m) bad.push(`${g}: the game's own marks in a text (${m[0]})`); }
+      // "What changed" (24 Dec): each number against its own (Demoralizing Shout added attack power and seconds into one "+41 to +43%"), a changed spell always says what, one that is the same is not "Changed", a renamed one says its old name
+      {
+        const all = {}; for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json' && f !== 'macros.json')) for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
+          all[f.replace('.json', '') + ' ' + sp[0]] = sp;
+          if (sp[3] === 'c' && !sp[5]) bad.push(`${f} ${sp[0]}: "Changed" without a word on what`);
+          if (/undefined|NaN|numbers|→ *$|^,|,$/.test(sp[5] || '') || (sp[5] || '').length > 80) bad.push(`${f} ${sp[0]}: what changed reads "${sp[5]}"`);
+        }
+        const w = n => (all[n] || [])[5];
+        if (!/^attack power \+\d+%, lasts 30 sec → 45 sec$/.test(w('warrior Demoralizing Shout'))) bad.push('Demoralizing Shout: ' + w('warrior Demoralizing Shout'));
+        if (['Execute', 'Challenging Shout'].some(n => (all['warrior ' + n] || [])[3] === 'c')) bad.push('Execute, Challenging Shout: the same as in Classic, not "Changed"');
+        if (!/^was Curse of Agony, /.test(w('warlock Bane of Agony'))) bad.push('Bane of Agony: ' + w('warlock Bane of Agony'));
+      }
       !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank, no text with the game\'s own marks (guides too)') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
+    }
+    // what changed is never cut and never runs out of its row, on a phone it takes a second line
+    {
+      const p2 = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }).then(c => c.newPage()), cut = [];
+      for (const c of ['warlock', 'druid']) {
+        await p2.goto(BASE + 'class-spells/?c=' + c); await until(p2, () => p2.evaluate(() => document.querySelectorAll('.cs-hint').length > 20), 8000);
+        cut.push(...await p2.evaluate(() => [...document.querySelectorAll('.cs-hint')].filter(e => e.textContent && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.closest('.cs-sp').getBoundingClientRect().right)).map(e => e.textContent)));
+      }
+      await p2.context().close();
+      !cut.length ? ok('spells', '/class-spells/ @390', 'what changed is whole on a phone') : fail('spells', '/class-spells/ @390', 'cut: ' + cut.slice(0, 3).join(' | '));
     }
     // a closed row says what changed most, the cost says what it is, a header names the columns (board review 5 Dec)
     {
@@ -2225,7 +2247,7 @@ print(json.dumps([
         return { imm: (row('Immolate').querySelector('.cs-hint') || {}).textContent, coe: (row('Curse of the Elements').querySelector('.cs-hint') || {}).textContent,
           cost: (row('Corruption').querySelector('.cs-co') || {}).title, head: [...document.querySelectorAll('.cs-colh span')].map(x => x.textContent).join(','), url: location.search,
           free: (row('Summon Imp').querySelector('.cs-co') || {}).textContent, sbOpen: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
-      /^base damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !/Free/.test(r.sbOpen) && !r.vague
+      /^base damage −\d+% to \+\d+%, damage over time −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner, damage 10% → 8%$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !/Free/.test(r.sbOpen) && !r.vague
         ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free, open Shadow Bolt (top rank) not`) : fail('spells', '/class-spells/', JSON.stringify(r));
     }
     // rank chip: rank 1 text
