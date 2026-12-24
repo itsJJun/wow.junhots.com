@@ -822,7 +822,7 @@ window.wfStale = function (when, maxDays, what) {
 
 (function () {
   var G = [
-    ['Gear score', 'How good an item is for your class and spec: its stats times the stat weights of the Forever Leveling BiS addon. Higher is better.'],
+    ['Gear score', 'How good an item is for your class and spec: its stats times our stat weights from leveling sims. Higher is better.'],
     ["Merchant's Favor", "A Forever currency for rare patterns and formulas, earned by turning in Waylaid Supplies crates (a Journeyman Fabrics crate gives 20)."],
     ['Sayaad', 'The Succubus (or Incubus), a Warlock demon.'],
     ['BUY line', 'What to buy for one step, with a small safety margin, after what is already in your bags.'],
@@ -1937,10 +1937,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function eitherDone() {
     if (!QA || !R) return;
     if (!ONEOF) { ONEOF = {}; Object.keys(QA.q).forEach(function (n) { var one = QA.q[n][11] || []; if (one.length > 1) one.forEach(function (q) { (ONEOF[q] = ONEOF[q] || []).push(+n); }); }); }
-    var seen = {};
+    // (both on the route: the game gives you both, so one never stands for the other; the route check keeps real either-or pairs
+    // apart. 24 Dec: Rise of the Silithid left the route once Zukk'ash Report was handed in)
+    var seen = {}, onR = {}; R.steps.forEach(function (s) { if (s.q && s.t === 'accept') onR[s.q] = 1; });
     R.steps.forEach(function (s) { var q = s.q; if (!q || s.t !== 'accept' || seen[q] || !ONEOF[q]) return; seen[q] = 1;
       if (doneQ.has(q) || logQ.has(q)) return;
-      if (ONEOF[q].some(function (n) { return logQ.has(n) || doneQ.has(n) || (QA.q[n][11] || []).some(function (o) { return o !== q && doneQ.has(o); }); })) doneQ.add(q); });
+      if (ONEOF[q].some(function (n) { if ((QA.q[n][11] || []).some(function (o) { return o !== q && onR[o]; })) return false; return logQ.has(n) || doneQ.has(n) || (QA.q[n][11] || []).some(function (o) { return o !== q && doneQ.has(o); }); })) doneQ.add(q); });
     R.steps.forEach(function (s) { var q = s.q, t = q && BREAD[q]; if (!t || s.t !== 'accept' || doneQ.has(q) || logQ.has(q)) return; if (logQ.has(t) || doneQ.has(t)) doneQ.add(q); });
   }
   // the dungeons you left out in the Guide (0.3.167 site.dun: "off", or names): taken over when you changed them there
@@ -4189,7 +4191,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var hd = function (c, t, l) { return l.length ? ['<li class="ys-h ' + c + '">' + t + ' · ' + l.length + '</li>'].concat(l) : []; };
     // quests you dropped (gone from your log, no hand-in) or left out with Leave out / Skip, that this route has: worth adding
     // back when the route still passes the giver, else your call (the giver is behind you)
-    var hI = rows[here] ? rows[here].i : R.n0, gAq = abList().filter(function (q) { return ABH.has(q) && R.steps.some(function (s, i) { return i < R.n0 && s.q === q; }); }).map(function (q) {
+    var hR = rows[here] ? rows.slice(here).find(function (r) { return r.i < R.n0; }) : null,   // (a line put in for a quest of your log has its place after the route's own: the next line of the route says where you are)
+        hI = hR ? hR.i : R.n0, gAq = abList().filter(function (q) { return ABH.has(q) && R.steps.some(function (s, i) { return i < R.n0 && s.q === q; }); }).map(function (q) {
       var ai = -1, fu = 0; R.steps.forEach(function (s, i) { if (i < R.n0 && s.q === q && s.t === 'accept' && ai < 0) ai = i; });
       ABH.forEach(function (x) { var p = (M.quests[x] || [])[9]; if (x !== q && p && (p[0].indexOf(q) >= 0 || p[1].indexOf(q) >= 0)) fu++; });
       var ax = rxp(q), v = ax ? '+' + kxp(ax) + ' xp' + (fu ? ' and ' + fu + ' follow-up' + (fu > 1 ? 's' : '') : '') : '';
