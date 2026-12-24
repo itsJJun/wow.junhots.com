@@ -174,7 +174,7 @@
     if (q.e && !dn) tags.push('<span class="hq-elite">Group quest</span>');
     var h = '<div class="hq">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dslug(DPARTS[0])) + '">' + esc(partNames(DPARTS)) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + '</div>' +
-      '<header class="ws-ph hq-head hq-one"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n) + '</h1>' +
+      '<header class="ws-ph hq-head hq-one"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n).replace(/[\w’']+(?:-[\w’']+)+/g, function (w) { return w.length < 15 ? '<span class="hq-nw">' + w + '</span>' : w; }) + '</h1>' +
       '<p class="hq-meta ws-pl">' + tags.map(function (t) { return t.length < 60 || t.charAt(0) === '<' ? '<span class="hq-t1">' + t + '</span>' : t; }).join(' <i>·</i> ') + '</p></div>' +
       '<span class="hq-acts"><button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button>' + findBox() + '</span></header>' +
       '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
@@ -222,6 +222,7 @@
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
     if (q.rp) h += '<dt>Reputation</dt><dd>' + q.rp.map(function (r) { return esc(r[0]) + ' ' + (r[1] < 0 ? '−' : '+') + nf(Math.abs(r[1])); }).join('<br>') + '</dd>';
     h += '</dl>';
+    if (q.wh === 'wg') h += '<p class="hq-gone hq-src">That the presents start on December 25 comes from Classic 1.12 data; on Forever it may differ.</p>';
     if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
     else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
     return h;

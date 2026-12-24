@@ -2631,6 +2631,13 @@ print(json.dumps([
       const D = await p.evaluate(() => [['wv', '2026-12-24'], ['wv', '2027-01-01'], ['wv', '2027-01-03'], ['wg', '2026-12-24'], ['wg', '2026-12-26'], ['df', '2026-12-24'], ['df', '2027-02-10'], ['dfE', '2027-02-10'], ['he', '2027-10-31'], ['cw', '2027-05-01']].map(x => window.wsWhen(x[0], +new Date(x[1] + 'T12:00')).when)).catch(e => [String(e)]);
       const W = ['now, until January 2', 'now, until January 2', 'December 15 to January 2', 'December 25 to January 2', 'now, until January 2', 'in Elwynn Forest, January 4 to 11', 'now in Mulgore, until February 15', 'in Elwynn Forest, March 8 to 15', 'now, until November 2', ''];
       W.forEach((w, i) => { if (D[i] !== w) said.push('"' + D[i] + '" instead of "' + w + '"'); });
+      // the page works it out from the visitor's own clock: before, during and after, and at midnight on both ends of the world
+      for (const [zone, at, want] of [['America/Chicago', '2026-12-14T12:00:00Z', 'December 15 to January 2'], ['Pacific/Auckland', '2026-12-31T11:30:00Z', 'now, until January 2'], ['America/Los_Angeles', '2027-01-01T08:30:00Z', 'now, until January 2'], ['Asia/Seoul', '2027-01-03T03:00:00Z', 'December 15 to January 2']]) {
+        const cx = await browser.newContext({ timezoneId: zone, viewport: { width: 1280, height: 900 } }), g2 = await cx.newPage();
+        await g2.addInitScript(t => { const D = Date, off = t - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }, +new Date(at));
+        await g2.goto(BASE + 'quest/6962', { waitUntil: 'load' }); const s = await g2.locator('.hq-wh span').textContent({ timeout: 8000 }).catch(() => '');
+        if (s !== want) said.push(zone + ' ' + at + ' says "' + s + '" instead of "' + want + '"'); await cx.close();
+      }
       await p.goto(BASE + 'item/21524', { waitUntil: 'load' }); const it = await p.locator('.hd-need').textContent({ timeout: 8000 }).catch(() => '');
       if (!/^Drops only during the Feast of Winter Veil: (now, until|December 15 to) January 2\.$/.test(it)) said.push('item/21524 says "' + it + '"');
       await p.close();
