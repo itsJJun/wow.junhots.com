@@ -866,10 +866,10 @@ print(json.dumps([
     !npcBad.length && dw && dw[1] ? ok('sweep', 'data/npcs.json', `${Object.keys(N.n).length} NPCs: every spot inside its zone map; Deadwind Pass has its map`)
       : fail('sweep', 'data/npcs.json', JSON.stringify({ bad: npcBad.slice(0, 6), deadwind: dw }));
     // 4. every item link on item and recipe pages opens an item page (1,368 "Comes in" links went to 149 boxes with no page:
-    //    Sturdy Junkbox, the Darkmoon prizes...); only an item the game files don't name ("Item 23567", no icon) is shown unlinked
+    //    Sturdy Junkbox, the Darkmoon prizes...); and no "Item 23567": a recipe with a material the game took out can't be made (recipe_mats.py GONE)
     const deadI = [], isCard = x => Array.isArray(x) && x.length >= 4 && Number.isInteger(x[0]) && typeof x[1] === 'string' && Number.isInteger(x[2]) && x[2] >= 0 && x[2] <= 7 && typeof x[3] === 'string';
     const walkI = (x, from) => {
-      if (isCard(x)) { if (!II[x[0]] && !(x[3] === '' && /^Item \d+$/.test(x[1]))) deadI.push(`${from} → ${x[1]}`); return; }
+      if (isCard(x)) { if (!II[x[0]]) deadI.push(`${from} → ${x[1]}`); return; }
       if (Array.isArray(x)) x.forEach(v => walkI(v, from)); else if (x && typeof x === 'object') for (const v of Object.values(x)) walkI(v, from);
     };
     for (const r of Object.values(I)) walkI(r, r.n);

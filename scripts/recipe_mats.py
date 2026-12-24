@@ -15,6 +15,7 @@ import collections, csv, glob, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from recipe_skill import PUB, SRC, dump, js_const, put, read
 LIST = os.path.join(HERE, 'data/recipe-mats.json')
+GONE = {'30021': 'Crystal Infused Bandage: takes item 23567, "DEPRECATED ITEM" in Blizzard\'s own table'}   # nobody can make these: off every page (24 Dec; "Item 23567" stood there)
 def pages(): return sorted(glob.glob(os.path.join(PUB, 'recipe/data/r[0-9][0-9].json')))
 def js(nm):
     f = glob.glob(os.path.join(PUB, 'data/%s-*.js' % nm)); assert len(f) == 1, f
@@ -53,7 +54,11 @@ def main(write):
     IX = read(os.path.join(PUB, 'item/data/index.json'))['i']
     R, rows, vend = {}, {}, {}
     for f in pages():
-        for i, x in read(f).items():
+        d = read(f); n = len(bad)
+        for i in GONE:
+            if d.pop(i, None): bad.append('recipe page: nobody can make %s' % GONE[i])
+        if len(bad) > n: out[f] = dump(d)
+        for i, x in d.items():
             R[i] = x
             for a in x['r']: rows[a[0]] = a; vend[a[0]] = a[5]
     def row(i, n):     # a material's row on a recipe page: [item, name, quality, icon, how many, a vendor's price]
@@ -64,7 +69,7 @@ def main(write):
     prof = {}          # Flips' rows have no spell id
     changed = {}       # material -> {recipe: how many now, 0 = no longer}
     for f in pages():
-        n = len(bad); d = read(f)
+        n = len(bad); d = {i: x for i, x in read(f).items() if i not in GONE}
         for i, x in d.items():
             if i not in M: continue
             want = in_order([a[0] for a in x['r']], M[i]); was = {a[0]: a[4] for a in x['r']}; c = MADE.get(i, 1)
@@ -75,6 +80,8 @@ def main(write):
             R[i] = x
         if len(bad) > n: out[f] = dump(d)
     f = os.path.join(PUB, 'recipe/data/index.json'); n = len(bad); d = read(f)
+    for i in GONE:
+        if d['r'].pop(i, None): bad.append('Recipes list: nobody can make %s' % GONE[i])
     for i, v in d['r'].items():
         if i not in M: continue
         want = [[a, c, row(a, 0)[5]] for a, c in in_order([a[0] for a in v[10]], M[i])]
@@ -82,12 +89,18 @@ def main(write):
         if v[8] and v[9] != MADE.get(i, 1): bad.append('Recipes list: %s makes %d' % (v[0], MADE.get(i, 1))); v[9] = MADE.get(i, 1)
     if len(bad) > n: out[f] = dump(d)
     # item pages: "Used in", 60 recipes at most, rn = how many there are
-    use = collections.defaultdict(list)
+    use = collections.defaultdict(list); nomake = []
     for i, x in R.items():
         for a in x['r']: use[a[0]].append([int(i), x['n'], x['p'], x['l'], x['sl'], a[4], (x.get('it') or [0, '', 1, x['ic']])[3]] + ([1] if x.get('le') else []))   # (a last 1 = "about" this skill)
     for f in sorted(glob.glob(os.path.join(PUB, 'item/data/i[0-9][0-9].json'))):
         n = len(bad); d = read(f)
         for i, x in d.items():
+            c = (x.get('src') or {}).get('c') or []
+            if any(str(r[0]) in GONE for r in c):
+                bad.append('item page: nobody can make %s' % x['n']); c = [r for r in c if str(r[0]) not in GONE]
+                if c: x['src']['c'] = c
+                else: x['src'].pop('c'); nomake.append(i)
+                if not x['src']: x.pop('src')
             u = x.get('use') or {}; old = u.get('r') or []; new = use.get(int(i), [])
             if u.get('rn', 0) == len(new) and {(a[0], a[5]) for a in old} <= {(a[0], a[5]) for a in new}: continue
             bad.append('item page: %s is used in %d recipes' % (x['n'], len(new)))
@@ -99,7 +112,16 @@ def main(write):
                 if not u: x.pop('use', None)
         if len(bad) > n: out[f] = dump(d)
 
+    if nomake:
+        f = os.path.join(PUB, 'item/data/index.json'); d = read(f)
+        for i in nomake: d['i'][i][8] &= ~4   # 4 = crafted
+        out[f] = dump(d)
+    f = os.path.join(PUB, 'sitemap.xml'); was = open(f, encoding='utf-8').read(); now = re.sub(r'<url><loc>[^<]*/recipe/(?:%s)/[^\n]*\n' % '|'.join(GONE), '', was)
+    if now != was: bad.append('sitemap: nobody can make it'); out[f] = now
+
     def finder(F):
+        n = len(F['recipes']); F['recipes'] = [r for r in F['recipes'] if str(r['sp']) not in GONE]
+        if len(F['recipes']) < n: bad.append('Craft finder: a recipe nobody can make')
         for r in F['recipes']:
             i = str(r['sp'])
             if i not in M: continue
@@ -111,6 +133,8 @@ def main(write):
                 if a in IX: F['names'].setdefault(a, IX[a][0])
     def leveling(L):
         for q in L['profs'].values():
+            n = len(q['recipes']); q['recipes'] = [r for r in q['recipes'] if str(r['id']) not in GONE]
+            if len(q['recipes']) < n: bad.append('Profession leveling: a recipe nobody can make')
             for r in q['recipes']:
                 i = str(r['id'])
                 if i not in M: continue
