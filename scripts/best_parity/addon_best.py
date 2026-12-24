@@ -129,6 +129,9 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
       if k == "offhand" and kinds and not kinds[x.v] then e = nil end   -- (a shield is no choice for a spec that holds two weapons)
       -- (a weapon that stands in the other hand's row already is no better one left out; which hand does more: "hands" below)
       local there = e and (k == "mainhand" and out[at.offhand] and out[at.offhand].id == id or k == "offhand" and out[at.mainhand] and out[at.mainhand].id == id)
+      -- (only one of its kind at a time, an Artisan's Tier piece, and another row has it: no better one left out)
+      local g = e and ns.OneOf and ns.OneOf(id)
+      if g then for i, k2 in ipairs(slots) do if k2 ~= k and out[i].id ~= 0 and ns.OneOf(out[i].id) == g then there = true end end end
       if e and not there and e.id ~= 0 and e.id ~= id and (not o or o == "roll") and (x.r or 0) <= Lv and ns.EquipOK(x, Lv) and ns.SourceRow(id, Lv, "np") then
         local sure = not o and ns.SourceRow(id, Lv) and true or false   -- (one to count on must be the row itself)
         local r = o and ns.Rolls(x, Lv)

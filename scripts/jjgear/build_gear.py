@@ -60,6 +60,12 @@ L.append('fx = {%s},' % ','.join('[%d]=1' % i for i in json.load(open(os.path.jo
 # (whose worth, W's fx and fo, rests on a guess of how often it goes off: scripts/own-weights/effects.py --assumed)
 ef = os.path.join(REPO, 'scripts/own-weights/effects.json')
 L.append('fxg = {%s},' % ','.join('[%d]=1' % i for i in (json.load(open(ef)).get('guess') or [])) if os.path.exists(ef) else 'fxg = {},')
+# (only one of its kind at a time, "Unique-Equipped: Artisan's Tier (1)": the same groups as the site's gx.json)
+sys.path.insert(0, os.path.join(REPO, 'scripts'))
+import best_gear
+one = best_gear.limits(d)
+L.append('one = {%s},' % ','.join('[%d]=%s' % (i, g) for g, (n, l) in one.items() for i in l))
+L.append('onen = %s,' % lua({int(g): n for g, (n, l) in one.items()}))
 L.append('suf = %s,' % lua({int(k): [v[0], v[1]] + ([True] if len(v) > 2 and v[2] else []) for k, v in d['suf'].items()}))
 L.append('trees = %s,' % lua({int(k): v for k, v in d['trees'].items()}))
 L.append('bud = %s,' % lua({int(k): {int(q): b for q, b in v.items()} for k, v in d['bud'].items()}))
