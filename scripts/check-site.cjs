@@ -1215,6 +1215,15 @@ print(json.dumps([
     // Mining: one spot can grow several ores, shown as a split dot
     await pg.goto(BASE + 'gathering-map/?p=ore&z=1417&n=silver-vein,gold-vein,mithril-deposit,truesilver-deposit', { waitUntil: 'load' }); await until(pg, async () => (await st()).pies > 0, 10000); s = await st();
     s.zone === 'Arathi Highlands' && s.pies > 20 ? ok('gather', '/gathering-map/?p=ore', `Arathi Highlands: ${s.pies} spots shared by several ores`) : fail('gather', '/gathering-map/?p=ore', JSON.stringify(s).slice(0, 300));
+    // (24 Dec) a zone's number is the dots on its map: Burning Steppes said 1,441 ore spots for 225 places, each counted once per kind of vein
+    await pg.goto(BASE + 'gathering-map/?p=ore&z=1428', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
+    { const said = await pg.evaluate(() => [document.querySelector('.gm-zl span').textContent, document.querySelector('.gm-zb.cur .gm-zc').textContent].map(t => +t.replace(/\D/g, ''))), d = (await st()).dots;
+      said[0] === d && said[1] === d ? ok('gather', '/gathering-map/?p=ore', 'Burning Steppes: ' + d + ' spots in the head, in Best zones and on the map') : fail('gather', '/gathering-map/?p=ore', JSON.stringify([said, d])); }
+    // (board, 24 Dec) what stands at one time: well under the spots of a zone, one Black Lotus in each of its four zones, no kind more often than it has spots
+    { const u = await pg.evaluate(async () => { const D = await fetch('/gathering-map/data/nodes.json').then(r => r.json()), bad = [], lotus = [];
+        for (const um in D.z) { let up = 0, n = 0; for (const i in D.z[um][2]) { const c = D.z[um][2][i], v = (D.u[um] || {})[i]; if (v == null || v > c || v < 0) bad.push([um, D.n[i][1], c, v]); up += v; n += c; if (D.n[i][1] === 'Black Lotus') lotus.push(v); } if (n > 50 && up > n / 2) bad.push([D.z[um][0], n, up]); }
+        return { bad: bad.slice(0, 5), lotus }; });
+      !u.bad.length && u.lotus.length >= 4 && u.lotus.every(v => v === 1) ? ok('gather', '/gathering-map/', 'what stands at one time: under half of every zone, one Black Lotus in ' + u.lotus.length + ' zones') : fail('gather', '/gathering-map/', JSON.stringify(u)); }
     // your file: Herbalism 150 colours each herb like the game and starts with herbs that still give points
     await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
     await openMenu(pg);
@@ -2874,6 +2883,10 @@ print(json.dumps([
       // the Gathering map (24 Dec: its list said Sungrass 1s, and a zone's worth counted every spot at that)
       await p2.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => [...document.querySelectorAll('.gm-list .gm-pr')].some(x => x.textContent.trim())), 20000);
       o.gather = await p2.evaluate(() => [[...document.querySelectorAll('.gm-list .gm-pr')].map(x => x.textContent.trim()).filter(Boolean), [...document.querySelectorAll('.gm-zg')].map(x => x.textContent)]);
+      // (designer, 24 Dec) "Spots" and "Worth" stand over their numbers in every column of zones; all herbs go by worth, one herb by spots, a click sorts
+      if (low) o.zones = await p2.evaluate(() => { const see = () => { const Z = [...document.querySelectorAll('.gm-zb')], n = s => Z.map(z => { const t = z.querySelector(s).textContent; return s === '.gm-zc' ? +t.replace(/\D/g, '') : t; }), H = [...document.querySelectorAll('.gm-bh > div')].filter(d => d.getBoundingClientRect().height > 5), x = e => Math.round(e.getBoundingClientRect().right);
+            return { spots: n('.gm-zc'), worth: n('.gm-zg'), bars: Z.map(z => parseFloat(z.querySelector('.gm-bar i').style.width)), tips: Z.map(z => z.title), by: document.querySelector('.gm-bh .gm-by').textContent, off: H.filter((h, i) => ['.gm-zc', '.gm-zg'].some((s, k) => Math.abs(x(h.querySelectorAll('button')[k]) - x(Z[i].querySelector(s))) > 1)).length, cols: H.length }; };
+          const a = see(); document.querySelector('.gm-bh [data-by="n"]').click(); const b = see(); return [a, b]; });
       p2.errs.length && fail('cheapstack', '/', 'script errors: ' + p2.errs.join(' | ')); await p2.context().close();
     }
     const a = see[false], b = see[true], drop = 1 - b.batch.spend / a.batch.spend;
@@ -2881,6 +2894,7 @@ print(json.dumps([
     a.batch.spend > 0 && a.batch.id === b.batch.id && drop > 0 && drop < 0.12 ? ok('cheapstack', '/tailoring-finder/', `a batch of 100 costs ${(drop * 100).toFixed(1)}% less with 20 cheap pieces of each material, not 72%`) : fail('cheapstack', '/tailoring-finder/', JSON.stringify([a.batch, b.batch, drop]));
     /each, 20 at \d/.test(b.item) && !/cheaper than usual/.test(b.item) && !/ at /.test(a.item) && a.price && a.price === b.price && /^usual \| .* 20 at /.test(b.ah) && !/ at /.test(a.ah) && !b.sums.length ? ok('cheapstack', '/item/', 'item page and Auction house: 20 cheap pieces are named as 20, price and "usual" stay, and price against usual gives the % shown') : fail('cheapstack', '/item/', JSON.stringify([a.item, b.item, a.ah, b.ah, a.price, b.price, b.sums]).slice(0, 700));
     a.gather[0].length > 5 && a.gather[1].length > 3 && JSON.stringify(a.gather) === JSON.stringify(b.gather) ? ok('cheapstack', '/gathering-map/', '20 cheap pieces change no price in the list (' + a.gather[0].length + ') and no zone (' + a.gather[1].length + ')') : fail('cheapstack', '/gathering-map/', JSON.stringify([a.gather, b.gather]).slice(0, 600));
+    { const [w, s] = b.zones, down = l => l.every((v, i) => !i || v <= l[i - 1]); w.by === 'Worth' && s.by === 'Spots' && down(w.bars) && down(s.bars) && down(s.spots) && w.bars[0] === 100 && !w.off && !s.off && w.cols > 0 && w.tips.every(t => /^About [\d,]+ of [\d,]+ spots (is|are) up at a time/.test(t)) ? ok('cheapstack', '/gathering-map/', 'best zones by worth, a click on Spots sorts by spots, both heads over their numbers in ' + w.cols + ' column(s)') : fail('cheapstack', '/gathering-map/', JSON.stringify(b.zones).slice(0, 700)); }
     Math.abs(b.vs.mat) <= 3 && b.vs.one < -60 && !b.vs.shown ? ok('cheapstack', '/mat-timing/', 'vs usual goes by where the price stands (' + b.vs.mat + '%), not by the cheapest listing (' + b.vs.one + '%)') : fail('cheapstack', '/mat-timing/', JSON.stringify([a.vs, b.vs]));
   }
 
