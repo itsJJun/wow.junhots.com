@@ -19,7 +19,7 @@ first_login/check.py:   kind A B | addon folder | version it must be gone in
 
 gate.py runs it with --set (the build under test in place of the set's own) and reports what involves that addon: the busy
 walk always, the other four when it is jj Guide, jj Travel or jj Gear (GUIDES), the ones that lead the player."""
-import json, os, re, shutil, subprocess, sys, tempfile
+import contextlib, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,6 +40,52 @@ WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut
          'big': 'is bigger than the screen', 'lost': 'is gone while the Guide sends you somewhere'}
 
 
+# What was played once with the very same addons, gate and quest file is not played again: rel.sh starts the gate of three or four
+# addons of one set at once, and each played all of it. (JUNHOTS_BUSY_CACHE names the folder, empty = none; kept a day)
+CACHE = os.environ.get('JUNHOTS_BUSY_CACHE', os.path.join(tempfile.gettempdir(), 'jj-busy-cache'))
+try:
+    import fcntl
+except ImportError:   # (Windows)
+    CACHE = ''
+
+
+def fingerprint(set_dir):
+    h = hashlib.sha256(repr((sys.version, os.environ.get('SET2'))).encode())
+    gate_dir = os.path.dirname(HERE)
+    for top, skip in ((set_dir, ()), (gate_dir, ('tests', '__pycache__', 'saves'))):
+        for d, subs, files in os.walk(top, followlinks=True):
+            subs[:] = sorted(x for x in subs if x not in skip)
+            for f in sorted(files):
+                path = os.path.join(d, f)
+                h.update(f'{os.path.relpath(path, top)} {os.path.getsize(path)}\n'.encode())
+                if f.lower().endswith(('.lua', '.toc', '.xml', '.py', '.json')):   # (of pictures and sounds the size will do: the stand-in never reads them)
+                    with open(path, 'rb') as x:
+                        h.update(x.read())
+    with open(os.path.join(os.path.dirname(os.path.dirname(gate_dir)), 'public/level-route/data/quests-all.json'), 'rb') as f:
+        h.update(f.read())
+    return h.hexdigest()[:24]
+
+
+@contextlib.contextmanager
+def kept(name):
+    """Where a play's answer is kept, held until it is there (two gates at once: the second waits for the first's), or None."""
+    if not CACHE:
+        yield None
+        return
+    path = os.path.join(CACHE, name)
+    with open(path + '.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield path
+
+
+def tidy():
+    os.makedirs(CACHE, exist_ok=True)
+    for f in os.listdir(CACHE):
+        with contextlib.suppress(OSError):
+            if time.time() - os.path.getmtime(os.path.join(CACHE, f)) > 86400:
+                os.remove(os.path.join(CACHE, f))
+
+
 class Played:
     """found: {fault as known.txt names it: {screen: [(moment, details)]}}, broken: [texts], errors: [(addon, error)],
     moments: how many, clean: how many of them add no fault to what is there all the time."""
@@ -49,13 +95,27 @@ class Played:
         tmp = tempfile.mkdtemp(prefix='busy-')   # (TMPDIR of the runs too: what the evening before saved goes with it)
         env = {k: v for k, v in os.environ.items() if k not in ('SHOT', 'MOMENT', 'YESTERDAY', 'HOVER', 'OPEN', 'LOCALE')}
 
+        if CACHE:
+            tidy()
+        mark = CACHE and fingerprint(set_dir)
+
         def play(job):
             walk, size, more = job
-            out = os.path.join(tmp, f'{walk}-{size}{"-".join([""] + sorted(more.values()))}.json')
+            name = f'{walk}-{size}{"-".join([""] + sorted(more.values()))}.json'
+            with kept(f'{mark}-{name}') as path:
+                if path and os.path.exists(path):
+                    with open(path) as f:
+                        return walk, size, json.load(f), ''
+                return run(walk, size, more, os.path.join(tmp, name), path)
+
+        def run(walk, size, more, out, path):
             p = subprocess.run([sys.executable, os.path.join(HERE, 'play.py'), os.path.abspath(set_dir), size, out],
                                env=dict(env, WALK=walk, TMPDIR=tmp, **more), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             if p.returncode or not os.path.exists(out):
                 return walk, size, None, p.stdout
+            if path:
+                shutil.copy(out, path + '.new')
+                os.replace(path + '.new', path)
             with open(out) as f:
                 return walk, size, json.load(f), ''
         try:
