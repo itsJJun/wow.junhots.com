@@ -118,6 +118,22 @@ def cases():
                     bags = bags_for(rnd, cls, 60) + [i for i in hand if i not in worn.values()]
                     r = RACES[cls][n % len(RACES[cls])]
                     out.append({'cls': cls, 'spec': spec, 'level': 60, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': worn, 'bags': bags, 'items': sorted(set(bags + list(worn.values())))})
+    # (only one of its kind at a time, "Unique-Equipped: Artisan's Tier (1)": the one you wear comes off for another, 0.2.75)
+    for g, (name, ids) in json.load(open(os.path.join(HERE, 'data', 'limits.json'))).items():
+        for cls, specs in DB['W'].items():
+            l = [i for i in ids if i in BYID and fits(BYID[i], CID[cls], 60)]
+            if len(l) < 2: continue
+            for spec in specs:
+                for n in range(4):   # (none on, then one on in two ways, then one on and its neighbour's slot empty)
+                    rnd = random.Random('one %s %s %s %d' % (g, cls, spec, n)); w = {k: v for k, v in worn_for(rnd, cls, 60).items() if v not in ids}
+                    if n:
+                        i = rnd.choice(l); s = SLOT_OF[BYID[i]['v']]; w[rnd.choice(s)] = i
+                        if n == 3:
+                            for j in l:
+                                for k in SLOT_OF[BYID[j]['v']]:
+                                    if w.get(k) != i: w.pop(k, None)
+                    r = RACES[cls][n % len(RACES[cls])]
+                    out.append({'cls': cls, 'spec': spec, 'level': 60, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': w, 'bags': [], 'items': sorted(set(l + list(w.values()))), 'one': 1})
     return out
 
 LUA_MOCK = r'''
@@ -426,6 +442,12 @@ def main():
                           ('gx.json has another list (run scripts/best_gear.py)', json.load(open(os.path.join(PUB, 'item', 'data', 'gx.json'))).get('e')),
                           ('jj Gear\'s Data.lua has another list (make it with scripts/jjgear/build_gear.py)', [int(i) for i in re.findall(r'\[(\d+)\]', dl.group(1))] if dl else None)):
             if got != fx: print('FAIL data: effects no score counts: ' + what); sys.exit(1)
+        # only one of its kind at a time: the same groups, and no crafted tier piece without its group (24 Dec)
+        import best_gear
+        one = best_gear.limits(DB); dl = re.search(r'\none = \{(.*?)\},', open(os.path.join(src, 'Data.lua'), encoding='utf-8').read())
+        if json.load(open(os.path.join(PUB, 'item', 'data', 'gx.json'))).get('one') != one: print('FAIL data: gx.json has other limits (run scripts/best_gear.py)'); sys.exit(1)
+        if {int(i): g for i, g in re.findall(r'\[(\d+)\]=(\d+)', dl.group(1) if dl else '')} != {i: g for g, (n, l) in one.items() for i in l}:
+            print("FAIL data: jj Gear's Data.lua has other limits (make it with scripts/jjgear/build_gear.py)"); sys.exit(1)
         # Season of Discovery's rune items are still in the game's files, not in WoW Forever: none in the gear file (Libram of Justice: 23 Dec)
         page = open(os.path.join(PUB, 'gear-upgrades', 'index.html'), encoding='utf-8').read()
         db = json.loads(gzip.decompress(open(os.path.join(PUB, 'data', re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', page).group(1)), 'rb').read()))

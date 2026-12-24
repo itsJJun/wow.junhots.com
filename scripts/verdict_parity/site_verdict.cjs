@@ -7,7 +7,8 @@ global.window = global;
 const fs = require('fs');
 require(process.argv[2]);
 const G = window.WSGEAR;
-G.setEffects(JSON.parse(fs.readFileSync(require('path').join(require('path').dirname(process.argv[4]), 'gx.json'))).e);   // (an effect no score counts)
+const GX = JSON.parse(fs.readFileSync(require('path').join(require('path').dirname(process.argv[4]), 'gx.json')));
+G.setEffects(GX.e); G.setLimits(GX.one);   // (an effect no score counts; only one of its kind at a time)
 const DB = JSON.parse(fs.readFileSync(process.argv[3]));
 const SETS = JSON.parse(fs.readFileSync(process.argv[4]));
 const IN = JSON.parse(fs.readFileSync(process.argv[5]));

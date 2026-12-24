@@ -197,6 +197,13 @@ def rolls(GDB, places):
                     'bud': {k: v for k, v in GDB['bud'].items() if k in lv}}
 
 
+def limits(GDB):
+    """The game's own limit categories with a limit of one (scripts/data/limits.json, from the game's ItemLimitCategory and ItemSparse: quantity 1, "Unique-Equipped"; run by hand after a new build): { group: [name, [ids in the gear file]] }"""
+    have = {x['i'] for x in GDB['items']}
+    out = {g: [n, [i for i in l if i in have]] for g, (n, l) in json.load(open(os.path.join(REPO, 'scripts/data/limits.json'))).items()}
+    return {g: v for g, v in sorted(out.items(), key=lambda t: int(t[0])) if len(v[1]) > 1}
+
+
 def write(GDB=None, pub=PUB):
     GDB = GDB or gear_db()
     places, gi = pool(GDB)
@@ -212,7 +219,8 @@ def write(GDB=None, pub=PUB):
     # e: the items with an effect no score counts (scripts/effect_items.py)
     # h: every one-hander and off-hand item (which of your bag items could go beside another: G.bagItems in gear-score.js)
     hands = sorted(x['i'] for x in GDB['items'] if x['v'] in (13, 14, 21, 22, 23))
-    open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx, 'h': hands, 'e': effects()}, separators=(',', ':')))
+    # one: "Unique-Equipped: Artisan's Tier (1)", the pieces of which you wear one at a time (scripts/data/limits.json: G.setLimits)
+    open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx, 'h': hands, 'e': effects(), 'one': limits(GDB)}, ensure_ascii=False, separators=(',', ':')))
     bp = os.path.join(pub, 'item/data/best.json')
     open(bp, 'w').write(json.dumps({'v': 1, 'slots': SLOTS, 'est': EST, 'T': {}}, separators=(',', ':')))
     print('  best gear: %d items, %d KB' % (len(gi), os.path.getsize(gp) // 1024))

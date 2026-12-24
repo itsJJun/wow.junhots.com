@@ -341,7 +341,7 @@
   function verdictData() {
     return VP || (VP = Promise.all([weights(), getJ('/item/data/gx.json'), setData()]).then(function (r) {
       if (!r[0]) return null;
-      var W = Object.create(r[0]); W.gx = (r[1] && r[1].i) || {}; W.hands = (r[1] && r[1].h) || []; window.WSGEAR && WSGEAR.setEffects(r[1] && r[1].e); W.sets = r[2] || null; return W;
+      var W = Object.create(r[0]); W.gx = (r[1] && r[1].i) || {}; W.hands = (r[1] && r[1].h) || []; if (window.WSGEAR) { WSGEAR.setEffects(r[1] && r[1].e); WSGEAR.setLimits(r[1] && r[1].one); } W.sets = r[2] || null; return W;
     }));
   }
   // what you wear, scored from our own item data (the same as Gear upgrades); the file's own stats only when a random
@@ -465,8 +465,6 @@
       });
     });
   };
-  // Classic's Dungeon Set 2 pieces: Forever sells its own copies under other ids, so no line sends you after these
-  function oldSet2(c) { return c.x.id > 21993 && c.x.id < 22114; }
   // the sets your Best gear takes whole at your level (WSBEST.steps), by the pieces you don't wear yet: { item id: the set }. Such a piece can
   // lose on its own and win with the rest of its set, and jj Gear's tooltip says both (ns.SetCompare). Worked out once per game file, and only
   // when one of these items is a piece of a set whose bonus counts for you: the list needs every item's row
@@ -478,11 +476,11 @@
     var file = GAME, key = me.cls + me.spec + me.lv;
     return GAME.stepP && GAME.stepK === key ? GAME.stepP : (GAME.stepK = key, GAME.stepP = Promise.all([gearData(), itemRows()]).then(function (r) {
       var on = {}; Object.keys(WORN).forEach(function (k) { on[WORN[k].id] = 1; });
-      var has = function (id) { return !!(on[id] || file.have[id]); }, sc = {}, out = {};
+      var has = function (id) { return !!(on[id] || file.have[id]); }, sc = {}, out = {}, worn = function (id) { return !!on[id]; };
       Object.keys(WORN).forEach(function (k) { var w = WORN[k]; sc[k] = { w: w, sc: score(W, me, w.st, w.dps, w.sp, w.inv, +k === 17 ? 'off' : 'main', w.id) }; });
-      var rows = WSBEST.pick({ B: { cl: me.cls, sp: me.spec, lv: me.lv, fa: myFac() || 'H', src: 55 }, W: W, G: r[0], IBY: r[1], GAME: file, SETS: W.sets, has: has });
+      var rows = WSBEST.pick({ B: { cl: me.cls, sp: me.spec, lv: me.lv, fa: myFac() || 'H', src: 55 }, W: W, G: r[0], IBY: r[1], GAME: file, SETS: W.sets, has: has, worn: worn });
       WSBEST.steps(rows, sc, { set: setw, sets: S, has: has });
-      (rows.sets || []).forEach(function (s) { s.places = r[0].p; if (s.up && s.left.length > 1 && !s.left.some(oldSet2)) s.left.forEach(function (c) { out[c.x.id] = s; }); });
+      (rows.sets || []).forEach(function (s) { s.places = r[0].p; if (s.up && s.left.length > 1) s.left.forEach(function (c) { out[c.x.id] = s; }); });
       return out;
     }).catch(function () { return {}; }));
   }
@@ -1390,7 +1388,7 @@
     }
     // the list: the best score in every slot among what is open to you or yours already (jj Gear's Best gear does the same:
     // ns.ScoreRow). Shared with Gear upgrades: /assets/best-pick.js
-    function pick() { return WSBEST.pick({ B: B, W: W, G: G, IBY: IBY, GAME: GAME, R: RL, SETS: SETS, listed: listed, has: function (id) { var o = GAME && GAME.cls === B.cl && B.lv >= (myLv() || 0) && own(id); return o === 'w' || o === 'b'; } }); }
+    function pick() { return WSBEST.pick({ B: B, W: W, G: G, IBY: IBY, GAME: GAME, R: RL, SETS: SETS, listed: listed, has: function (id) { var o = GAME && GAME.cls === B.cl && B.lv >= (myLv() || 0) && own(id); return o === 'w' || o === 'b'; }, worn: function (id) { return !!GAME && GAME.cls === B.cl && B.lv >= (myLv() || 0) && own(id) === 'w'; } }); }
     // what one costs on the auction house right now (0: none for sale); with a name, that very roll ("of the Boar")
     function listed(id, roll) { var raw = PRI && PRI.raw, x = raw && raw.sfx[id]; return !raw ? 0 : roll ? x && x[roll] || 0 : !x && raw.items[id] ? raw.items[id][0] : 0; }
     function own(id) { if (!GAME) return ''; for (var k in GAME.gear) if (GAME.gear[k] && +GAME.gear[k].id === id) return 'w'; return GAME.have[id] ? 'b' : GAME.alts[id] ? 'a' : ''; }
@@ -1571,7 +1569,7 @@
       if (e.target.closest('[data-more]')) { allSrc = !allSrc; draw(); return; }
       var b = e.target.closest('[data-pl]'); if (!b) return; hl = hl === b.dataset.pl ? '' : b.dataset.pl; draw();
     });
-    Promise.all([loadIndex(), weights(), gearData(), bestData(), rollData(), setData()]).then(function (r) {
+    Promise.all([loadIndex(), weights(), gearData(), bestData(), rollData(), setData(), verdictData()]).then(function (r) {   // (verdictData: gx.json's G.setLimits, before the first pick)
       if (VIEW !== my) return;
       W = r[1]; G = r[2]; BT = r[3]; RL = r[4]; SETS = r[5];
       if (!IBY) { IBY = {}; INDEX.forEach(function (x) { IBY[x.id] = x; }); }

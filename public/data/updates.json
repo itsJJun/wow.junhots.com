@@ -34,6 +34,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "One Artisan's Tier piece, as the game allows",
+    "text": "The game lets you wear only one of the crafted \"Artisan's Tier\" epics, but half of the level 60 Best gear lists named two or three. Best gear now names the one that does the most for all your slots, and jj Gear 0.2.75 does the same. Classic's Dungeon Set 2 pieces are out of the lists: nobody on Forever wears them.",
+    "link": "/item/?v=best",
+    "linkText": "See Best gear"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Talent planner: four talents can be picked again",
     "text": "Nature's Majesty and Nature's Splendor for Druids, and Intimidation and Bestial Wrath for Hunters, each waited for the other, so none of them could be taken and a shared link lost their points. All four work again, and links that had them show the whole build.",
     "link": "/talent-planner/",

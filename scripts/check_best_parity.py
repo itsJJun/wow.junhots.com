@@ -98,6 +98,7 @@ GROUP = {'head': 'head', 'neck': 'neck', 'shoulder': 'shoulder', 'back': 'back',
 CID = {'WARRIOR': 1, 'PALADIN': 2, 'HUNTER': 3, 'ROGUE': 4, 'PRIEST': 5, 'SHAMAN': 7, 'MAGE': 8, 'WARLOCK': 9, 'DRUID': 11}
 INV = {1: [1], 2: [2], 3: [3], 16: [15], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 13: [16], 21: [16], 17: [16],
        22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18]}
+LIMITS = json.load(open(os.path.join(HERE, 'data', 'limits.json')))
 def worn_cases(W, quick):
     # one random outfit a case (always the same ones): what the class can wear at that level, about one slot in five empty; good
     # pieces often enough that yours win a slot now and then; one in three with the pieces of an item set on (its bonus counts),
@@ -141,6 +142,10 @@ def worn_cases(W, quick):
                         own = [x for x in ([i for i in ids if i in items and i in can and (items[i].get('rl') or 0) <= L] for ids in sets) if len(x) > 1]
                         for i in (rnd.choice(own) if own else []):
                             if INV[items[i]['inv']][0] < 11: worn[INV[items[i]['inv']][0]] = i
+                    # (nobody wears two of a limit group, two battle seals: the game refuses the second)
+                    group = {i: k for k, (n, l) in LIMITS.items() for i in l}
+                    for g in sorted(worn):
+                        if any(h < g and worn[h] in group and group[worn[h]] == group.get(worn[g]) for h in worn): worn.pop(g); break
                     h = [i for i in hands(c, s, side, L) if items[i]['inv'] == 13 and i in can]
                     if h and rnd.random() < 0.33:
                         i = rnd.choice(h); g = rnd.choice([16, 17] if 17 in worn and items[worn[17]]['c'] == 2 else [16])
@@ -163,7 +168,20 @@ def worn_cases(W, quick):
         out.append(['SHAMAN', 'restoration', 2, 20, DEFAULT_SRC, '', {int(k): v for k, v in w.items()}, t])
     # (Ironfeather Armor for a Balance druid of 55, both pieces on: the set stays, though another chest does more by itself)
     out.append(['DRUID', 'balance', 2, 55, DEFAULT_SRC, '', {3: 15067, 5: 15066}, 'both on'])
+    # (only one crafted Artisan's Tier piece at a time: each of a class's four on, good gear beside it: 24 Dec)
+    tier = json.load(open(os.path.join(HERE, 'data', 'limits.json')))['708'][1]
+    for c, s in (('WARLOCK', 'demonology'), ('HUNTER', 'survival'), ('ROGUE', 'combat'), ('PRIEST', 'holy'), ('PALADIN', 'holy'), ('WARRIOR', 'protection'), ('SHAMAN', 'restoration')):
+        side = 1 if c == 'PALADIN' else 2
+        base = next(x[6] for x in out if x[:3] == [c, s, side] and x[3] == (30 if quick else 58))
+        by = {}
+        for i in tier:
+            if i in items and items[i]['cm'] & (1 << (CID[c] - 1)): by.setdefault(items[i]['inv'], i)
+        for v, i in sorted(by.items()): out.append([c, s, side, 60, DEFAULT_SRC, '', {**base, INV[v][0]: i}, 'tier %d' % i])
     return out
+def limits_broken(got):
+    # the game's own limits of one ("Unique-Equipped: Artisan's Tier (1)"): no list names two of a kind (29 of 58 lists at 60 did until 24 Dec)
+    g = {i: k for k, (n, l) in json.load(open(os.path.join(HERE, 'data', 'limits.json'))).items() for i in l}
+    return [(k, l) for k, rows in got.items() for l in [[r['id'] for r in rows or [] if r['id'] in g]] if len({g[i] for i in l}) < len(l)]
 
 def compare_worn(site, addon):
     bad, n, up, kept, steps = [], 0, 0, collections.Counter(), [0, 0]
@@ -249,7 +267,10 @@ def check_picks(W, tmp):
         cases += [[c, s, side, L, m] for m in OTHER_SRC for c in W for s in W[c] for side in (1, 2) for L in (20, 40, 60)]
         cases += [[c, s, side, L, DEFAULT_SRC, p] for p in PROFS for c in W for s in W[c] for side in (1, 2) for L in (20, 40, 60)]
     else: cases += [[c, s, 2, 40, DEFAULT_SRC, PROFS[0]] for c in W for s in W[c]]
-    own = worn_cases(W, quick); cases += own
+    own = worn_cases(W, quick)
+    if os.environ.get('SIXTY'):   # (only the lists at 60: a quick look while working on them)
+        cases = [[c, s, side, 60, m] for c in W for s in W[c] for side in (1, 2) for m in (DEFAULT_SRC, 63)]; own = [x for x in own if x[3] == 60]
+    cases += own
     cf = os.path.join(tmp, 'cases.json'); json.dump(cases, open(cf, 'w'))
     if ADDON: src = os.path.dirname(ADDON)
     else:
@@ -279,6 +300,10 @@ def check_picks(W, tmp):
     soon = [(k, r['id']) for k, rows in got.items() if not ':worn' in k for r in rows if int(k.split(':')[3]) < far.get(r['id'], 0)]
     if soon: fails.append('picks: a vendor far above your level in %d lists, e.g. %s' % (len(soon), soon[:3]))
     ag = json.load(open(ao))
+    for who, x in (('the site', got), ('jj Gear', ag)):
+        two = limits_broken(x)
+        if two: fails.append("picks: %s names two of a kind the game allows one of in %d lists, e.g. %s" % (who, len(two), two[:3]))
+    if not any(r['id'] in json.load(open(os.path.join(HERE, 'data', 'limits.json')))['708'][1] for k, rows in got.items() if k.split(':')[3] == '60' for r in rows): fails.append("picks: no Artisan's Tier piece in any list at 60: this step no longer tests the limit")
     diff, n, kept = compare_worn(got, ag)
     print('your own gear: %d outfits, %d slots, %d of them yours (%s): %d differ' % (len(own), n, sum(kept.values()), ', '.join('%s %d' % x for x in sorted(kept.items()) if x[1]), len(diff)))
     for d in diff[:12]: print('  ', *d)
