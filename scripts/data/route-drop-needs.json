@@ -1,0 +1,287 @@
+{
+"about": "Quests whose item drops only when you wear, carry or did something first (Classic loot conditions, the site's drop-needs list of 24 Dec). any: one of these quests must be handed in before its objective or, for a quest an item starts, before its pickup; empty = nothing on a route gives it. Read by check-route-bugs.py (drop-needs).",
+"q": {
+"4103": {
+"n": "Salve via Hunting",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"4104": {
+"n": "Salve via Mining",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"4105": {
+"n": "Salve via Gathering",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"4108": {
+"n": "Salve via Hunting",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"4109": {
+"n": "Salve via Mining",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"4110": {
+"n": "Salve via Gathering",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"4801": {
+"n": "Frostsaber E'ko",
+"any": [],
+"why": "Drops only with a Cache of Mau'ari in your bags"
+},
+"4802": {
+"n": "Winterfall E'ko",
+"any": [],
+"why": "Drops only with a Cache of Mau'ari in your bags"
+},
+"4803": {
+"n": "Shardtooth E'ko",
+"any": [],
+"why": "Drops only with a Cache of Mau'ari in your bags"
+},
+"4804": {
+"n": "Chillwind E'ko",
+"any": [],
+"why": "Drops only with a Cache of Mau'ari in your bags"
+},
+"4805": {
+"n": "Ice Thistle E'ko",
+"any": [],
+"why": "Drops only with a Cache of Mau'ari in your bags"
+},
+"4806": {
+"n": "Frostmaul E'ko",
+"any": [],
+"why": "Drops only with a Cache of Mau'ari in your bags"
+},
+"4807": {
+"n": "Wildkin E'ko",
+"any": [],
+"why": "Drops only with a Cache of Mau'ari in your bags"
+},
+"5059": {
+"n": "Locked Away",
+"any": [
+5058
+],
+"why": "Drops only after the quest Mrs. Dalson's Diary"
+},
+"5218": {
+"n": "Felstone Field Cauldron",
+"any": [],
+"why": "Drops only with the Vitreous Focuser in your bags"
+},
+"5221": {
+"n": "Dalson's Tears Cauldron",
+"any": [],
+"why": "Drops only with the Vitreous Focuser in your bags"
+},
+"5224": {
+"n": "Writhing Haunt Cauldron",
+"any": [],
+"why": "Drops only with the Vitreous Focuser in your bags"
+},
+"5227": {
+"n": "Gahrron's Withering Cauldron",
+"any": [],
+"why": "Drops only with the Vitreous Focuser in your bags"
+},
+"5402": {
+"n": "Minion's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5403": {
+"n": "Invader's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5404": {
+"n": "Corruptor's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5406": {
+"n": "Corruptor's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5407": {
+"n": "Invader's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5408": {
+"n": "Minion's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5508": {
+"n": "Corruptor's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5509": {
+"n": "Invader's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5510": {
+"n": "Minion's Scourgestones",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"5882": {
+"n": "Salve via Hunting",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"5883": {
+"n": "Salve via Mining",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"5884": {
+"n": "Salve via Gathering",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"5887": {
+"n": "Salve via Hunting",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"5888": {
+"n": "Salve via Mining",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"5889": {
+"n": "Salve via Gathering",
+"any": [],
+"why": "Drops only with the Cenarion Beacon in your bags"
+},
+"8414": {
+"n": "Dispelling Evil",
+"any": [
+5401,
+5405,
+5503
+],
+"why": "Drops only while you wear the Argent Dawn Commission / Seal of the Dawn / Rune of the Dawn"
+},
+"8466": {
+"n": "Feathers for Grazle",
+"any": [
+8460
+],
+"why": "Drops only after the quest Timbermaw Ally"
+},
+"8467": {
+"n": "Feathers for Nafien",
+"any": [
+8460
+],
+"why": "Drops only after the quest Timbermaw Ally"
+},
+"8469": {
+"n": "Beads for Salfa",
+"any": [
+8464
+],
+"why": "Drops only after the quest Winterfall Activity"
+},
+"4264": {
+"n": "A Crumpled Up Note",
+"any": [
+4242
+],
+"why": "Drops only after the quest Abandoned Hope"
+},
+"5262": {
+"n": "The Truth Comes Crashing Down",
+"any": [
+5251
+],
+"why": "Drops only after the quest The Archivist"
+},
+"5582": {
+"n": "Healthy Dragon Scale",
+"any": [
+5529
+],
+"why": "Drops only after the quest Plagued Hatchlings"
+},
+"23": {
+"n": "Ursangous's Paw",
+"any": [
+6383
+],
+"why": "Drops only after the quest The Ashenvale Hunt"
+},
+"24": {
+"n": "Shadumbra's Head",
+"any": [
+6383
+],
+"why": "Drops only after the quest The Ashenvale Hunt"
+},
+"2": {
+"n": "Sharptalon's Claw",
+"any": [
+6383
+],
+"why": "Drops only after the quest The Ashenvale Hunt"
+},
+"7787": {
+"n": "Rise, Thunderfury!",
+"any": [
+7786
+],
+"why": "Drops only after the quest Thunderaan the Windseeker"
+}
+}
+}
