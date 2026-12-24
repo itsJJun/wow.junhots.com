@@ -493,14 +493,14 @@
   // prices, listed counts and a price per random suffix ("gr:<id>:of the Owl", as Auctionator keys them), or null
   function blizFile(text, key) {
     var lines = text.split('\n'), head = /^#(\d+),\d+,(\d+)/.exec(lines[0] || ''); if (!head) return null;
-    var asOf = +head[1], D = String(Math.floor((asOf - 1577836800) / 86400)), db = {}, n = 0, lad = {}, units = {}, usual = {};
+    var asOf = +head[1], D = String(Math.floor((asOf - 1577836800) / 86400)), db = {}, n = 0, lad = {}, units = {}, usual = {}, worth = {};
     for (var i = 1; i < lines.length; i++) {
       var f = lines[i].split(','), a = {}, h = {};
       if (f[0] === 'l') { lad[f[1]] = f.slice(2).map(function (x) { var y = x.split('x'); return [+y[0], +y[1]]; }); continue; }
-      if (f[0] === 'i' && f.length >= 4 && +f[2] > 0) { units[f[1]] = [+f[2], +f[3]]; if (+f[5] > 0) usual[f[1]] = +f[5]; a[D] = +f[3]; h[D] = +f[2]; db[f[1]] = { m: +f[2], a: a, h: h, l: {} }; n++; }
+      if (f[0] === 'i' && f.length >= 4 && +f[2] > 0) { units[f[1]] = [+f[2], +f[3]]; if (+f[5] > 0) usual[f[1]] = +f[5]; if (+f[6] > 0) worth[f[1]] = +f[6]; a[D] = +f[3]; h[D] = +f[2]; db[f[1]] = { m: +f[2], a: a, h: h, l: {} }; n++; }
       else if (f[0] === 's' && f.length >= 5 && +f[3] > 0) { a[D] = +f[4]; h[D] = +f[3]; db['gr:' + f[1] + ':of ' + f[2]] = { m: +f[3], a: a, h: h, l: {} }; }
     }
-    return n ? { asOf: asOf, text: luaAuctionator(db, key || 'PvP Horde', asOf), ladder: lad, units: units, usual: usual } : null;
+    return n ? { asOf: asOf, text: luaAuctionator(db, key || 'PvP Horde', asOf), ladder: lad, units: units, usual: usual, worth: worth } : null;
   }
   // Today's prices (/api/bliz): asked for once a page and shared by everything on it. The scans built into the pages are weeks old, so
   // nothing on a page falls back to them (22 Dec, board: on slow internet Craft finder ranked with November's prices after 8 s):
@@ -526,6 +526,37 @@
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (n) {
     addEventListener(n, function h(e) { if (n === 'scroll' && document.documentElement.scrollTop < 8) return; touched = true; removeEventListener(n, h, true); }, { capture: true, passive: true });
   });
+  // Holidays: when they are, from the game's own calendar (Holidays table, build 1.60.1.71619; scripts/quest_when.py --check holds this against it).
+  // [name, days, the dates it starts: no year = every year; E, M = the Darkmoon Faire in Elwynn Forest, in Mulgore]
+  var WHEN = {
+    "wv": ["Feast of Winter Veil", 18, ["12-15"]],
+    "lv": ["Love is in the Air", 5, ["02-11"]],
+    "he": ["Hallow's End", 15, ["10-18"]],
+    "hf": ["Harvest Festival", 7, ["2027-09-11"]],
+    "mf": ["Midsummer Fire Festival", 14, ["06-21"]],
+    "lf": ["Lunar Festival", 14, ["2027-02-02"]],
+    "cw": ["Children's Week", 0, []],
+    "df": ["Darkmoon Faire", 7, ["2026-12-07M", "2027-01-04E", "2027-02-08M", "2027-03-08E", "2027-04-05M", "2027-05-03E", "2027-06-07M", "2027-07-05E", "2027-08-09M", "2027-09-06E", "2027-10-04M", "2027-11-08E", "2027-12-06M", "2028-02-07M"]],
+    "fe": ["Stranglethorn Fishing Extravaganza", 0, []]
+  };
+  // key -> { name, when: "now, until January 2" | "February 11 to 16" | "", now, land: E | M | "" }. dfE, dfM: the fair in one place only; wg: Winter Veil's presents, from December 25
+  window.wsWhen = function (k, at) {
+    var w = WHEN[k === 'wg' ? 'wv' : k.slice(0, 2)], now = at || Date.now(), y = new Date(now).getFullYear(), best = null, side = k.length > 2 ? k.slice(2) : '';
+    var day = function (d, bare) { return d.toLocaleDateString('en-US', bare ? { day: 'numeric' } : { month: 'long', day: 'numeric' }); };
+    if (k === 'fe') return { name: w[0], when: 'Sundays, 2 PM to 4 PM on your realm', now: false };
+    w[2].forEach(function (s) {
+      var p = s.replace(/[EM]$/, '').split('-'), in_ = /[EM]$/.test(s) ? s.slice(-1) : '';
+      if (side && in_ !== side) return;
+      (p.length > 2 ? [+p.shift()] : [y - 1, y, y + 1]).forEach(function (yr) {
+        var a = new Date(yr, p[0] - 1, +p[1], 6), e = new Date(yr, p[0] - 1, +p[1] + w[1], 6);
+        if (k === 'wg') a = new Date(yr, 11, 25, 6);
+        if (now < +e && (!best || a < best.a)) best = { a: a, e: e, in_: in_ };
+      });
+    });
+    if (!best) return { name: w[0], when: '', now: false };
+    var on = now >= +best.a, land = best.in_ ? 'in ' + (best.in_ === 'E' ? 'Elwynn Forest' : 'Mulgore') + ', ' : '';
+    return { name: w[0], now: on, land: best.in_, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
+  };
   // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
   // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
   window.wsNone = function (el, o) {
@@ -644,10 +675,11 @@
     h.slice(-2).forEach(function (x) { if (x[2] && x[0] >= hist.today - 1) v.push(x[2]); });
     return v.length === 3 ? v.sort(function (x, y) { return x - y; })[1] : d || v[v.length - 1] || null;
   };
-  // wsSellsAt(id, low, book) -> what one of yours will bring: its usual price, or where the market stands now when that is lower
+  // wsSellsAt(id, low, book) -> what one of yours will bring: what people pay for it (.worth, only where that is under the usual price), or
+  // where the market stands now when that is lower
   window.wsSellsAt = function (id, low, book) {
     var b = book || BOOK, it = b && b.items[id]; if (!it) return low || null;
-    var d = depth(listOf(b, id), it[1]), us = b.usual && b.usual[id];
+    var d = depth(listOf(b, id), it[1]), us = b.worth && b.worth[id] || b.usual && b.usual[id];
     return us ? Math.min(us, d) : d;
   };
   // 14 days of history for your auction house (/api/blizh, the GitHub job): wsHist() -> Promise
@@ -659,7 +691,7 @@
   // is older than the hourly prices, the full file is used instead. A shard result has only those shards' items (part: true).
   var HISTP = {}, SHARDP = {}, SHARD_MAX = 8;
   function parseHist(t) {
-    var L = (t || '').split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
+    var L = (t || '').split('\n'), head = /^#(\d+),(\d+)/.exec(L[0] || ''); if (!head) return null;
     var items = {}, deals = null, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
     for (var i = 1; i < L.length; i++) {
       var f = L[i].split(',');
@@ -667,7 +699,7 @@
       if (f[0] !== 'h') continue;
       items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8]), num(x[9]), num(x[10])]; });
     }
-    return { asOf: +head[1], today: today, items: items, deals: deals };
+    return { asOf: +head[1], today: today, items: items, deals: deals, neutral: FAC[head[2]] === 'N' };
   }
   // (tried three times: null = not to be had now, and the next one who asks tries again)
   function fullHist(hs) {
@@ -695,7 +727,7 @@
       var raw = r[0], parts = r.slice(1).map(parseHist), a = parts[0] && parts[0].asOf;
       if (!a || parts.some(function (p) { return !p || p.asOf !== a; }) || (raw && raw.asOf > a)) return fullHist(hs);
       var items = {}; parts.forEach(function (p) { for (var k in p.items) items[k] = p.items[k]; });
-      return { asOf: a, today: parts[0].today, items: items, part: true };
+      return { asOf: a, today: parts[0].today, items: items, part: true, neutral: parts[0].neutral };
     }).catch(function () { return fullHist(hs); });
   };
   // Any auction house's hourly prices: wsRaw(h) -> Promise {asOf, items: {id: [cheapest, units, listings]},
@@ -707,14 +739,14 @@
     if (RAWP[hs]) return RAWP[hs];
     return (RAWP[hs] = prices(hs).p.then(function (t) {
       var L = (t || '').split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
-      var items = {}, ladder = {}, sfx = {}, usual = {};
+      var items = {}, ladder = {}, sfx = {}, usual = {}, worth = {};
       for (var i = 1; i < L.length; i++) {
         var f = L[i].split(',');
-        if (f[0] === 'i') { items[f[1]] = [+f[2], +f[3], +f[4]]; if (+f[5] > 0) usual[f[1]] = +f[5]; }
+        if (f[0] === 'i') { items[f[1]] = [+f[2], +f[3], +f[4]]; if (+f[5] > 0) usual[f[1]] = +f[5]; if (+f[6] > 0) worth[f[1]] = +f[6]; }
         else if (f[0] === 'l') ladder[f[1]] = f.slice(2).map(function (x) { var y = x.split('x'); return [+y[0], +y[1]]; });
         else if (f[0] === 's' && +f[3] > 0) (sfx[f[1]] = sfx[f[1]] || {})['of ' + f[2]] = +f[3];
       }
-      return { asOf: +head[1], house: hs, items: items, ladder: ladder, sfx: sfx, usual: usual };
+      return { asOf: +head[1], house: hs, items: items, ladder: ladder, sfx: sfx, usual: usual, worth: worth };
     }).catch(function () { return null; }));
   };
   // Your faction's auction house and the neutral one (Booty Bay) of the same realm type: wsPair() -> {mine, neutral}
@@ -761,10 +793,34 @@
     return 'Not sure';
   };
   // What a craft or flip really brings (22 Dec, board): its usual price, never one lone listing above it.
-  // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null
+  // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null. With an even number of days: the average of the
+  // two in the middle, rounded down, as jj Market and Blizzard's hourly file count it (24 Dec, board: one usual price everywhere). Listed on fewer
+  // than 3 of those days: the last 7 days it was listed on
   window.wsUsual = function (hist, id) {
-    var u = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[2]; }).slice(-7).map(function (d) { return d[2]; }).sort(function (a, b) { return a - b; });
-    return u.length >= 3 ? u[u.length >> 1] : null;
+    var p = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[2]; }), w = p.filter(function (d) { return d[0] >= hist.today - 7; });
+    var u = (w.length >= 3 ? w : p.slice(-7)).map(function (d) { return d[2]; }).sort(function (a, b) { return a - b; });
+    return u.length >= 3 ? Math.floor((u[(u.length - 1) >> 1] + u[u.length >> 1]) / 2) : null;
+  };
+  // What a sale really brings (24 Dec, board; jj Market counts the same): on about 1 item in 6 people pay clearly less than the usual price.
+  // wsPaid(usual, lows, a day) -> what they pay in percent of it, from the lowest prices of the same days, never under half; null = the usual
+  // price itself (90% or more, 2,000 sold a day, how many sell not known, or under 3 days with a price). Tested on real sales. The price job writes the same number (blizzard_prices.py paid)
+  window.wsPaid = function (usual, lows, day) {
+    var l = lows.slice().sort(function (a, b) { return a - b; }), n = l.length; if (!usual || n < 3 || day === null || day >= 2000) return null;
+    var k = Math.max(0.5, Math.pow((l[(n - 1) >> 1] + l[n >> 1]) / 2 / usual, 1 / 3)); return k < 0.9 ? Math.round(k * 100) : null;
+  };
+  // wsWorth(hist, id) -> the price to count for something you SELL: the usual one, or what people pay for it. Never for what you buy
+  window.wsWorth = function (hist, id) {
+    var us = window.wsUsual(hist, id); if (!us || hist.neutral) return us;   // (the neutral auction houses: always the usual price)
+    var h = hist.items[String(id)], d = h.filter(function (x) { return x[0] < hist.today && x[0] >= hist.today - 7 && x[2]; }), n;
+    goneRate(hist, []); n = hist.first === Infinity ? 0 : Math.max(0, hist.today - hist.first - 1);
+    var gone = n ? h.reduce(function (a, x) { return a + (x[0] > hist.first && x[0] < hist.today ? x[4] || 0 : 0); }, 0) / n : null;
+    var k = window.wsPaid(us, d.map(function (x) { return x[1]; }).filter(Boolean), gone === null ? null : Math.round(gone * 10) / 10);
+    return k ? Math.round(us * k / 100) : us;
+  };
+  // what the hover of a selling price says, where it is not the usual one: 'Usual price 12s 94c, people pay about 10s 74c'
+  window.wsWorthSay = function (us, w) {
+    var c = function (v) { v = Math.round(v); var g = Math.floor(v / 10000), s = Math.floor(v / 100) % 100, k = v % 100; return [g ? g.toLocaleString('en-US') + 'g' : '', s ? s + 's' : '', k && g < 10 || !v ? k + 'c' : ''].filter(Boolean).join(' '); };
+    return us && w && w < us ? 'Usual price ' + c(us) + ', people pay about ' + c(w) : '';
   };
   // wsGone(hist, id) -> our own count of the last 7 full days: {days: how many were counted, n: gone before their time ran out,
   // last: the newest three}. It runs about 4 times TradeSkillMaster's (sellers take things down too), so it only ever says "some may have sold"
@@ -795,7 +851,7 @@
     var nDays = Math.max(0, hist.today - first - 1), sold = 0, out = 0, us = [];
     full.forEach(function (d) { sold += d[4]; out += d[5] || 0; if (d[2]) us.push(d[2]); });
     us.sort(function (a, b) { return a - b; });
-    return { days: nDays, since: first, spd: nDays ? sold / nDays : 0, sr: sold + out > 0 ? sold / (sold + out) : 0, usual: us.length ? us[us.length >> 1] : null };
+    return { days: nDays, since: first, spd: nDays ? sold / nDays : 0, sr: sold + out > 0 ? sold / (sold + out) : 0, usual: us.length ? Math.floor((us[(us.length - 1) >> 1] + us[us.length >> 1]) / 2) : null };
   };
   // what is only needed beside today's prices must not hold them up: 2.5 s after those are in, the page goes on without it
   function soon(p, x, or) { return Promise.race([p, x.p.then(function () { return new Promise(function (r) { setTimeout(function () { r(or); }, 2500); }); })]); }
@@ -808,7 +864,7 @@
     var x = prices(hs), bliz = x.p.then(function (t) { return t && blizFile(t, houseKey(hs)); }).catch(function () { return null; });
     return Promise.all([soon(up, x, null), soon(fah, x, null), bliz, soon(houseList(), x, {})]).then(function (r) {
       var m = r[0] && r[0].at ? r[0] : null, upT = m ? (m.scan || Math.floor(m.at / 1000)) : 0;
-      if (r[2] && r[2].ladder) { BOOK = { asOf: r[2].asOf, items: r[2].units, ladder: r[2].ladder, usual: r[2].usual }; try { dispatchEvent(new Event('ws-ladder')); } catch (e) {} }
+      if (r[2] && r[2].ladder) { BOOK = { asOf: r[2].asOf, items: r[2].units, ladder: r[2].ladder, usual: r[2].usual, worth: r[2].worth }; try { dispatchEvent(new Event('ws-ladder')); } catch (e) {} }
       var fac = houseFac(r[3], hs) || 'H', name = houseLabel(r[3], hs);
       // Blizzard's own data first (it also has suffix prices), unless Forever AH is over 2 hours newer
       var f = r[2] && !(r[1] && r[1].asOf > r[2].asOf + 7200) ? { x: r[2], src: 'bliz', name: 'Blizzard (' + FNAME[fac] + ' site scan).lua' } : r[1] ? { x: r[1], src: 'fah', name: FAH_SCAN } : null;
@@ -1269,6 +1325,14 @@
     var k = String(v).toLowerCase().replace(/\s/g, '').replace('scourge', 'undead');
     var r = RACES.filter(function (x) { return x[0] === +v || x[1].toLowerCase().replace(/\s/g, '') === k || (x[2] || '').toLowerCase() === k; })[0];
     return r ? { id: r[0], name: r[1], key: r[2] || r[1], fac: ALLIANCE.indexOf(r[0]) >= 0 ? 'A' : 'H' } : +v ? { id: +v, name: '', key: '', fac: ALLIANCE.indexOf(+v) >= 0 ? 'A' : 'H' } : null;
+  };
+  // your own level route (race and class known): what level it takes a quest at, or why not (scripts/quest_route_own.py). null = no character, or no such route
+  var ROUTES = 'Dwarf-Hunter Dwarf-Paladin Dwarf-Priest Dwarf-Rogue Dwarf-Shaman Dwarf-Warrior Gnome-Mage Gnome-Priest Gnome-Rogue Gnome-Warlock Gnome-Warrior Human-Hunter Human-Mage Human-Paladin Human-Priest Human-Rogue Human-Warlock Human-Warrior NightElf-Druid NightElf-Hunter NightElf-Priest NightElf-Rogue NightElf-Warrior Orc-Hunter Orc-Mage Orc-Rogue Orc-Shaman Orc-Warlock Orc-Warrior SkyborneA-Druid SkyborneA-Hunter SkyborneA-Mage SkyborneA-Rogue SkyborneA-Warrior SkyborneH-Druid SkyborneH-Hunter SkyborneH-Rogue SkyborneH-Shaman SkyborneH-Warrior Tauren-Druid Tauren-Hunter Tauren-Shaman Tauren-Warrior Troll-Hunter Troll-Mage Troll-Priest Troll-Rogue Troll-Shaman Troll-Warlock Troll-Warrior Undead-Mage Undead-Paladin Undead-Priest Undead-Rogue Undead-Warlock Undead-Warrior';
+  var routeGot = {};
+  window.wsRoute = function () {
+    var r = wsRace(), c = String(myChar().cls || '').toLowerCase(), k = r && c ? r.key + '-' + c.charAt(0).toUpperCase() + c.slice(1) : '';
+    if (!k || (' ' + ROUTES + ' ').indexOf(' ' + k + ' ') < 0) return Promise.resolve(null);
+    return routeGot[k] = routeGot[k] || fetch('/quest/data/route/' + k + '.json').then(function (x) { return x.json(); }).then(function (d) { d.k = k; return d; }).catch(function () { delete routeGot[k]; return null; });
   };
   // a zone for your character: -1 the other side's own land, 1 on your race's own continent (0 Eastern Kingdoms, 1 Kalimdor), else 0
   var LANDS = { A: [1429, 1426, 1438, 1439, 1436, 1432], H: [1411, 1412, 1420, 1421, 1413] };

@@ -22,7 +22,7 @@
 .hd .hq-head h1.q0t, .hd .hq-head h1.q2t, .hd .hq-head h1.q3t, .hd .hq-head h1.q4t, .hd .hq-head h1.q5t { color: inherit !important; }
 .hd .hq-head h1.q2t { color: #1eff00 !important; } .hd .hq-head h1.q3t { color: #4d9dff !important; } .hd .hq-head h1.q4t { color: #c27cf2 !important; } .hd .hq-head h1.q5t { color: #ff8000 !important; } .hd .hq-head h1.q0t { color: #9d9d9d !important; }
 .hd .hq-meta .hd-pi { margin-right: 4px; }
-.hd-new { font-size: 11.5px; font-weight: 600; padding: 1px 6px; border-radius: 3px; color: #7fd36a; border: 1px solid #7fd36a55; }
+.hd-new { font-weight: 600; color: var(--ws-new); }
 /* top: tooltip | price + upgrade */
 .hd-top { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 26px; align-items: start; }
 .hd-tcol { display: grid; gap: 12px; align-content: start; }
@@ -42,6 +42,7 @@
 .hd-big { display: flex; align-items: baseline; gap: 10px; font-size: 26px; font-weight: 600; color: var(--hink); }
 .hd-big small { font-size: 12.5px; font-weight: 400; color: var(--hquiet); }
 .hd-pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--hquiet); }
+.hd-ven { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: 14px; color: var(--hink); } .hd-ven img { width: 16px; height: 16px; } .hd-ven a { text-decoration: underline dotted; text-underline-offset: 3px; color: inherit; } #sold-by { scroll-margin-top: 16px; } .hd-box h3 .hd-stay, .hd-box h3 .hd-stay span { font-weight: 400; }
 .hd-vs { font-weight: 600; color: var(--hbody); } .hd-vs.dn { color: #7fd36a; } .hd-vs.up { color: #e8a35c; } html[data-theme="light"] .hd-vs.dn { color: #237431; } html[data-theme="light"] .hd-vs.up { color: #9c4a14; }
 .hd-none { margin: 0; color: var(--hquiet); font-size: 13.5px; }
 .hd-chart { display: block; width: 100%; height: 74px; overflow: visible; }
@@ -241,7 +242,7 @@ html.ws-site[data-theme="light"] .hd-la.q1t, html.ws-site[data-theme="light"] .h
 .hd-rows li > * { min-width: 0; }
 .hd-pc { min-width: 74px; flex: none; }
 .hd-intro { margin: -4px 0 2px; font-size: 13.5px; color: var(--hbody); } .hd-intro b { color: var(--hink); }
-.hd-cln { color: var(--hquiet); font-size: 12.5px; } .hd-intro .hd-cln { display: block; }
+.hd-cln { color: var(--hquiet); font-size: 12.5px; } .hd-intro :is(.hd-cln, .hd-need) { display: block; } .hd-need .hd-ql { white-space: normal; }
 .hd-pc[title] { cursor: help; }
 .hd-clw { font: 400 11.5px var(--body); font-style: normal; color: var(--hquiet); margin-left: 6px; }
 .hd-tt { background: linear-gradient(180deg, #0b0f26f2, #060818f5); border: 2px solid; border-color: #9a9a9a #5f5f5f #565656 #8e8e8e; border-image: none; border-radius: 5px;
@@ -425,7 +426,6 @@ html.ws-site:not([data-theme="light"]) .hd-mapbox .ws-npc-inl { border: 8px soli
 html.ws-site[data-theme="light"] .hd .hd-il.q1t { color: var(--ink); } html.ws-site[data-theme="light"] .hd .hd-il.q0t { color: #6d6d6d; }
 html.ws-site[data-theme="light"] .hd .hd-il.q2t { color: #138a00; } html.ws-site[data-theme="light"] .hd .hd-il.q3t { color: #1f5fbf; }
 html.ws-site[data-theme="light"] .hd .hd-il.q4t { color: #7b2fb0; } html.ws-site[data-theme="light"] .hd .hd-il.q5t { color: #b85c00; }
-html.ws-site[data-theme="light"] .hd-new { color: #2f7a3a; border-color: #2f7a3a66; }
 /* light theme: paper tones for the divider, the VENDOR tag and the empty skill bar (board 5 Dec) */
 
 html.ws-site[data-theme="light"] .hq-tbl td.pf.up, html.ws-site[data-theme="light"] .hd-ctag.mk { color: #237431; } html.ws-site[data-theme="light"] .hq-tbl td.pf.dn { color: #b0392a; } html.ws-site[data-theme="light"] .hd-lvt b { color: #8a5a1c; }
@@ -486,3 +486,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
   :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) ~ .hd-rt { white-space: nowrap; flex-shrink: 0; }
 }
 .hd-rows:not(:has(.hq-fd:not([class="hq-fd "]))) :is(.hd-fds, .hq-fd) { display: none; }   /* no row says a side: no empty place for its dot */
+h1 .hd-tw { display: inline-block; text-wrap: balance; }

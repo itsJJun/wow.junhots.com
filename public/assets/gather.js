@@ -50,7 +50,7 @@
   }
   function onIdx() { var m = {}; D.n.forEach(function (n, i) { m[n[0]] = i; }); return S.on.map(function (k) { return m[k]; }).filter(function (i) { return i != null && D.n[i][2] === S.p; }); }
   // one meaning per colour (board review 5 Dec): without your file each herb has its own colour; with it, the game's skill colour
-  var TCOL = { no: '#e05a4f', or: '#ff9a3d', ye: '#ffd23f', gr: '#5fd16a', gy: '#a39d92', new: '#b48cf0' };
+  var TCOL = { no: '#e05a4f', or: '#ff9a3d', ye: '#ffd23f', gr: '#5fd16a', gy: '#a39d92', new: '#7cc4ff' };
   function bySkill() { return SKILL[S.p] != null; }
   function colourOf(i) { var l = onIdx(), k = l.indexOf(i); return k < 0 ? null : bySkill() ? TCOL[tier(D.n[i][3])] || COL[0] : COL[k % COL.length]; }
 
