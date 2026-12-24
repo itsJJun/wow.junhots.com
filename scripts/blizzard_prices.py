@@ -431,7 +431,7 @@ def depths(cur):
 def mats_text(snap, items, hist, sold, names, deep={}):
     """a house's most traded materials now, for Home (src/index.js /api/blizm), as JSON:
     {asOf, i: [[id, name, quality, icon, where the market stands now (depths: 30 pieces of Sungrass at 1s, the next 9s 97c, stood on Home as "1s, -91%", 24 Dec), usual (middle of the last 7 days' usual prices), units listed, sold a day
-    in the region (TSM), [the usual price of each of the last 14 days, then the level today (site.js wsLevel): it against usual is the row's %]], ...]}, most coin traded first.
+    in the region (TSM), [the usual price of each of the last 14 days, then now]], ...]}, most coin traded first.
     Only what really trades: 3+ listings now, 50+ sold a day in the region, prices on 5+ earlier days."""
     today, out = day_of(snap), []
     for iid, (name, q, icon) in names.items():
@@ -442,8 +442,8 @@ def mats_text(snap, items, hist, sold, names, deep={}):
         if len(past) < 5:
             continue
         usual = usual_of({iid: hist[iid]}, today)[iid]
-        at = deep.get(iid, e[0]); v = [at] + [hist[iid][d][1] for d in (today - 1, today) if d in hist[iid] and hist[iid][d][1]]
-        out.append((t * usual, [iid, name, q, icon, at, usual, e[1], round(t), past[-13:] + [sorted(v)[1] if len(v) == 3 else at]]))
+        at = deep.get(iid, e[0])
+        out.append((t * usual, [iid, name, q, icon, at, usual, e[1], round(t), past[-13:] + [at]]))
     out.sort(key=lambda x: (-x[0], x[1][0]))
     return json.dumps({'asOf': snap, 'i': [r for _, r in out[:MATS]]}, separators=(',', ':'))
 

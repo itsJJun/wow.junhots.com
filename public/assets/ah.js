@@ -114,14 +114,13 @@
     Object.keys(RAW.items).forEach(function (id) {
       var r = ix[id], a = RAW.items[id]; if (!r || !(a[0] > 0)) return;
       var co = catOf(r);
-      ROWS.push({ id: id, r: r, n: r[0], nl: r[0].toLowerCase(), q: r[1], lv: r[4] || 0, price: a[0], units: a[1], lists: a[2], ci: co[0], si: co[1], usual: null, vs: null, pts: null });
+      ROWS.push({ id: id, r: r, n: r[0], nl: r[0].toLowerCase(), q: r[1], lv: r[4] || 0, price: WSTREND.price(RAW, id, r[5]), units: a[1], lists: a[2], ci: co[0], si: co[1], usual: null, vs: null, pts: null });
     });
   }
   function addTrends() {
     if (!window.WSTREND) return;
     ROWS.forEach(function (x) {
-      var m = WSTREND.bulk(x.r[5]), t = WSTREND.of(RAW, HIST, x.id, 0, m), f = m && WSTREND.few(RAW, x.id);   // (30 of 5,954 Sungrass at 1s made it "−91%", 24 Dec)
-      if (f) x.few = f;
+      var t = WSTREND.of(RAW, HIST, x.id, 0, false, x.price);
       if (t) { x.usual = t.u7; x.vs = t.vs; x.pts = t.pts; }
     });
   }
@@ -207,9 +206,9 @@
     var on = st.s === k;
     return '<th class="' + (cls || '') + (on ? ' on ' + st.d : '') + '"' + (on ? ' aria-sort="' + (st.d === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-s="' + k + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + label + ARROW + '</button></th>';
   }
-  function vsChip(v, usual, few) {
+  function vsChip(v, usual) {
     if (v === null || v === undefined) return '<span class="ah-vs na" title="Not known yet: it needs 3 days of prices">–</span>';
-    var r = Math.round(v), u = (usual ? ' (usual ' + plainCoin(usual) + ')' : '') + (few ? '. Only ' + few[0] + ' are at the lowest price, the next cost ' + plainCoin(few[1]) : '');
+    var r = Math.round(v), u = usual ? ' (usual ' + plainCoin(usual) + ')' : '';
     if (Math.abs(r) < 3) return '<span class="ah-vs eq" title="About its usual price' + u + '">usual</span>';
     var big = Math.abs(r) > 999 ? '999+' : Math.abs(r);
     return r < 0 ? '<span class="ah-vs dn" title="' + Math.abs(r) + '% cheaper than usual' + u + '">−' + big + '%</span>'
@@ -249,15 +248,15 @@
     var all = list(), pages = Math.max(1, Math.ceil(all.length / PER));
     if (st.p > pages) st.p = pages;
     var rows = all.slice((st.p - 1) * PER, st.p * PER);
-    var head = '<thead><tr>' + th('name', 'Item', 'w-n') + (gear ? th('lv', 'Level', 'w-lv', 'The level you need to use it') : '') + th('price', 'Price', 'w-p', 'The cheapest buyout for one, right now') +
-      th('vs', 'vs usual', 'w-v', 'Right now against its usual price (the middle of the last 7 days\' typical prices). A few cheap pieces do not count. Green: cheaper than usual, good to buy. Amber: dearer than usual, good to sell') +
+    var head = '<thead><tr>' + th('name', 'Item', 'w-n') + (gear ? th('lv', 'Level', 'w-lv', 'The level you need to use it') : '') + th('price', 'Price', 'w-p', 'What one costs right now. For materials and consumables a few cheap ones do not count: it is the price once they are gone') +
+      th('vs', 'vs usual', 'w-v', 'Right now against its usual price (the middle of the last 7 days\' typical prices). Green: cheaper than usual, good to buy. Amber: dearer than usual, good to sell') +
       th('listed', 'Listed', 'w-l', 'How many are listed right now') + '<th class="w-sp" title="Its typical price each day, for the last 14 days, then now">14 days</th></tr></thead>';
     var body = rows.map(function (x) {
       var sel = x.id === st.i;
       return '<tr data-id="' + x.id + '"' + (sel ? ' class="sel" aria-selected="true"' : '') + ' tabindex="0">' +
         '<td class="w-n"><span class="ah-it">' + ic(x.r[2], 'ah-ic', x.q) + '<span class="ah-nm q' + x.q + 't">' + esc(x.n) + '</span></span></td>' + (gear ? '<td class="w-lv">' + (x.lv || 1) + '</td>' : '') +
         '<td class="w-p">' + coin(x.price) + '</td>' +
-        '<td class="w-v">' + (HIST ? vsChip(x.vs, x.usual, x.few) : '<span class="ah-skel s"></span>') + '</td>' +
+        '<td class="w-v">' + (HIST ? vsChip(x.vs, x.usual) : '<span class="ah-skel s"></span>') + '</td>' +
         '<td class="w-l" title="' + nf(x.units) + ' in ' + nf(x.lists) + ' listing' + (x.lists === 1 ? '' : 's') + '">' + nf(x.units) + '</td>' +
         '<td class="w-sp">' + (HIST ? spark(x.pts, x.vs) : '') + '</td></tr>';
     }).join('');
@@ -288,7 +287,10 @@
   // 14 days: the typical price (gold) and the lowest (blue) of each day; points carry their own readout
   function chart(x) {
     var d = HIST && HIST.items[x.id]; if (!d) return '';
-    d = d.filter(function (e) { return e[2] || e[1]; }).slice(-14);
+    d = d.filter(function (e) { return e[2] || e[1]; });
+    // the line ends at the price of now, the one the list and the % beside it say
+    var tl = d[d.length - 1], td = tl && tl[0] === HIST.today; if (x.price) d = (td ? d.slice(0, -1) : d).concat([[HIST.today, td ? tl[1] : RAW.items[x.id][0], x.price, td ? tl[3] : 0]]);
+    d = d.slice(-14);
     if (d.length < 2) return '<p class="ah-note">Not enough days of prices for a chart yet.</p>';
     var W = 320, H = 120, L = 4, R = 4, T = 10, B = 18, vals = [];
     d.forEach(function (e) { if (e[2]) vals.push(e[2]); if (e[1]) vals.push(e[1]); });
@@ -297,7 +299,7 @@
     var path = function (k) { var s = '', pen = false; d.forEach(function (e, i) { if (e[k]) { s += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(e[k]).toFixed(1); pen = true; } else pen = false; }); return s; };
     var hits = d.map(function (e, i) {
       var cw = (W - L - R) / (n - 1);
-      return '<rect x="' + (X(i) - cw / 2).toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + H + '" data-ro="' + esc('<b>' + dayName(e[0]) + (e[0] === HIST.today ? ' (today so far)' : '') + '</b> typical ' +
+      return '<rect x="' + (X(i) - cw / 2).toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + H + '" data-ro="' + esc('<b>' + dayName(e[0]) + (e[0] === HIST.today && x.price ? '</b> now ' : '</b> typical ') +
         plainCoin(e[2]) + ' · lowest ' + plainCoin(e[1]) + (e[3] ? ' · up to ' + nf(e[3]) + ' listed' : '')) + '" data-x="' + X(i).toFixed(1) + '"/>';
     }).join('');
     var u = path(2);
@@ -335,8 +337,8 @@
     if (!x) { pan.innerHTML = '<div class="ah-pe">Pick an item to see its price over 14 days and its cheapest listings.</div>'; return; }
     root.querySelectorAll('.ah-t tr.cur').forEach(function (t) { t.classList.remove('cur'); });
     var tr = root.querySelector('.ah-t tr[data-id="' + x.id + '"]'); if (tr) tr.classList.add('cur');
-    var spd = sold(x), sfx = RAW.sfx && RAW.sfx[x.id];
-    var stats = '<dl class="ah-st"><div><dt>Cheapest now</dt><dd>' + coin(x.price) + (x.few ? ' <small>only ' + x.few[0] + '</small>' : '') + '</dd></div>' +
+    var few = WSTREND.few(RAW, x.id, x.price), spd = sold(x), sfx = RAW.sfx && RAW.sfx[x.id];
+    var stats = '<dl class="ah-st"><div><dt>Price now</dt><dd>' + coin(x.price) + (few ? ' <small>' + nf(few[0]) + (few[2] ? ' cheaper, from ' : ' at ') + coin(few[1]) + '</small>' : '') + '</dd></div>' +
       '<div><dt title="The middle of the last 7 days\' typical prices">Usual</dt><dd>' + (HIST ? coin(x.usual) + (x.vs !== null && Math.abs(Math.round(x.vs)) < 3 ? '' : ' ' + vsChip(x.vs, x.usual)) : '<span class="ah-skel s"></span>') + '</dd></div>' +
       '<div><dt>Listed</dt><dd>' + nf(x.units) + ' <small>in ' + nf(x.lists) + ' listing' + (x.lists === 1 ? '' : 's') + '</small></dd></div>' +
       (spd !== null ? '<div><dt title="Sold a day on all ' + (HOUSE.indexOf('eu') === 0 ? 'EU' : 'US') + ' realms, from TradeSkillMaster\'s region data">Sold a day</dt><dd>' + (spd >= 10 ? nf(spd) : spd.toFixed(1)) + ' <small>all ' + (HOUSE.indexOf('eu') === 0 ? 'EU' : 'US') + ' realms</small></dd></div>' : '') + '</dl>';

@@ -11,19 +11,21 @@
    WSTREND.of(raw, hist, id, tsmSpd, true): for materials. ch, vs and the line's end go by where the price stands today (site.js wsLevel), not by
      the cheapest listing: 20 cheap pieces are no fall of a price (23 Dec, board). now stays the cheapest
    WSTREND.bulk(cls) -> is a thing of this class (Blizzard's number) bought in amounts, so a material: consumables, reagents, ammo, trade goods
-   WSTREND.few(raw, id) -> [how many, the next price] when only a few pieces stand far under all the others, else null
+   WSTREND.price(raw, id, cls) -> the price a page shows: the cheapest one, for a material the one at its 100th piece (or at the middle one of fewer
+     than 200), so that a few cheap pieces are no fall of a price. Every % beside it is counted from it: of(raw, hist, id, tsmSpd, false, price)
+   WSTREND.few(raw, id, price) -> [how many cost less, the lowest, more than one price] when the lowest is a tenth or more under it, else null
    WSTREND.chg(ch, label, buy) -> '▲ +5%' / '▼ −1%' html;  WSTREND.spark(pts) -> small svg line;  WSTREND.days(supply) -> '4 days'
    WSTREND.speed(t) -> {k: 'fast'|'ok'|'slow', label: 'Fast'|'OK'|'Slow'} or null: how fast it sells (see SPEED below) */
 (function () {
   if (window.WSTREND) return;
-  function of(raw, hist, id, tsmSpd, mat) {
+  function of(raw, hist, id, tsmSpd, mat, shown) {
     id = String(id);
     var r = raw && raw.items && raw.items[id], d = hist && hist.items && hist.items[id];
     if (!r && !d) return null;
     var today = hist ? hist.today : null, days = (d || []).filter(function (x) { return x[2]; });
     var past = days.filter(function (x) { return x[0] < today; });
     var y = past.length && past[past.length - 1][0] === today - 1 ? past[past.length - 1][2] : null;
-    var now = r ? r[0] : null, at = now && mat && window.wsLevel ? wsLevel(id, raw, hist) || now : now;
+    var now = r ? r[0] : null, at = now && shown ? shown : now && mat && window.wsLevel ? wsLevel(id, raw, hist) || now : now;
     var pts = past.slice(-13).map(function (x) { return x[2]; });
     if (now) pts.push(at); else { var t = days.filter(function (x) { return x[0] === today; })[0]; if (t) pts.push(t[2]); }
     var us = past.map(function (x) { return x[2]; }).sort(function (a, b) { return a - b; });
@@ -38,10 +40,11 @@
     };
   }
   var bulk = function (c) { return c === 0 || c === 5 || c === 6 || c === 7; };
-  function few(raw, id) {
-    var l = raw && raw.ladder && raw.ladder[id], it = raw && raw.items[id], n = 0; if (!l || !it) return null;
-    for (var i = 0; i + 1 < l.length && n < 100; i++) { n += l[i][1]; if (l[i + 1][0] >= 1.5 * l[0][0]) return n < 100 && n < it[1] / 4 ? [n, l[i + 1][0]] : null; }
-    return null;
+  function price(raw, id, cls) { var r = raw && raw.items && raw.items[id]; return !r || !(r[0] > 0) ? null : bulk(cls) && window.wsLevel ? wsLevel(id, raw) || r[0] : r[0]; }
+  function few(raw, id, at) {
+    var l = raw && raw.ladder && raw.ladder[id], n = 0, i = 0; if (!l || !l.length || !(l[0][0] <= at * 0.9)) return null;
+    for (; i < l.length && l[i][0] < at; i++) n += l[i][1];
+    return [n, l[0][0], i > 1];
   }
   // colour = good or bad for YOU: buying (buy = true) cheaper than usual is green and dearer amber, selling the other way round
   // (board, 22 Dec: "-16%" stood red beside a green "Buy now"). Under 3% either way is grey.
@@ -79,5 +82,5 @@
     '.wst-sp circle{fill:var(--accent)}.wst-sp.none{width:64px;height:18px}.wst-ch small{font-size:11px;color:var(--muted)}' +
     '.wst-spd{font-weight:600}.wst-spd.fast{color:var(--good)}.wst-spd.slow{color:var(--bad)}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
-  window.WSTREND = { of: of, chg: chg, spark: spark, days: days, speed: speed, bulk: bulk, few: few };
+  window.WSTREND = { of: of, chg: chg, spark: spark, days: days, speed: speed, bulk: bulk, price: price, few: few };
 })();

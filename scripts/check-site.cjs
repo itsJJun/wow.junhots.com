@@ -2867,12 +2867,16 @@ print(json.dumps([
       o.item = await p2.evaluate(() => { const b = document.querySelector('.hd-big'); return b ? b.closest('section, div:not(.hd-big)').textContent.replace(/\s+/g, ' ') : ''; });
       await p2.goto(BASE + 'auction-house/?q=Runecloth&i=14047', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!document.querySelector('.ah-t tr[data-id="14047"] .ah-vs')), 20000);
       o.ah = await p2.evaluate(() => document.querySelector('.ah-t tr[data-id="14047"] .ah-vs').textContent + ' | ' + (document.querySelector('.ah-st') || {}).textContent);
+      o.price = await p2.evaluate(() => document.querySelector('.ah-t tr[data-id="14047"] .w-p').textContent);
+      // (board, 24 Dec: the price you see is the one the % is counted from)
+      o.sums = await p2.evaluate(async () => { const [R, H, x] = await Promise.all([wsRaw(), wsHist(), fetch('/item/data/index.json').then(r => r.json())]), bad = [];
+        for (const id in R.items) { const r = x.i[id]; if (!r) continue; const at = WSTREND.price(R, id, r[5]), t = WSTREND.of(R, H, id, 0, false, at); if (t.vs !== null && Math.abs((at - t.u7) / t.u7 * 100 - t.vs) > .01 || t.pts[t.pts.length - 1] !== at) bad.push(id); } return bad.slice(0, 5); });
       p2.errs.length && fail('cheapstack', '/', 'script errors: ' + p2.errs.join(' | ')); await p2.context().close();
     }
     const a = see[false], b = see[true], drop = 1 - b.batch.spend / a.batch.spend;
     /same price/.test(b.trend) && Object.keys(a.tags).length > 2 && Object.keys(a.tags).every(k => !(k in b.tags) || a.tags[k] === b.tags[k]) ? ok('cheapstack', '/profession-leveling/', 'the price trend compares usual with usual: "' + b.trend.trim() + '", and Buy now / Wait stay') : fail('cheapstack', '/profession-leveling/', JSON.stringify([a.trend, b.trend, a.tags, b.tags]));
     a.batch.spend > 0 && a.batch.id === b.batch.id && drop > 0 && drop < 0.12 ? ok('cheapstack', '/tailoring-finder/', `a batch of 100 costs ${(drop * 100).toFixed(1)}% less with 20 cheap pieces of each material, not 72%`) : fail('cheapstack', '/tailoring-finder/', JSON.stringify([a.batch, b.batch, drop]));
-    /only 20 that cheap, then/.test(b.item) && !/cheaper than usual/.test(b.item) && !/that cheap/.test(a.item) && /^usual \| .*only 20/.test(b.ah) && !/only/.test(a.ah) ? ok('cheapstack', '/item/', 'item page and Auction house: 20 cheap pieces are named as 20, the price stays "usual"') : fail('cheapstack', '/item/', JSON.stringify([a.item, b.item, a.ah, b.ah]).slice(0, 700));
+    /each, 20 at \d/.test(b.item) && !/cheaper than usual/.test(b.item) && !/ at /.test(a.item) && a.price && a.price === b.price && /^usual \| .* 20 at /.test(b.ah) && !/ at /.test(a.ah) && !b.sums.length ? ok('cheapstack', '/item/', 'item page and Auction house: 20 cheap pieces are named as 20, price and "usual" stay, and price against usual gives the % shown') : fail('cheapstack', '/item/', JSON.stringify([a.item, b.item, a.ah, b.ah, a.price, b.price, b.sums]).slice(0, 700));
     Math.abs(b.vs.mat) <= 3 && b.vs.one < -60 && !b.vs.shown ? ok('cheapstack', '/mat-timing/', 'vs usual goes by where the price stands (' + b.vs.mat + '%), not by the cheapest listing (' + b.vs.one + '%)') : fail('cheapstack', '/mat-timing/', JSON.stringify([a.vs, b.vs]));
   }
 

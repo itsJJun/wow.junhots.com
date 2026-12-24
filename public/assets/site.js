@@ -1531,7 +1531,7 @@
   }
   function drawNow() {
     var sec = $('.ws-now'); if (!sec || !NOWD || !NOWD.i || NOWD.i.length < 6) return;
-    var rows = NOWD.i.map(function (r, i) { var v = (r[8][r[8].length - 1] - r[5]) / r[5] * 100; return { r: r, v: v, bag: NOWBAGS[r[0]] || 0, k: Math.min(Math.abs(v), 50) * (1 - i / 90) }; });
+    var rows = NOWD.i.map(function (r, i) { var v = (r[4] - r[5]) / r[5] * 100; return { r: r, v: v, bag: NOWBAGS[r[0]] || 0, k: Math.min(Math.abs(v), 50) * (1 - i / 90) }; });
     var by = function (a, b) { return b.k - a.k; }, far = rows.filter(function (x) { return Math.abs(x.v) >= 10; }).sort(by), calm = far.length < 3;
     var mine = far.filter(function (x) { return x.bag; }).slice(0, 2);   // up to two you carry come first
     var pick = calm ? rows.slice(0, 6) : mine.concat(far.filter(function (x) { return mine.indexOf(x) < 0; })).slice(0, 6);
