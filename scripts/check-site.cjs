@@ -2642,6 +2642,16 @@ print(json.dumps([
       if (!/^Drops only during the Feast of Winter Veil: (now, until|December 15 to) January 2\.$/.test(it)) said.push('item/21524 says "' + it + '"');
       await p.close();
       g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'holiday quests and drops say when, by the game\'s own calendar') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // the same person or thing in both sides' lands: your side's place, both without a character, the fair's where the fair is (24 Dec: the Winter Veil presents sent the Horde to Ironforge)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_lands.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), said = [];
+      for (const [q, who, day, want] of [[8744, 0, '2026-12-24', /Ironforge 34, 66.*For the Horde: Orgrimmar 52, 70.*Orgrimmar \(H\) or Ironforge \(A\)/], [8744, 2, '2026-12-24', /^(?!.*Ironforge).*Orgrimmar 52, 70/], [8744, 1, '2026-12-24', /^(?!.*Orgrimmar).*Ironforge 34, 66/], [7893, 2, '2027-01-02', /Elwynn Forest 41, 70/], [7893, 1, '2027-02-01', /Mulgore 39, 46/]]) {
+        const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage();
+        await p.addInitScript(([t, r]) => { if (r) localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: r, level: 60 })); const D = Date, off = t - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }, [+new Date(day + 'T18:00:00Z'), who]);
+        await p.goto(BASE + 'quest/' + q, { waitUntil: 'load' }); await p.waitForSelector('.hq-at', { timeout: 8000 }).catch(() => 0); await p.waitForTimeout(400);
+        const s = await p.evaluate(() => { const e = document.querySelector('.hq-at'), c = e && (e.closest('.hq-step') || e.closest('div').parentElement.parentElement); return c ? c.innerText.replace(/[\s\u00a0]+/g, ' ') : ''; });
+        if (!want.test(s)) said.push('quest/' + q + ' for ' + ['nobody', 'the Alliance', 'the Horde'][who] + ' on ' + day + ': "' + s.slice(0, 160) + '"'); await cx.close();
+      }
+      g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'somebody in both sides\' lands stands in yours, the fair\'s people where the fair is') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
     // what a vendor asks for gear: the game's own rule, checked with prices players saw at vendors; Pix Xizzix takes no gold (24 Dec: "Costs 25g", he takes 100 Reals)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_ask.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), x = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i40.json'), 'utf8'))[272440] || {};
       g.status === 0 && !x.buy && (x.cu || [])[0] === 125 ? ok('recipeskill', '/item/', 'what vendors ask for gear follows the game\'s own rule, Pix Xizzix asks for Reals and the trade hubs for Merchant\'s Favor') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}; Defender's Grip Stabilizer ${JSON.stringify([x.buy, x.cu])}`); }

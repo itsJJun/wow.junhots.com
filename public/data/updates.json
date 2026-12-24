@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Holiday quests lead you to your own city",
+    "text": "The presents of Winter Veil lie in Ironforge and in Orgrimmar, but our pages sent the Horde to Ironforge. 44 quests whose people stand in both sides' lands now show your side's place, or both when you have no character loaded. The Darkmoon Faire's people stand where the fair is now or next."
+  },
+  {
+    "date": "2026-12-24",
     "kind": "new",
     "title": "Holiday quests say when you can do them",
     "text": "200 quests belong to a holiday, and their pages now say which one and when, from the game's own calendar: Great-father Winter's until January 2, the presents under the tree from December 25, the Darkmoon Faire in Elwynn Forest from January 4. The Winter Hats and other holiday drops say it too."

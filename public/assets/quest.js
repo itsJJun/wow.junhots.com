@@ -158,8 +158,18 @@
   function dotKind(o) { return (o.src || []).some(function (x) { return x.o; }) && !(o.src || []).some(function (x) { return !x.o; }) ? 'herb' : (o.k === 'e' || o.k === 'o' ? 'spot' : 'mob'); }
 
   // ------------------------------------------------------------------ page
+  // Somebody who stands in both sides' lands (scripts/quest_lands.py): your side's place; both without a character; the fair's people where the fair is now or next
+  function land(w) {
+    if (!w || !w.os) return w;
+    var r = Object.assign({}, w), me = myFac(), at = Q.wh === 'df' ? (window.wsWhen ? wsWhen('df').land : '') : me === 'H' ? 'M' : me === 'A' ? 'E' : '';
+    if (at === 'M') return Object.assign(r, w.os);
+    if (!at) { r.fly = [w.os.fly && w.os.fly[0], w.fly && w.fly[1]]; r.two = w.os; }
+    return r;
+  }
   function render() {
     var q = Q;
+    if (!q.raw) q.raw = [q.s, q.t];
+    q.s = land(q.raw[0]); q.t = land(q.raw[1]);
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
     var dn = q.dn, tags = [], DPARTS = dn ? partsOf(q) : null, ONE = !dn && q.ty === 'Dungeon' ? oneDun(q) : '';
@@ -321,6 +331,7 @@
       top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? /hq-at/.test(sb) ? '<p class="hq-flyt"><span>' + sb + '</p>' : '<p>' + sb + '</p>' : '') + '</div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
+      if (wv.two) facts.push('<span class="hq-q hq-two"><span>For the Horde: ' + esc(wv.two.z) + '\u00a0' + Math.round(wv.two.x) + ',\u00a0' + Math.round(wv.two.y) + '</span></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
       if (x.ins && x.ins.ent) facts.push(doorOf(x.ins));
       if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + (wv.mob ? wv.mob.map(who).join(', ') + (wv.mn ? ' <a href="/item/' + wv.id + '">and ' + wv.mn + ' more</a>' : '') : esc(wv.src.join(', '))) + '</span>');

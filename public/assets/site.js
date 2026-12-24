@@ -539,7 +539,7 @@
     "df": ["Darkmoon Faire", 7, ["2026-12-07M", "2027-01-04E", "2027-02-08M", "2027-03-08E", "2027-04-05M", "2027-05-03E", "2027-06-07M", "2027-07-05E", "2027-08-09M", "2027-09-06E", "2027-10-04M", "2027-11-08E", "2027-12-06M", "2028-02-07M"]],
     "fe": ["Stranglethorn Fishing Extravaganza", 0, []]
   };
-  // key -> { name, when: "now, until January 2" | "February 11 to 16" | "", now }. dfE, dfM: the fair in one place only; wg: Winter Veil's presents, from December 25
+  // key -> { name, when: "now, until January 2" | "February 11 to 16" | "", now, land: E | M | "" }. dfE, dfM: the fair in one place only; wg: Winter Veil's presents, from December 25
   window.wsWhen = function (k, at) {
     var w = WHEN[k === 'wg' ? 'wv' : k.slice(0, 2)], now = at || Date.now(), y = new Date(now).getFullYear(), best = null, side = k.length > 2 ? k.slice(2) : '';
     var day = function (d, bare) { return d.toLocaleDateString('en-US', bare ? { day: 'numeric' } : { month: 'long', day: 'numeric' }); };
@@ -555,7 +555,7 @@
     });
     if (!best) return { name: w[0], when: '', now: false };
     var on = now >= +best.a, land = best.in_ ? 'in ' + (best.in_ === 'E' ? 'Elwynn Forest' : 'Mulgore') + ', ' : '';
-    return { name: w[0], now: on, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
+    return { name: w[0], now: on, land: best.in_, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
   };
   // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
   // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
