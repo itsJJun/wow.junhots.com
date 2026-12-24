@@ -2642,6 +2642,13 @@ print(json.dumps([
       if (!/^Drops only during the Feast of Winter Veil: (now, until|December 15 to) January 2\.$/.test(it)) said.push('item/21524 says "' + it + '"');
       await p.close();
       g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'holiday quests and drops say when, by the game\'s own calendar') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // a holiday's quests are found by its name: in the list, by a button, and in search (24 Dec: "winter veil" found two of 32)
+    { const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(), said = [], H = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/quest/data/index.json'), 'utf8')).hol, n = H.wv.length + H.wg.length;
+      await p.goto(BASE + 'quest/?k=64&q=winter%20veil', { waitUntil: 'load' }); const c = await p.locator('.hq-cnt b').first().textContent({ timeout: 8000 }).catch(() => ''), m = await p.locator('.hq-tbl em.hol').first().textContent().catch(() => '');
+      if (+c !== n || m !== 'Winter Veil') said.push(`the list shows ${c} of ${n}, marked "${m}"`);
+      await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.keyboard.press('/'); await p.fill('.ws-search input', 'winter veil', { timeout: 5000 }).catch(() => said.push('no search')); await p.waitForTimeout(300);
+      const a = await p.locator('.ws-sres a').first().getAttribute('href').catch(() => ''); if (!/^\/quest\/\?k=64&q=/.test(a || '')) said.push('search opens ' + a); await cx.close();
+      said.length ? fail('recipeskill', '/quest/', 'holiday quests: ' + said.join('; ')) : ok('recipeskill', '/quest/', `the ${n} quests of Winter Veil are found by its name, in the list and in search`); }
     // sellers: the capitals first, one in each of your side's (24 Dec: Coarse Thread's 20 of 122 were picked by the alphabet)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'seller_order.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(); await p.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: 2, level: 40 })));

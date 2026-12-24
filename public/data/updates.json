@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "new",
+    "title": "Find every quest of a holiday",
+    "text": "The Quests list has a Holiday button, and each holiday quest says which one it belongs to, in green while it runs. Search knows the holidays too: type \"winter veil\" and all 32 quests open.",
+    "link": "/quest/?k=64",
+    "linkText": "See the holiday quests"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
     "title": "Cheaper from a vendor? The item page says so",
     "text": "When a vendor of your side sells an item for less than the auction house asks, the price box names the vendor's price. On the Horde PvP house that was so for about 400 items on December 24. Sellers with only a few in stock say \"limited\" (1,100 were missing it), and holiday sellers say until when they are there. Sellers in the other side's cities stand last.",
     "link": "/item/17407/graccus-homemade-meat-pie",
