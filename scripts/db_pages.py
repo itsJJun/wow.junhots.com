@@ -733,6 +733,7 @@ def main():
     import source_tidy; source_tidy.main(True)   # monsters and chests without a place or with a stand-in level
     import tip_marks; tip_marks.main(True)       # colour marks and money icons in tooltips (23 Dec)
     import tip_stats; tip_stats.main(True)   # a caster weapon's spell power, tooltips without slot and armor (24 Dec)
+    import effect_text; effect_text.main(True)   # what food, drink, poisons and more do; the newest build's numbers (24 Dec)
     import gear_source; gear_source.main(True)   # who sells the Theramore Expeditionary Force's gear (24 Dec)
     import item_needs; item_needs.main(True)     # "Requires Timbermaw Hold - Revered", "Requires Knight-Captain" (24 Dec)
     import season_items; season_items.items(True)   # Season of Discovery's runes: nobody can get them on Forever

@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Food, drink, poisons: what they do",
+    "text": "352 item pages left out the line that says what the item does. 289 foods and drinks now say how much they restore and what \"well fed\" gives (Mightfish Steak: 2,688 health and 40 Attack Power for 15 min); poisons, armor kits and trinkets say theirs. 54 more pages still had a number from before the last game update: elixirs last 1 hour now, not 30 minutes, and heals and shields of trinkets are a quarter stronger.",
+    "link": "/item/13934/",
+    "linkText": "Open an item"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Item tooltips with every stat",
     "text": "223 item pages left out something the item has: 167 weapons for casters and healers had no Spell Power or Healing line (Staff of Wild Beasts: +52 Spell Power), and 56 pieces, most from the new dungeons, had no slot, no armor or no \"Binds when picked up\". 69 newer items have a hover card now, and five Hyjal pieces show their stats since 22 December on it.",
     "link": "/item/260214/",
