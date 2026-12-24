@@ -58,13 +58,16 @@
   function pointNodes() { return kindNodes().filter(function (i) { var t = tier(D.n[i][3]); return t === 'or' || t === 'ye' || t === 'gr'; }); }
   // what the list ranks: your picks; else (your file) every herb that still gives you points; else every herb
   function bestFor() { return S.picked ? 'picked' : SKILL[S.p] != null && pointNodes().length ? 'points' : 'all'; }
+  // their order: a click on "Spots" or "Worth"; until then by worth when several herbs count (seven gold of Peacebloom stood above 350 of
+  // Eastern Plaguelands, 24 Dec), and by spots for one herb, for skill points and without prices
+  function zoneBy() { return !Object.keys(PRICE).length ? 'n' : S.by || (bestFor() === 'points' || bestFor() === 'picked' && onIdx().length < 2 ? 'n' : 'gold'); }
   function bestZones() {
-    var w = bestFor(), l = w === 'picked' ? onIdx() : w === 'points' ? pointNodes() : kindNodes(); if (!l.length) l = kindNodes();
+    var by = zoneBy(), w = bestFor(), l = w === 'picked' ? onIdx() : w === 'points' ? pointNodes() : kindNodes(); if (!l.length) l = kindNodes();
     return Object.keys(D.z).map(function (um) {
       var n = 0, gold = 0;
       l.forEach(function (i) { var c = zoneCount(um, i); n += c; gold += c * (PRICE[D.n[i][4]] || 0); });
       return { um: +um, n: n, gold: gold, name: D.z[um][0], cont: D.z[um][1] };
-    }).filter(function (z) { return z.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+    }).filter(function (z) { return z.n > 0; }).sort(function (a, b) { return b[by] - a[by] || b.n - a.n; });
   }
 
   // ---------------------------------------------------------------- draw
@@ -77,7 +80,7 @@
     if (S.z && (!D.z[S.z] || !kindNodes().some(function (i) { return zoneCount(S.z, i); }))) S.z = 0;   // no such zone (or none of these in it): both continents
     if (!S.picked) S.on = defaults();
     zs = bestZones();
-    var max = zs.length ? zs[0].n : 1, z = S.z ? D.z[S.z] : ['both continents'], tot = 0;
+    var by = zoneBy(), max = zs.length ? zs[0][by] || 1 : 1, z = S.z ? D.z[S.z] : ['both continents'], tot = 0;
     kindNodes().forEach(function (i) { tot += zoneCount(S.z, i); });
     var rows = kindNodes().map(function (i) {
       var n = D.n[i], c = zoneCount(S.z, i), col = colourOf(i), t = tier(n[3]), pr = PRICE[n[4]];
@@ -95,9 +98,13 @@
     }
     var zl = zs.slice(0, 10).map(function (x) {
       return '<li><button type="button" class="gm-zb' + (x.um === S.z ? ' cur' : '') + '" data-z="' + x.um + '"><span class="gm-zn">' + esc(x.name) + '</span>' +
-        '<span class="gm-bar"><i style="width:' + f2(x.n / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
-        (x.gold ? '<span class="gm-zg" title="All these spots at today\'s price, one of each">' + coin(x.gold) + '</span>' : '') + '</button></li>';
+        '<span class="gm-bar"><i style="width:' + f2(x[by] / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
+        (x.gold ? '<span class="gm-zg">' + coin(x.gold) + '</span>' : '') + '</button></li>';
     }).join('');
+    // one head over each column of zones: the row is as wide as the list, what does not fit wraps out of sight (gather.css .gm-bh)
+    var hb = function (k, word, tip, c) { return '<button type="button" data-by="' + k + '" class="' + c + (by === k ? ' gm-by' : '') + '" title="' + tip + (by === k ? '. Sorted by it' : '. Click to sort by it') + '">' + word + '</button>'; };
+    var bh = [0, 1, 2].map(function (i) { return '<div' + (i ? ' aria-hidden="true"' : '') + '><span></span><i></i>' + hb('n', 'Spots', 'How many spots a zone has', 'gm-bn') +
+      (Object.keys(PRICE).length ? hb('gold', 'Worth', 'Every spot picked once, at today\'s prices', 'gm-bg') : '<i></i>') + '</div>'; }).join('').replace(/(aria-hidden="true">.*)/, function (m) { return m.replace(/<button /g, '<button tabindex="-1" '); });
     var keep = root.querySelector('.gm-mv');
     root.innerHTML =
       '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic(S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '</span><div><h1>Gathering map</h1>' +
@@ -114,7 +121,7 @@
       MB.lookSwitch() +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       '<div class="gm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move</p></figure>' +
-      '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + (zs.some(function (x) { return x.gold; }) ? ': spots and worth' : '') + '</span></h2><ol>' + zl + '</ol></section></div></div>';
+      '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><div class="gm-bh">' + bh + '</div><ol>' + zl + '</ol></section></div></div>';
     var sig = S.p + ':' + S.z; POP = sig !== lastSig; lastSig = sig; WSIG = '';   // a new zone or tab: the dots pop in once (not on every zoom or drag)
     var mv = root.querySelector('.gm-mv'); if (keep && keep.firstChild && mv) { mv.dataset.sig = keep.dataset.sig; mv.appendChild(keep.firstChild); }   // the map itself stays (made again it flashed: Jun 5 Dec)
     draw(); save();
@@ -207,13 +214,14 @@
   // ---------------------------------------------------------------- hover and click
   var tip = function () { return root.querySelector('.gm-tip'); };
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-p],[data-z],[data-zoom],[data-look],.gm-tog'); if (!t || t.classList.contains('gm-zo')) return;   // zones open on pointerup
+    var t = e.target.closest('[data-p],[data-by],[data-z],[data-zoom],[data-look],.gm-tog'); if (!t || t.classList.contains('gm-zo')) return;   // zones open on pointerup
     if (t.dataset.look) {
       MB.look(t.dataset.look);
       root.querySelectorAll('[data-look]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.look === MB.look())); });
       if (V.s > MB.maxZoom(S.z)) zoom(MB.maxZoom(S.z) / V.s); else draw(); return;
     }
     if (t.dataset.p) { if (t.dataset.p !== S.p) { S.p = t.dataset.p; S.picked = false; S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); } return; }
+    if (t.dataset.by) { S.by = t.dataset.by; var kv = V; render(); V = kv; draw(); root.querySelector('.gm-bh [data-by="' + S.by + '"]').focus({ preventScroll: true }); return; }
     if (t.dataset.z) { S.z = +t.dataset.z; S.zPicked = !!S.z; tip().hidden = true; if (!S.picked) S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); return; }
     if (t.dataset.zoom) { zoom(+t.dataset.zoom > 0 ? 1.6 : 1 / 1.6); return; }
     var i = +t.closest('.gm-row').dataset.i, k = D.n[i][0], at = S.on.indexOf(k);

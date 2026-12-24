@@ -2874,6 +2874,10 @@ print(json.dumps([
       // the Gathering map (24 Dec: its list said Sungrass 1s, and a zone's worth counted every spot at that)
       await p2.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => [...document.querySelectorAll('.gm-list .gm-pr')].some(x => x.textContent.trim())), 20000);
       o.gather = await p2.evaluate(() => [[...document.querySelectorAll('.gm-list .gm-pr')].map(x => x.textContent.trim()).filter(Boolean), [...document.querySelectorAll('.gm-zg')].map(x => x.textContent)]);
+      // (designer, 24 Dec) "Spots" and "Worth" stand over their numbers in every column of zones; all herbs go by worth, one herb by spots, a click sorts
+      if (low) o.zones = await p2.evaluate(() => { const see = () => { const Z = [...document.querySelectorAll('.gm-zb')], n = s => Z.map(z => { const t = z.querySelector(s).textContent; return s === '.gm-zc' ? +t.replace(/\D/g, '') : t; }), H = [...document.querySelectorAll('.gm-bh > div')].filter(d => d.getBoundingClientRect().height > 5), x = e => Math.round(e.getBoundingClientRect().right);
+            return { spots: n('.gm-zc'), worth: n('.gm-zg'), bars: Z.map(z => parseFloat(z.querySelector('.gm-bar i').style.width)), by: document.querySelector('.gm-bh .gm-by').textContent, off: H.filter((h, i) => ['.gm-zc', '.gm-zg'].some((s, k) => Math.abs(x(h.querySelectorAll('button')[k]) - x(Z[i].querySelector(s))) > 1)).length, cols: H.length }; };
+          const a = see(); document.querySelector('.gm-bh [data-by="n"]').click(); const b = see(); return [a, b]; });
       p2.errs.length && fail('cheapstack', '/', 'script errors: ' + p2.errs.join(' | ')); await p2.context().close();
     }
     const a = see[false], b = see[true], drop = 1 - b.batch.spend / a.batch.spend;
@@ -2881,6 +2885,7 @@ print(json.dumps([
     a.batch.spend > 0 && a.batch.id === b.batch.id && drop > 0 && drop < 0.12 ? ok('cheapstack', '/tailoring-finder/', `a batch of 100 costs ${(drop * 100).toFixed(1)}% less with 20 cheap pieces of each material, not 72%`) : fail('cheapstack', '/tailoring-finder/', JSON.stringify([a.batch, b.batch, drop]));
     /each, 20 at \d/.test(b.item) && !/cheaper than usual/.test(b.item) && !/ at /.test(a.item) && a.price && a.price === b.price && /^usual \| .* 20 at /.test(b.ah) && !/ at /.test(a.ah) && !b.sums.length ? ok('cheapstack', '/item/', 'item page and Auction house: 20 cheap pieces are named as 20, price and "usual" stay, and price against usual gives the % shown') : fail('cheapstack', '/item/', JSON.stringify([a.item, b.item, a.ah, b.ah, a.price, b.price, b.sums]).slice(0, 700));
     a.gather[0].length > 5 && a.gather[1].length > 3 && JSON.stringify(a.gather) === JSON.stringify(b.gather) ? ok('cheapstack', '/gathering-map/', '20 cheap pieces change no price in the list (' + a.gather[0].length + ') and no zone (' + a.gather[1].length + ')') : fail('cheapstack', '/gathering-map/', JSON.stringify([a.gather, b.gather]).slice(0, 600));
+    { const [w, s] = b.zones, down = l => l.every((v, i) => !i || v <= l[i - 1]); w.by === 'Worth' && s.by === 'Spots' && down(w.bars) && down(s.bars) && down(s.spots) && w.bars[0] === 100 && !w.off && !s.off && w.cols > 0 ? ok('cheapstack', '/gathering-map/', 'best zones by worth, a click on Spots sorts by spots, both heads over their numbers in ' + w.cols + ' column(s)') : fail('cheapstack', '/gathering-map/', JSON.stringify(b.zones).slice(0, 700)); }
     Math.abs(b.vs.mat) <= 3 && b.vs.one < -60 && !b.vs.shown ? ok('cheapstack', '/mat-timing/', 'vs usual goes by where the price stands (' + b.vs.mat + '%), not by the cheapest listing (' + b.vs.one + '%)') : fail('cheapstack', '/mat-timing/', JSON.stringify([a.vs, b.vs]));
   }
 
