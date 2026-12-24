@@ -762,10 +762,11 @@
     return 'Not sure';
   };
   // What a craft or flip really brings (22 Dec, board): its usual price, never one lone listing above it.
-  // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null
+  // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null. With an even number of days: the average of the
+  // two in the middle, rounded down, as jj Market and Blizzard's hourly file count it (24 Dec, board: one usual price everywhere)
   window.wsUsual = function (hist, id) {
     var u = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[2]; }).slice(-7).map(function (d) { return d[2]; }).sort(function (a, b) { return a - b; });
-    return u.length >= 3 ? u[u.length >> 1] : null;
+    return u.length >= 3 ? Math.floor((u[(u.length - 1) >> 1] + u[u.length >> 1]) / 2) : null;
   };
   // What a sale really brings (24 Dec, board; jj Market counts the same): on about 1 item in 6 people pay clearly less than the usual price.
   // wsPaid(usual, lows, a day) -> what they pay in percent of it, from the lowest prices of the same days, never under half; null = the usual
@@ -817,7 +818,7 @@
     var nDays = Math.max(0, hist.today - first - 1), sold = 0, out = 0, us = [];
     full.forEach(function (d) { sold += d[4]; out += d[5] || 0; if (d[2]) us.push(d[2]); });
     us.sort(function (a, b) { return a - b; });
-    return { days: nDays, since: first, spd: nDays ? sold / nDays : 0, sr: sold + out > 0 ? sold / (sold + out) : 0, usual: us.length ? us[us.length >> 1] : null };
+    return { days: nDays, since: first, spd: nDays ? sold / nDays : 0, sr: sold + out > 0 ? sold / (sold + out) : 0, usual: us.length ? Math.floor((us[(us.length - 1) >> 1] + us[us.length >> 1]) / 2) : null };
   };
   // what is only needed beside today's prices must not hold them up: 2.5 s after those are in, the page goes on without it
   function soon(p, x, or) { return Promise.race([p, x.p.then(function () { return new Promise(function (r) { setTimeout(function () { r(or); }, 2500); }); })]); }

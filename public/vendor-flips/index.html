@@ -444,7 +444,7 @@ window.wfStale = function (when, maxDays, what) {
       // usual price: median daily price of the 7 days before the scan day (3+ days needed, item seen on the scan day)
       var h = e.h || {}, l = e.l || {}, u = 0, prev = [];
       if (h[today] || l[today]) for (var d = today - 7; d < today; d++) { var v = h[d] || l[d]; if (v > 0) prev.push(v); }
-      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = prev[prev.length >> 1]; }
+      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = Math.floor((prev[(prev.length - 1) >> 1] + prev[prev.length >> 1]) / 2); }
       out[id] = u ? [e.m, a, u] : [e.m, a];
     });
     var scan = Math.floor(Date.now() / 1000), ts = findBytes(buf, '["TimeOfLastBrowseScan"] = ');
@@ -917,7 +917,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   // Nor when a vendor of your side sells it for less than its usual price: anyone can fetch it there.
   function trust(hist, id, side) {
     const d = (hist.items[id] || []).filter(x => x[0] < hist.today && x[0] >= hist.today - 7 && x[2]); if (d.length < 3) return null;
-    const u = d.map(x => x[2]).sort((a, b) => a - b), U = u[u.length >> 1];
+    const u = d.map(x => x[2]).sort((a, b) => a - b), U = Math.floor((u[(u.length - 1) >> 1] + u[u.length >> 1]) / 2);
     const v = VS[id]; if (v && v[1].includes(side) && v[0] < U) return null;
     if (d[d.length - 1][2] < STEADY * U || d.reduce((n, x) => n + (x[3] || 0), 0) < LISTED * d.length) return null;
     const t = wsTsm(hist, id); if (!t || t.spd < SELLS || !wsSells(hist, id)) return null;   // the lower of TradeSkillMaster's average and our own count

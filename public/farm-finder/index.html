@@ -469,7 +469,7 @@ window.wfStale = function (when, maxDays, what) {
       // usual price: median daily price of the 7 days before the scan day (3+ days needed, item seen on the scan day)
       var h = e.h || {}, l = e.l || {}, u = 0, prev = [];
       if (h[today] || l[today]) for (var d = today - 7; d < today; d++) { var v = h[d] || l[d]; if (v > 0) prev.push(v); }
-      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = prev[prev.length >> 1]; }
+      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = Math.floor((prev[(prev.length - 1) >> 1] + prev[prev.length >> 1]) / 2); }
       out[id] = u ? [e.m, a, u] : [e.m, a];
     });
     // opt.sfx: random-suffix gear ("gr:<id>:of the Owl" keys) listed on the scan day, as g[id][suffix] = [price, count]

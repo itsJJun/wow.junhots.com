@@ -26,12 +26,12 @@
     if (now) pts.push(at); else { var t = days.filter(function (x) { return x[0] === today; })[0]; if (t) pts.push(t[2]); }
     var us = past.map(function (x) { return x[2]; }).sort(function (a, b) { return a - b; });
     var u7 = past.slice(-7).map(function (x) { return x[2]; }).sort(function (a, b) { return a - b; });
-    u7 = u7.length >= 3 ? u7[u7.length >> 1] : null;
+    u7 = u7.length >= 3 ? Math.floor((u7[(u7.length - 1) >> 1] + u7[u7.length >> 1]) / 2) : null;
     var s = hist && window.wsSales ? wsSales(hist, id) : null, spd = null, src = null;
     if (s && s.days >= 3) { spd = s.spd; src = 'ours'; } else if (tsmSpd > 0) { spd = tsmSpd; src = 'tsm'; }
     var listed = r ? r[1] : 0;
     return {
-      now: now, listed: listed, usual: us.length ? us[us.length >> 1] : null, prev: y,
+      now: now, listed: listed, usual: us.length ? Math.floor((us[(us.length - 1) >> 1] + us[us.length >> 1]) / 2) : null, prev: y,
       ch: now && y ? (at - y) / y * 100 : null, u7: u7, vs: now && u7 ? (at - u7) / u7 * 100 : null, pts: pts, spd: spd, spdSrc: src,
       supply: spd > 0 ? listed / spd : null
     };

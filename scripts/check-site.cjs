@@ -5720,7 +5720,9 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   {
     const now = Math.floor(Date.now() / 1000), today = Math.floor((now - 1577836800) / 86400), h = (id, us, low, n, own) => 'h,' + id + ',' + Array.from({ length: n + 1 }, (_, i) => [today - n + i, low, us, 9, own, 0, 5].join(':')).join(';');
     // 4245 Small Silk Pack: usual 10s, the cheapest 5s -> 79%; 2580: the cheapest 8s -> 93% = the usual price; 4304: 2,500 go a day; 2589: two days only; 2592: 1c of 60c -> half at least
-    const rows = [h(4245, 1000, 500, 8, 4), h(2580, 1000, 800, 8, 4), h(4304, 1000, 500, 8, 2500), h(2589, 1000, 500, 2, 4), h(2592, 60, 1, 8, 4)], want = { 4245: 790, 2580: 1000, 4304: 1000, 2589: null, 2592: 30 };
+    const rows = [h(4245, 1000, 500, 8, 4), h(2580, 1000, 800, 8, 4), h(4304, 1000, 500, 8, 2500), h(2589, 1000, 500, 2, 4), h(2592, 60, 1, 8, 4),
+      'h,4305,' + [100, 200, 301, 400].map((u, i) => [today - 4 + i, u, u, 9, 4, 0, 5].join(':')).join(';')], want =   // 4305: four days, so the usual price is the average of the two in the middle, 2s 50c
+      { 4245: 790, 2580: 1000, 4304: 1000, 2589: null, 2592: 30 };
     const pg = await newPage(), hist = k => '#' + now + ',' + k + ',5\n' + rows.join('\n') + '\n';
     await pg.route(/\/api\/bliz\?/, r => r.fulfill({ contentType: 'text/plain', body: '#' + now + ',113,2\ni,4245,2000,10,3,1000,790\ni,2580,2000,10,3,1000\n' }));
     await pg.route(/\/api\/blizhs?[/?]/, r => /blizh\?/.test(r.request().url()) ? r.fulfill({ contentType: 'text/plain', body: hist(/us-116/.test(r.request().url()) ? 116 : 113) }) : r.fulfill({ status: 404, body: '' }));
@@ -5728,12 +5730,12 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows [title*="people pay"]')), 15000);
     const grid = []; for (const us of [7, 60, 1000, 1294, 48000]) for (const f of [.02, .2, .45, .7, .72, .73, .9, 1]) for (const d of [null, 0, 4.2, 1999.9, 2000]) for (const n of [2, 3, 4]) grid.push([us, Array.from({ length: n }, (_, i) => Math.max(1, Math.round(us * f) + i)), d]);
     const r = await pg.evaluate(async ([ids, grid]) => { const H = await wsHist('us-113'), N = await wsHist('us-116'), B = await wsRaw('us-113'), t = [...document.querySelectorAll('#rows .ma')].find(e => /people pay about/.test(e.title));
-      return { w: Object.fromEntries(ids.map(i => [i, wsWorth(H, i)])), neutral: wsWorth(N, 4245), at: [wsSellsAt(4245, 2000, B), wsSellsAt(2580, 2000, B)], say: wsWorthSay(1294, 1074), row: t && t.title, grid: grid.map(g => wsPaid(...g)) }; }, [Object.keys(want), grid]);
+      return { w: Object.fromEntries(ids.map(i => [i, wsWorth(H, i)])), neutral: wsWorth(N, 4245), mid: wsUsual(H, 4305), at: [wsSellsAt(4245, 2000, B), wsSellsAt(2580, 2000, B)], say: wsWorthSay(1294, 1074), row: t && t.title, grid: grid.map(g => wsPaid(...g)) }; }, [Object.keys(want), grid]);
     const py = JSON.parse(require('child_process').execFileSync('python3', ['-c', `import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B, deals
 t, rows = deals.read_hist(sys.argv[1]); H = {i: {d[0]: [d[1], d[2], d[3], d[4], [], d[5]] for d in l} for i, l in rows.items()}
-print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t, B.usual_of(H, t))]))`, hist(113), JSON.stringify(grid)], { encoding: 'utf8' }));
+print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t, B.usual_of(H, t)), B.usual_of(H, t).get(4305) or B.usual_of(H, t).get('4305')]))`, hist(113), JSON.stringify(grid)], { encoding: 'utf8' }));
     const two = JSON.stringify(r.w) === JSON.stringify(want) && py[1][4245] === 790 && py[1][2592] === 30 && Object.keys(py[1]).length === 2, same = JSON.stringify(r.grid) === JSON.stringify(py[0]);
-    two && same && r.neutral === 1000 && r.at.join() === '790,1000' && r.say === 'Usual price 12s 94c, people pay about 10s 74c' && /Usual price 10s, people pay about 7s 90c/.test(r.row || '')
+    two && same && r.mid === 250 && py[2] === 250 && r.neutral === 1000 && r.at.join() === '790,1000' && r.say === 'Usual price 12s 94c, people pay about 10s 74c' && /Usual price 10s, people pay about 7s 90c/.test(r.row || '')
       ? ok('worth', '/tailoring-finder/', `what people pay counts, never under half, never at Booty Bay; ${grid.length} cases the same in the price job`) : fail('worth', '/tailoring-finder/', JSON.stringify({ ...r, grid: r.grid.findIndex((v, i) => v !== py[0][i]), py: py[1] }));
     await pg.context().close();
   }

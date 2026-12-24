@@ -161,7 +161,7 @@ def usual_of(hist, today):
     out = {}
     for iid, days in hist.items():
         u = sorted([x[1] for d, x in sorted(days.items()) if d < today and x[1]][-7:])
-        if len(u) >= 3: out[iid] = u[len(u) // 2]
+        if len(u) >= 3: out[iid] = int(statistics.median(u))   # (an even number of days: the average of the two in the middle, as jj Market counts)
     return out
 
 
@@ -428,7 +428,7 @@ def mats_text(snap, items, hist, sold, names):
         past = [x[1] for d, x in sorted(hist.get(iid, {}).items()) if d < today and x[1]]
         if len(past) < 5:
             continue
-        usual = sorted(past[-7:])[len(past[-7:]) // 2]
+        usual = int(statistics.median(past[-7:]))
         out.append((t * usual, [iid, name, q, icon, e[0], usual, e[1], round(t), past[-13:] + [e[0]]]))
     out.sort(key=lambda x: (-x[0], x[1][0]))
     return json.dumps({'asOf': snap, 'i': [r for _, r in out[:MATS]]}, separators=(',', ':'))

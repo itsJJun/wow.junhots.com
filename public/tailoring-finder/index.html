@@ -654,7 +654,7 @@ window.wfStale = function (when, maxDays, what) {
       // usual price: median daily price of the 7 days before the scan day (3+ days needed, item seen on the scan day)
       var h = e.h || {}, l = e.l || {}, u = 0, prev = [];
       if (h[today] || l[today]) for (var d = today - 7; d < today; d++) { var v = h[d] || l[d]; if (v > 0) prev.push(v); }
-      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = prev[prev.length >> 1]; }
+      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = Math.floor((prev[(prev.length - 1) >> 1] + prev[prev.length >> 1]) / 2); }
       out[id] = u ? [e.m, a, u] : [e.m, a];
     });
     var scan = Math.floor(Date.now() / 1000), ts = findBytes(buf, '["TimeOfLastBrowseScan"] = ');
@@ -1835,7 +1835,7 @@ const MKT = (function () {
     } else lh += '<p class="muted small">Every material here comes from a vendor, so there\u2019s no AH price to watch.</p>';
     const loseBelow = Math.ceil((x.cost + dep) / (1 - cut)), vendBelow = Math.ceil((r.s + dep) / (1 - cut));
     lh += '<div class="alarmrow"><span>AH sale loses money below <b>' + coin(loseBelow) + '</b></span>' + (r.s > x.cost ? '<span>Vendor pays more if the AH price is below <b>' + coin(vendBelow) + '</b></span>' : '') +
-      (x.ah !== null ? '<span>' + (x.paid ? 'People pay: ' : x.sell < x.ah ? 'Usual price: ' : 'Now: ') + sellC(x) + ' ' + (x.sell < loseBelow ? '<span class="pill bad">AH loses money</span>' : (r.s > x.cost && x.sell < vendBelow) ? '<span class="pill warn">vendor pays more</span>' : salesIn() && !known(x) ? '<span class="pill warn">may not sell</span>' : '<span class="pill good">list on AH</span>') + '</span>' : '') + '</div>';
+      (x.ah !== null ? '<span>' + (x.paid ? 'Brings: ' : x.sell < x.ah ? 'Usual price: ' : 'Now: ') + sellC(x) + ' ' + (x.sell < loseBelow ? '<span class="pill bad">AH loses money</span>' : (r.s > x.cost && x.sell < vendBelow) ? '<span class="pill warn">vendor pays more</span>' : salesIn() && !known(x) ? '<span class="pill warn">may not sell</span>' : '<span class="pill good">list on AH</span>') + '</span>' : '') + '</div>';
     const ids = [r.id].concat(planIds(r)).filter((v, i, a) => a.indexOf(v) === i && (scanPrice(v) !== null || vendorBuy(v) === null || S.ovr[v] !== undefined));
     let eh = '<h3>Your prices</h3><p class="muted small" style="margin-bottom:6px">Seen a different price in game? Type it here (silver and copper). Press Enter to update. Loading a new scan clears these.</p><div class="edit">' +
       ids.map(id => {
@@ -1886,7 +1886,7 @@ const MKT = (function () {
         '<td class="ctr">' + (x.cost !== null ? mgrid([['', acoin(x.cost), 'tot']]) : '<span class="pill bad">no price: ' + esc(x.missing.join(", ")) + '</span>') + '</td>' +
         // Jun, 25 Nov: money cells are small label | amount tables so the numbers line up (silver under silver)
         '<td class="ctr">' + mgrid([['', acoin(x.pV, true), 'tot ' + sgn(x.pV)], ['pays', acoin(x.r.s)]]) + '</td>' +
-        '<td class="ctr">' + (x.ah === null ? '<span class="dim">\u2014</span><div class="rmeta">not listed</div>' : mgrid([['', acoin(x.pAH, true), 'tot ' + (x.pAH > 0 && !known(x) ? '' : sgn(x.pAH))], x.sell < x.ah ? [x.paid ? 'paid' : 'usually', acoin(x.sell), '', 'Listed at ' + cTxt(x.ah) + ' now' + (x.paid ? '. ' + x.paid + ', so the profit counts from that.' : ', above its usual price. The profit counts from the usual price, the middle of the last 7 days.')] : ['sells', acoin(x.ah)],
+        '<td class="ctr">' + (x.ah === null ? '<span class="dim">\u2014</span><div class="rmeta">not listed</div>' : mgrid([['', acoin(x.pAH, true), 'tot ' + (x.pAH > 0 && !known(x) ? '' : sgn(x.pAH))], x.sell < x.ah ? [x.paid ? 'brings' : 'usually', acoin(x.sell), '', 'Listed at ' + cTxt(x.ah) + ' now' + (x.paid ? '. ' + x.paid + ', so the profit counts from that.' : ', above its usual price. The profit counts from the usual price, the middle of the last 7 days.')] : ['sells', acoin(x.ah)],
           // deposits are already in the profit; hover tells why
           x.depEach > 0 ? ['deposits', acoin(x.depEach), '', cTxt(depList(x.r)) + ' deposit per listing, back when it sells. About ' + x.tries.toFixed(1) + ' listings per sale, so the unsold ones cost this. Already taken out of the profit.'] : null])) + '</td>' +
         '<td class="ctr">' + mvPill(x.mv) + (x.mv.tsm || x.listed ? '<div class="rmeta nw"' + (x.mv.tsm ? ' title="' + esc(SPDW(x.mv.tsm)) + '"' : '') + '>' + (x.mv.tsm ? spdTxt(x.mv.tsm.spd) + ' sold/day' : '') + (x.mv.tsm && x.listed ? ' \u00b7 ' : '') + (x.listed ? '<span class="' + (x.listed > 300 ? 'lb' : x.listed > 50 ? 'lw' : '') + '">' + fmtN(x.listed) + ' listed now</span>' : '') + '</div>' : '') + '</td>' +
