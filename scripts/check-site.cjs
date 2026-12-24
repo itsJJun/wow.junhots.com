@@ -2620,6 +2620,7 @@ print(json.dumps([
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'drop_needs.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), p = await newPage(), said = [];
       for (const [u, sel, want] of [['item/12840', '.hd-need', 'Drops only while you wear the Argent Dawn Commission.'], ['item/21524', '.hd-need', 'Drops only during the Feast of Winter Veil.'], ['quest/5402', '.hq-nd', 'Drops only while you wear the Argent Dawn Commission']]) {
         await p.goto(BASE + u, { waitUntil: 'load' }); const t = await p.locator(sel).first().textContent({ timeout: 8000 }).catch(() => ''); if (t.trim() !== want) said.push(u + ' says "' + t + '"');
+        if (await p.locator(sel).first().evaluate(e => e.getBoundingClientRect().right > (e.closest('.hq-step, .hd-intro') || e.parentElement.parentElement).getBoundingClientRect().right + 1 || document.documentElement.scrollWidth > innerWidth).catch(() => true)) said.push(u + ': the line runs over the edge');
       }
       await p.close();
       g.status === 0 && !said.length ? ok('recipeskill', '/item/', 'a drop that asks for something says so: what to wear or carry, a quest first, a profession, a side, a holiday') : fail('recipeskill', '/item/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }

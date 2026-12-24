@@ -179,6 +179,7 @@
 /* data-only warnings + how to get there */
 .hq-warn { display: inline-flex; align-items: center; gap: 5px; color: var(--hink); margin-right: 10px; white-space: nowrap; }
 @media (min-width: 1001px) and (max-width: 1240px) { .hq-warn { white-space: normal; align-items: flex-start; } .hq-warn svg { margin-top: 3px; } }
+.hq-nd .hq-warn { white-space: normal; align-items: flex-start; margin-right: 0; } .hq-nd .hq-warn svg { margin-top: 3px; }
 .hq-warn svg { width: 13px; height: 13px; flex: none; } .hq-warn path { fill: #e0773f; } .hq-warn path.x { fill: none; stroke: #1a0f07; stroke-width: 1.8; stroke-linecap: round; }
 .hq-at { display: inline-block; }   /* a place and its spot stay on one line: "Darkshore 44, 76" */
 .hq-fly { color: var(--hquiet); }
