@@ -2598,6 +2598,9 @@ print(json.dumps([
     // what a vendor asks for ONE: 18 prices were 10% low (read with a reputation discount) and vials, sold by the 5, cost five times too much on recipe pages (22 Dec)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_buy.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/recipe/', 'what vendors ask: the same price for one on every page, no discount in it, and item pages say when it is sold by the 5') : fail('recipeskill', '/recipe/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // a dungeon boss's loot has one chance on the Dungeons page and the item pages (24 Dec: Mantle of Doan 47% there, 25% here)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'boss_chance.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/item/', 'a boss drop has the Dungeons page\'s chance') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}`); }
     // what a vendor asks for gear: the game's own rule, checked with prices players saw at vendors; Pix Xizzix takes no gold (24 Dec: "Costs 25g", he takes 100 Reals)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_ask.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), x = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i40.json'), 'utf8'))[272440] || {};
       g.status === 0 && !x.buy && (x.cu || [])[0] === 125 ? ok('recipeskill', '/item/', 'what vendors ask for gear follows the game\'s own rule, and Pix Xizzix asks for Reals') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}; Defender's Grip Stabilizer ${JSON.stringify([x.buy, x.cu])}`); }
@@ -4477,6 +4480,7 @@ print(json.dumps([
       ? ok('crates', '/waylaid-crates/', `vendor price only from a named seller with steady stock (${s.vend.length} tiles); Peacebloom's 1-at-a-time sellers named, not priced`) : fail('crates', '/waylaid-crates/', `bad vendor tiles: ${JSON.stringify(badV).slice(0, 300)} Peacebloom: ${JSON.stringify(pb)}`);
     // a bundle of 10 can't come from a cooldown recipe: Gold Bar is smelted from Gold Ore, not transmuted from Iron Bar
     const gb = await pg.evaluate(() => { const b = [...document.querySelectorAll('.wc-b')].find(x => x.querySelector('.wc-bn').textContent === 'Gold Bar'); return b ? b.querySelector('.hq-card').textContent : ''; });
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'crates_data.py'), '--check'], { encoding: 'utf8' }); g.status ? fail('crates', '/waylaid-crates/', (g.stdout + g.stderr).trim().split('\n').slice(-2).join('; ')) : ok('crates', '/waylaid-crates/', 'who sells a material is what its item page says'); }   // (24 Dec: Copper Tube 2 sellers, its page 23)
     /Make it yourself \(Mining\): 1 Gold Ore each/.test(gb) && !/Iron Bar/.test(gb) ? ok('crates', '/waylaid-crates/', 'Gold Bar made from Gold Ore, never a cooldown transmute') : fail('crates', '/waylaid-crates/', 'Gold Bar card: ' + gb);
     const lvOk = CJ.crates.every((c, i) => s.lvs[i] === 'level ' + c.rl) && s.lvs.includes('level 35');
     lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());

@@ -502,9 +502,9 @@
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none" title="Nobody has counted this one yet">—</span>';
     var t = v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v >= 0.1 ? v.toFixed(2) + '%' : '<0.1%';
-    return '<span class="hd-pc"' + (classic ? ' title="Chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
+    return '<span class="hd-pc"' + ' title="' + (classic ? 'Chance from Classic 1.12 data: on Forever it may differ' : 'Counted on Forever (Dungeon Journal addon)') + '"' + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
   }
-  function chance(l, r, k) { k = k || 4; return l.some(function (y) { return y[k] != null; }) ? pct(r[k], r.length < 9 || r[8]) : ''; }   // (no chance known in the whole list: no column of dashes)
+  function chance(l, r, k) { k = k || 4; return l.some(function (y) { return y[k] != null; }) ? pct(r[k], r[8] !== 2) : ''; }   // (no chance known in the whole list: no column of dashes)
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
     n = n || 6; if (list.length === n + 1) n++;   // (one more row takes no more room than "Show 1 more")
@@ -538,7 +538,7 @@
     var s = x.src || {}, t = [];
     if (s.wd) t.push(worldDrop(s));
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
-    var cl = (s.d || []).some(function (r) { return r[8] && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });
+    var cl = (s.d || []).some(function (r) { return r[8] !== 2 && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });
     if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
     else if (s.f) t.push('<span class="hd-cln">' + (BY_CLOCK[x.id] ? 'Where it bites comes' : 'Catch chances come') + ' from Classic 1.12 data; on Forever ' + (BY_CLOCK[x.id] ? 'it' : 'they') + ' may differ.</span>');
@@ -585,7 +585,7 @@
     return box(all ? 'Dungeon boss' : 'Dungeon', all && l.length > 1 ? l.length : '', rowsOf(l, function (b) {
       var r = b[3];
       return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (b[1] === 'Trash Drops' ? (all ? 'Other monsters' : 'Any monster') : b[2] ? '<span class="hd-np" data-npc="' + b[2] + '" tabindex="0">' + esc(b[1]) + '</span>' : esc(b[1])) + (r ? lvl(r[2], 0) : '') +
-        '<span class="hd-rt">' + dunLink(b[0]) + '</span>' + (any ? pct(r ? r[7] : null, r && r[8]) : '');
+        '<span class="hd-rt">' + dunLink(b[0]) + '</span>' + (any ? pct(r ? r[7] : null, r && r[8] !== 2) : '');
     }), '', 'hd-boss');
   }
   function sources(x) {
@@ -825,7 +825,7 @@
       if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), shown(h.v, h.vn), 'hd-vend', h.buy ? costs(h.buy) : ''));
       var hb = bosses(h.b, h.d, h.o), hd = hb.left, hn = (h.dn || 0) - (h.d || []).length + hd.length;
       if (hb.l.length) out.push(bossBox(hb.l));
-      if (hd.length) out.push(box(h.wd ? 'Drops' : 'Dropped by', !h.wd && hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4], r[0]) + (r[7] != null ? pct(r[7], r[8]) : ''); }), h.wd ? '' : shown(hd, hn), 'hd-drop'));
+      if (hd.length) out.push(box(h.wd ? 'Drops' : 'Dropped by', !h.wd && hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4], r[0]) + (r[7] != null ? pct(r[7], r[8] !== 2) : ''); }), h.wd ? '' : shown(hd, hn), 'hd-drop'));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
       if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span>' + at(r[2]) + chance(h.o, r, 3); })));
       if (h.ct) out.push(box('Comes in', '', rowsOf(h.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
