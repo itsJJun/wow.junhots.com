@@ -29,7 +29,8 @@ const RACE = { 1: 'Human', 2: 'Orc', 3: 'Dwarf', 4: 'NightElf', 5: 'Scourge', 6:
 function snap(cs) {
   const g = Object.entries(cs.worn).map(([s, id]) => `[${s}] = {\n["id"] = ${id},\n},`).join('\n');
   return `GearSnapshotDB = {\n["name"] = "${cs.name || 'Parity' + cs.n}",\n["realm"] = "Forever",\n["level"] = ${cs.level},\n["class"] = "${cs.cls}",\n["race"] = "${RACE[cs.race]}",\n["raceId"] = ${cs.race},\n` +
-    `["faction"] = "${cs.faction}",\n["addon"] = "1.20",\n["spec"] = "${cs.spec}",\n["specFrom"] = "gear-you",\n["time"] = ${Math.floor(Date.now() / 1000) - 60},\n["talents"] = {\n},\n["gear"] = {\n${g}\n},\n}\n`;
+    `["faction"] = "${cs.faction}",\n["addon"] = "1.20",\n["spec"] = "${cs.spec}",\n["specFrom"] = "gear-you",\n["time"] = ${Math.floor(Date.now() / 1000) - 60},\n["talents"] = {\n},\n["gear"] = {\n${g}\n},\n` +
+    (cs.bags ? `["bags"] = {\n["chars"] = {\n["${cs.name || 'Parity' + cs.n}-Forever"] = {\n["name"] = "${cs.name || 'Parity' + cs.n}",\n["realm"] = "Forever",\n["bags"] = {\n${cs.bags.map(i => `[${i}] = 1,`).join('\n')}\n},\n},\n},\n},\n` : '') + '}\n';
 }
 (async () => {
   const CASES = JSON.parse(fs.readFileSync(process.argv[2]));
@@ -95,6 +96,13 @@ function snap(cs) {
       panel[v] = await pg.evaluate(() => { const p = document.querySelector('#hdUp .hd-verdict'); return p ? { id: 0, text: p.textContent, title: p.getAttribute('title') || '', bracket: p.querySelector('i') ? p.querySelector('i').textContent : '' } : null; });
       if (panel[v]) panel[v].id = id;
       if (process.env.SHOTS) await (await pg.$('#hdUp')).screenshot({ path: process.env.SHOTS + '/' + cs.n + '_' + v + '.png' });
+    }
+    // two weapons of one set in the bags: the panel names the other one and says what the two do
+    if (cs.pair) {
+      await pg.goto(BASE + 'item/' + cs.pair[0], { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdUp .hd-verdict')));
+      panel.pair = await pg.evaluate(() => { const p = document.querySelector('#hdUp'); return p ? { text: p.textContent } : null; });
+      if (process.env.SHOTS) await (await pg.$('#hdUp')).screenshot({ path: process.env.SHOTS + '/' + cs.n + '_pair.png' });
     }
     out.push({ n: cs.n, loaded, gu, item: it, errs, kept, worn: cs.worn, panel, got });
     await ctx.close();

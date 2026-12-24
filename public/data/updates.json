@@ -1,6 +1,38 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "fix",
+    "title": "A weapon can be better with yours in the other hand",
+    "text": "If you fight with two weapons, a new one can be the better buy because the one you hold moves to your off hand. An item page used to say \"worse than\" there. With your game files it now looks at both hands: \"With your Prison Shank in the off hand: +40% better\". jj Gear 0.2.72 says the same in the game, and Equip best makes the move.",
+    "link": "/item/790",
+    "linkText": "See Forester's Axe"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Two weapons of one set count as a pair",
+    "text": "Both of Dal'Rend's swords in your bags: an item page used to say each one alone is worse than what you hold. With your game files it now looks at the two together with their bonus: \"With your Dal'Rend's Tribal Guardian: +5% better\". jj Gear 0.2.71 says the same. Its Equip best now finds your best two weapons in one press: some pairs used to swap back and forth each time you pressed it.",
+    "link": "/item/12940",
+    "linkText": "See Dal'Rend's Sacred Charge"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "jj Gear 0.2.72: drop chances counted on Forever",
+    "text": "416 dungeon drops in jj Gear now show the chance players counted on Forever, the same as on the item pages: Mantle of Doan is 47%, not Classic's 25%. A chance that is still Classic's says so. Quests with a giver on each side name yours, on the Quests and the Dungeons page, and 66 more rares have their mark.",
+    "link": "/dungeons/",
+    "linkText": "Open Dungeons"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Best gear on a phone: a set piece's other choice",
+    "text": "Where a slot's best piece comes from a set, a phone or tablet now names the best piece on its own under the set's name, for when you don't have the rest of the set yet.",
+    "link": "/item/?v=best&cl=shaman&sp=restoration&lv=20",
+    "linkText": "See a Shaman's list at 20"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "new",
     "title": "Cheaper from a vendor? The item page says so",
     "text": "When a vendor of your side sells an item for less than the auction house asks, the price box names the vendor's price. On the Horde PvP house that was so for about 400 items on December 24. Sellers with only a few in stock say \"limited\" (1,100 were missing it), and holiday sellers say until when they are there. Sellers in the other side's cities stand last.",
