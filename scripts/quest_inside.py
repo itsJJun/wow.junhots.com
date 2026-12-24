@@ -23,6 +23,7 @@ group = lambda n: 'Blackrock Spire' if n.endswith('Blackrock Spire') else n.spli
 def main(write):
     files = sorted(glob.glob(os.path.join(PUB, 'quest/data/q[0-9][0-9].json'))); D = {f: rd(f) for f in files}
     door, home = {}, {}
+    who = rd(os.path.join(REPO, 'scripts/data/quest-people.json'))   # where a person without a spot on a map stands; the quest's zone stood there instead (Bodley "in Ironforge", Lokhtos "in Molten Core")
     for d in D.values():
         for r in d.values():
             if (r.get('dn') or {}).get('ent'): door.setdefault(r['dn']['n'], {k: r['dn'][k] for k in ('ent', 'ez', 'pin', 'fly') if r['dn'].get(k)})
@@ -63,6 +64,19 @@ def main(write):
                 if o.get('dg') != dg:
                     bad.append(r['n'] + ': ' + o['n']); o.pop('dg', None)
                     if dg: o['dg'] = dg
+            # who gives or takes it stands in there too (The Gordok Ogre Suit: Knot Thimblejack in Dire Maul had no place on the map)
+            for k in 'st':
+                w = r.get(k) or {}
+                if not w: continue
+                if w.get('in') and str(w.get('z')).isdigit() and int(w['z']) in AREA: bad.append(r['n'] + ': ' + w['z']); w['z'] = AREA[int(w['z'])]   # ("10022" is Dire Maul: North)
+                if w.get('in') and str(w.get('id')) in who and w.get('z') != who[str(w['id'])]: bad.append(r['n'] + ': ' + w['n'] + ' in ' + str(w.get('z'))); w['z'] = who[str(w['id'])]
+                z, dg = ALIAS.get(w.get('z'), w.get('z')), None
+                if w.get('in') and not own and z:
+                    dg = next((o['dg'] for o in r.get('o') or [] if o.get('dg') and o['dg'].get('ent') and group(o['dg']['n']) == group(z)), None) or door.get(z) or door.get(DOOR.get(group(z)))
+                    dg = dg and {'n': z, **{i: dg[i] for i in ('ent', 'ez', 'pin', 'fly') if dg.get(i)}}
+                if w.get('dg') != dg:
+                    bad.append(r['n'] + ': ' + str(w.get('n'))); w.pop('dg', None)
+                    if dg: w['dg'] = dg
         if write and len(bad) > n: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     return bad
 

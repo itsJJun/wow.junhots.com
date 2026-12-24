@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Quest givers stand where they really are",
+    "text": "44 quests named the wrong place for the person who gives or takes them: Lokhtos Darkbargainer was \"in Molten Core\" instead of Blackrock Depths, and Bodley was in whatever zone the quest was about. A giver inside a dungeon now has the dungeon's door on the map too. Item pages no longer list the makers' test monsters, or the same monster twice.",
+    "link": "/quest/6645/",
+    "linkText": "Open a quest"
+  },
+  {
     "date": "2026-12-23",
     "kind": "fix",
     "title": "Quest steps name the best source first",
@@ -19,7 +27,7 @@
     "date": "2026-12-23",
     "kind": "fix",
     "title": "The number the quest asks for",
-    "text": "Seven quests asked for too few: The Broken Sigil takes 11 fragments, not 5, and Jarl Needs Eyes takes 40 eyes, not 20. Five new ones had no number at all. And 16 quests that said \"Source not in our data\" now say how you get the thing, such as fishing Gaffer Jacks out of the sea.",
+    "text": "The Broken Sigil takes 11 fragments, not 5: Blizzard's own quest text says eleven pieces. Five new quests had no number at all. And 16 quests that said \"Source not in our data\" now say how you get the thing, such as fishing Gaffer Jacks out of the sea.",
     "link": "/quest/640/",
     "linkText": "The Broken Sigil"
   },
