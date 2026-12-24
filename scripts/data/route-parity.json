@@ -143,8 +143,8 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
-   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test).. Same-NPC follow-up only when this hand-in is its last open pre-quest: ported (Live.lua LastPre, last_pre_test). 5 Dec (route #210), ported 0.3.85: a quest's own pre-quests don't count in the zone-ahead guard only while the game has you in that zone (Live.lua ZoneAhead wentOn, GetRealZoneText; fel_zone_test); a line from your log keeps the stop it was put at while that stop is still ahead (Live.lua Keep: pick-up place 'a', ready hand-in 'ar', side trip 's', objective again 'd'), worked out fresh on newer game files (XP, level, log), the addon's LOGAT/keepK (tick_keep_test on the route thread's CI states, level-route/cases/ci-states-5dec.json). 13 Dec, ported 0.3.118: a route quest in your log whose route hand-in is behind you (not on the trip back) goes ahead like a quest the route doesn't have (Live.lua Behind: objective at the zone visit, the route's own objective spot or lines, hand-in after; a letter's hand-in), and a quest grey at the nearest stop of a visit goes to the visit's first stop (Live.lua First), checked against the page on the route CI states without a trip back (live_behind_test, data/live-behind-page.json from page_live.cjs). Not yet: a behind quest not on any visit ahead gets no side trip (one each asked Travel for routes, seconds at login; comes with the logSide port) 13 Dec (PR 345 trip sweep), ported 0.3.125: where you go on after a trip back is a line added from your log (a stop of only those): from the route line after it as drawn (Live.lua fromN, the plan's route line count keep.n). In the Guide those lines come after all the route's in the plan, so every route hand-in in your log came again ahead as behind you: 14 of page_trip.cjs's 886 states, 8 to 45 extra lines each, 0 now (log_from_test, data/log_from_states.json; 0.3.124 fails 4 of 4). 22 Dec: a quest in your log whose hand-in line on the route is ticked gets no line from your log (it is handed in, not behind you; Dwarf Rogue 22, Making Do). Guide: a hand-in ticked or skipped in the game counts the same (Live.lua Behind, 0.3.157, left_handin_test). 22 Dec: on a trip back, an objective from your log is no longer drawn at the kill spot you did last (that spot is behind where you go on); it goes to the nearest stop ahead (Night Elf Warrior 39, Indiscriminate Purge: hand-in with no objective ahead). Guide: checked 22 Dec, its catch-up trip never puts one behind where you go on (left_handin_test). 22 Dec: sets LOGRUN (this draw has put the lines from your log ahead); no change to where the lines go. 23 Dec: hands the lines drawn so far to logSide (see there); no change to where its own lines go.",
-   "fp": "ede0942ec0ad",
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test).. Same-NPC follow-up only when this hand-in is its last open pre-quest: ported (Live.lua LastPre, last_pre_test). 5 Dec (route #210), ported 0.3.85: a quest's own pre-quests don't count in the zone-ahead guard only while the game has you in that zone (Live.lua ZoneAhead wentOn, GetRealZoneText; fel_zone_test); a line from your log keeps the stop it was put at while that stop is still ahead (Live.lua Keep: pick-up place 'a', ready hand-in 'ar', side trip 's', objective again 'd'), worked out fresh on newer game files (XP, level, log), the addon's LOGAT/keepK (tick_keep_test on the route thread's CI states, level-route/cases/ci-states-5dec.json). 13 Dec, ported 0.3.118: a route quest in your log whose route hand-in is behind you (not on the trip back) goes ahead like a quest the route doesn't have (Live.lua Behind: objective at the zone visit, the route's own objective spot or lines, hand-in after; a letter's hand-in), and a quest grey at the nearest stop of a visit goes to the visit's first stop (Live.lua First), checked against the page on the route CI states without a trip back (live_behind_test, data/live-behind-page.json from page_live.cjs). Not yet: a behind quest not on any visit ahead gets no side trip (one each asked Travel for routes, seconds at login; comes with the logSide port) 13 Dec (PR 345 trip sweep), ported 0.3.125: where you go on after a trip back is a line added from your log (a stop of only those): from the route line after it as drawn (Live.lua fromN, the plan's route line count keep.n). In the Guide those lines come after all the route's in the plan, so every route hand-in in your log came again ahead as behind you: 14 of page_trip.cjs's 886 states, 8 to 45 extra lines each, 0 now (log_from_test, data/log_from_states.json; 0.3.124 fails 4 of 4). 22 Dec: a quest in your log whose hand-in line on the route is ticked gets no line from your log (it is handed in, not behind you; Dwarf Rogue 22, Making Do). Guide: a hand-in ticked or skipped in the game counts the same (Live.lua Behind, 0.3.157, left_handin_test). 22 Dec: on a trip back, an objective from your log is no longer drawn at the kill spot you did last (that spot is behind where you go on); it goes to the nearest stop ahead (Night Elf Warrior 39, Indiscriminate Purge: hand-in with no objective ahead). Guide: checked 22 Dec, its catch-up trip never puts one behind where you go on (left_handin_test). 22 Dec: sets LOGRUN (this draw has put the lines from your log ahead); no change to where the lines go. 23 Dec: hands the lines drawn so far to logSide (see there); no change to where its own lines go. 23 Dec: which dungeons are off is part of what makes it look again; no change to where the lines go.",
+   "fp": "eb16d27111ee",
    "status": "todo",
    "test": "live_log_test, live_behind_test, log_from_test",
    "why": "Also (6 Dec, Undead Paladin 26 at Blackfathom Deeps, Vorsha the Lasher): an objective from your log moved ahead never lands between the last line you did and where you are (behind you); then right before its hand-in. Not yet (5 Dec, Volcanic Activity): when the route's next visit to the hand-in's zone comes only once the quest is grey there, the side trip (logSide, stops on the way) is tried first; if it doesn't pay the quest is 'grey' (abandon). Side-trip answers are keyed by quest + 'r' when ready (a ready quest is asked again), answers saved before 5 Dec are dropped (lr.plan sv 2), and answers made during one file load are made again on the next pass (PMSN) Not yet (6 Dec): a side trip's objective line ticked Done stays drawn (shown done) unless your game files say the quest is ready, so it can be unticked (Troll Mage 14). Not yet (6 Dec): an objective is not moved up to its zone's first visit when that visit's last line is done in your game files and the route's own pickup comes right after it (Undead Priest 24, Steelsnap). 12 Dec: a log quest left out for standing (REPWHY.log) gets no lines, its log row says who takes it at Neutral (LOGST st 'rep') = Guide 0.3.109 RepWait. 12 Dec: with hereFirst stops leading the trip, log lines go on from the trip's own first stop (else lines between count as behind; onway 'here'). 23 Dec: a log quest that found no trip is weighed again once the others are drawn, up to three times, so the order quests stand in the log changes nothing (Troll Mage 46, 662 and 665)."
@@ -172,10 +172,10 @@
    "test": "pull_far_test"
   },
   "page:applyHide": {
-   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP; a drop quest you have adds the rest of its XP: Guide: the same in 0.3.161 (Levels)). Not yet: repHide (reputation) is called here",
-   "fp": "d26f85505391",
+   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff and, one by one, CharDB.dunOut via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP; a drop quest you have adds the rest of its XP: Guide: the same in 0.3.161 (Levels)). Not yet: repHide (reputation) is called here. 23 Dec: single dungeons off (dunO, from site.dun or the boxes in the Dungeons list): the same lines and levels as the Guide (dun_page_test)",
+   "fp": "719c6ca96289",
    "status": "live",
-   "test": "dun_off_test"
+   "test": "dun_off_test, dun_pick_test, dun_page_test"
   },
   "page:applyQuests": {
    "status": "page",
@@ -416,6 +416,12 @@
    "status": "live",
    "test": "dun_gps_test, notes_test"
   },
+  "page:dunGone": {
+   "addon": "Core.lua Levels (ns.DunSig, left-out quests of dungeons; 0.3.166)",
+   "fp": "97d5478f40cf",
+   "status": "live",
+   "test": "dun_page_test"
+  },
   "page:dunLate": {
    "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. 0.3.120: a dungeon pick-up whose pre-quest is picked up and handed in at that same stop counts as a late pick-up (the page's tk/hk per stop), so the Guide's break count matches the website's trip check on Jun's level 57 save at Kargath and the Blackrock Depths door (2 for the website's order, Blackrock Depths before Franclorn Forgewright; it counted 1).",
    "fp": "9e4ecefc1c8c",
@@ -423,13 +429,35 @@
    "test": "dun_gps_test",
    "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first). Also (6 Dec, Kargath case on the every-quest route data): a stop that picks up and hands in a dungeon pickup's pre-quest itself (Franclorn Forgewright: Dark Iron Legacy after its pre-quest) counts as a late pickup, so it moves before the dungeon."
   },
+  "page:dunName": {
+   "addon": "Core.lua ns.DunName (0.3.166: a dungeon in wings goes by its own name)",
+   "fp": "7190f7d20071",
+   "status": "live",
+   "test": "dun_page_test"
+  },
   "page:dunQ": {
    "status": "paste",
    "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
   },
+  "page:dunSave": {
+   "status": "page",
+   "why": "keeps which dungeons you left out in the browser (the addon keeps them in its character save)"
+  },
   "page:dunShort": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:dunSig": {
+   "addon": "Core.lua ns.DunSig (0.3.166), saved for the page as site.dun in 0.3.167",
+   "fp": "a34d967c6a02",
+   "status": "live",
+   "test": "dun_page_test"
+  },
+  "page:dunX": {
+   "addon": "Core.lua ns.DunOut (0.3.166)",
+   "fp": "69d778d95087",
+   "status": "live",
+   "test": "dun_page_test"
   },
   "page:dungeons": {
    "status": "paste",
@@ -492,8 +520,8 @@
    "test": "list_test"
   },
   "page:findHere0": {
-   "addon": "Core.lua OwnHere. 22 Dec, ported 0.3.158 ahead of the page's own next change: a quest line still to do at the place your game files have you keeps you there when a line further on is ticked, in the next stop at that place too (Orc Shaman 14, Delivery to Silverpine Forest with the Sepulcher's flight path ticked). Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs). 5 Dec (route #210), ported 0.3.85: ticks never move you past a line added from your log you haven't done (OwnHere addU/liveBefore: a live line sits right after its .at), and that line is where you are (tick_keep_test). 13 Dec, ported 0.3.117: the same-place walk (sameAt: back from the last line you did while lines stay in its zone within 2.2 map %, no trip between: Core OwnHere SameAt/Trip) and its limit from the last line your game files have done (lo2); checked against the page's own answers on all 56 routes (here_walk_test, data/here-walk-page.json from page_here.cjs) 13 Dec (PR 345 trip sweep), nothing to port: the page's walk on from the last line you pressed Done on broke at a trip row drawn next to a line added from your log. The Guide's walk (SameAt) goes over route lines by number, and lines added from your log are never between them (in a plan they come after all the route's; the Guide's own sit by .at), so no such trip comes up; an undone line from your log between the last line you did and where you are is where you are (since 0.3.85). The page's sameAt skips added lines (r0.i >= R.n0); the Guide's window stops at the plan's route lines since 0.3.125 (late levels reached the added lines: log_from_test at 58). 23 Dec: a hand-in ticked on the page no longer counts as done by your game files (it moved you past a hearth line, Dwarf Priest 30). The Guide counts only the game's own done quests there (OwnHere, QDone): nothing to port. 23 Dec: with the Guide's own place in your game files (site.at, saved since 0.3.161) the page goes on from the line the Guide has you on, or the first one after it still to do: the Guide's place, nothing to port. Also when that line shares its row with another pickup at the same person (Tauren Hunter 24, 1067 and 509): page only.",
-   "fp": "c56e3101203d",
+   "addon": "Core.lua OwnHere. 22 Dec, ported 0.3.158 ahead of the page's own next change: a quest line still to do at the place your game files have you keeps you there when a line further on is ticked, in the next stop at that place too (Orc Shaman 14, Delivery to Silverpine Forest with the Sepulcher's flight path ticked). Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs). 5 Dec (route #210), ported 0.3.85: ticks never move you past a line added from your log you haven't done (OwnHere addU/liveBefore: a live line sits right after its .at), and that line is where you are (tick_keep_test). 13 Dec, ported 0.3.117: the same-place walk (sameAt: back from the last line you did while lines stay in its zone within 2.2 map %, no trip between: Core OwnHere SameAt/Trip) and its limit from the last line your game files have done (lo2); checked against the page's own answers on all 56 routes (here_walk_test, data/here-walk-page.json from page_here.cjs) 13 Dec (PR 345 trip sweep), nothing to port: the page's walk on from the last line you pressed Done on broke at a trip row drawn next to a line added from your log. The Guide's walk (SameAt) goes over route lines by number, and lines added from your log are never between them (in a plan they come after all the route's; the Guide's own sit by .at), so no such trip comes up; an undone line from your log between the last line you did and where you are is where you are (since 0.3.85). The page's sameAt skips added lines (r0.i >= R.n0); the Guide's window stops at the plan's route lines since 0.3.125 (late levels reached the added lines: log_from_test at 58). 23 Dec: a hand-in ticked on the page no longer counts as done by your game files (it moved you past a hearth line, Dwarf Priest 30). The Guide counts only the game's own done quests there (OwnHere, QDone): nothing to port. 23 Dec: with the Guide's own place in your game files (site.at, saved since 0.3.161) the page goes on from the line the Guide has you on, or the first one after it still to do: the Guide's place, nothing to port. Also when that line shares its row with another pickup at the same person (Tauren Hunter 24, 1067 and 509): page only. 24 Dec: the route's end behind you with quests left before it: the first line you can do in the last part that has any is where you are. Guide 0.3.167 the same for pick-ups (OwnHere, after your log's own quests, which it takes in route order; end_left_test: 54 of 56 routes said \"route done\").",
+   "fp": "326858baeb45",
    "status": "live",
    "test": "list_test, here_walk_test",
    "why": " Not yet (6 Dec, every-quest route data): lines your game files already put behind you come back as 'you are here' after a tick only where the same-place walk from the last line the files have done reaches them (Tauren Shaman 14, Border Crossings ticked at the Sepulcher brought back the inn and flight master)."
@@ -568,8 +596,8 @@
    "why": "drawing the page"
   },
   "page:hereFirst": {
-   "addon": "Core.lua HereFirst (0.3.108): same rule (forward stops in your zone whose open lines are all your log quests' objectives / ready hand-in, travel saved vs the route's bend, HF_TIE 30 / HF_KEEP 45). Page 12 Dec differs: a hand-in goes only with every open objective of its quest (an objective at a stop held by other lines keeps the hand-in back; trip sweep 'hand-in without its objective'): guide asked to match. Page 12 Dec also: a stop's answer (put first or not) holds until the game files change (HFANS, saved at holdSave), so a tick never flips another stop in or out; a new stop gets a fresh answer; a hand-in waiting on objectives outside the set drops out. Guide matches (13 Dec): a hand-in only with every open objective of its quest (Core HereFirst Set, 0.3.108+); the answer holds until your log, the stop you go on from, the zone, level or done count change (hfHold), so a tick never flips a stop in or out: here_first_tick_test (Jun's save at Everlook, 60 line ticks + 40 whole stops, 0 flips; fails without the hold). Side trips go on from the trip's own stop (Live.lua from S.fromStop), not the stops put first. 23 Dec: a stop made only of lines from your log keeps its answer by quest, not by its place in the list (Undead Warrior 54). The Guide holds the stops themselves (hfHold.out): nothing to port.",
-   "fp": "0ace28f11590",
+   "addon": "Core.lua HereFirst (0.3.108): same rule (forward stops in your zone whose open lines are all your log quests' objectives / ready hand-in, travel saved vs the route's bend, HF_TIE 30 / HF_KEEP 45). Page 12 Dec differs: a hand-in goes only with every open objective of its quest (an objective at a stop held by other lines keeps the hand-in back; trip sweep 'hand-in without its objective'): guide asked to match. Page 12 Dec also: a stop's answer (put first or not) holds until the game files change (HFANS, saved at holdSave), so a tick never flips another stop in or out; a new stop gets a fresh answer; a hand-in waiting on objectives outside the set drops out. Guide matches (13 Dec): a hand-in only with every open objective of its quest (Core HereFirst Set, 0.3.108+); the answer holds until your log, the stop you go on from, the zone, level or done count change (hfHold), so a tick never flips a stop in or out: here_first_tick_test (Jun's save at Everlook, 60 line ticks + 40 whole stops, 0 flips; fails without the hold). Side trips go on from the trip's own stop (Live.lua from S.fromStop), not the stops put first. 23 Dec: a stop made only of lines from your log keeps its answer by quest, not by its place in the list (Undead Warrior 54). The Guide holds the stops themselves (hfHold.out): nothing to port. 23 Dec: its saved answer also depends on which dungeons are off (the Guide works it out again when they change).",
+   "fp": "5742e7542201",
    "status": "live",
    "test": "here_first_test, hf_handin_test, here_first_tick_test"
   },
@@ -628,7 +656,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
    "fp": "3105d8ba028f",
    "status": "live",
    "test": "notes_test, window_test"
@@ -695,6 +723,10 @@
    "fp": "0f9c6efd0e68",
    "status": "live",
    "test": "loot_here_test"
+  },
+  "page:lrDun": {
+   "status": "page",
+   "why": "reads the addon's save (site.dun: the dungeons you left out, Core.lua SaveForSite 0.3.167)"
   },
   "page:lrHanded": {
    "status": "page",
@@ -771,7 +803,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"

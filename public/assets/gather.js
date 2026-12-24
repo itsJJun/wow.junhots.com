@@ -38,6 +38,17 @@
   }
   var TIER = { no: 'Needs more skill', or: 'Always a skill point', ye: 'Usually a skill point', gr: 'Sometimes a skill point', gy: 'No more skill points', new: 'New in WoW Forever' };
   function kindNodes() { var out = []; D.n.forEach(function (n, i) { if (n[2] === S.p) out.push(i); }); return out; }
+  // one spot can grow several herbs or ores (the game picks one each time), so a zone's number is its spots, not the sum of its rows: Burning
+  // Steppes said 1,441 ore spots for 225 dots on its map (24 Dec). Spots under half a map unit apart are the same one (the data has them 0.1-0.4 apart)
+  function spotKey(x, y) { return (Math.round(x * 2) / 2) + ',' + (Math.round(y * 2) / 2); }
+  var SEEN = {};
+  function spots(um, l) {
+    if (!+um) return Object.keys(D.z).reduce(function (n, u) { return n + spots(u, l); }, 0);
+    var id = um + ':' + l.join(); if (SEEN[id] != null) return SEEN[id];
+    var at = {}, n = 0, d = D.d[um] || {};
+    l.forEach(function (i) { var p = d[i] || []; for (var k = 0; k + 1 < p.length; k += 2) { var key = spotKey(p[k], p[k + 1]); if (!at[key]) { at[key] = 1; n++; } } });
+    return SEEN[id] = n;
+  }
   function zoneCount(um, i) { if (!+um) return D.all[i] || 0; var z = D.z[um]; return z ? z[2][i] || 0 : 0; }   // um 0: everywhere
 
   // ---------------------------------------------------------------- which herbs are on: your pick, or what suits you in this zone
@@ -58,13 +69,18 @@
   function pointNodes() { return kindNodes().filter(function (i) { var t = tier(D.n[i][3]); return t === 'or' || t === 'ye' || t === 'gr'; }); }
   // what the list ranks: your picks; else (your file) every herb that still gives you points; else every herb
   function bestFor() { return S.picked ? 'picked' : SKILL[S.p] != null && pointNodes().length ? 'points' : 'all'; }
+  // their order: a click on "Spots" or "Worth"; until then by worth when several herbs count (seven gold of Peacebloom stood above
+  // Eastern Plaguelands, 24 Dec), and by spots for one herb, for skill points and without prices
+  function zoneBy() { return !Object.keys(PRICE).length ? 'n' : S.by || (bestFor() === 'points' || bestFor() === 'picked' && onIdx().length < 2 ? 'n' : 'gold'); }
+  // worth: what stands at one time (D.u, about 1 in 6 herb spots, 1 in 4 ore spots: scripts/gather_map.py standing()), what one pick gives on average (D.n[i][8]: 2 herbs, 3 ore), at today's price. Not in it
+  // unless it is all you picked: the zone's one Black Lotus, worth more than everything else in Winterspring or Silithus together (board, 24 Dec)
   function bestZones() {
-    var w = bestFor(), l = w === 'picked' ? onIdx() : w === 'points' ? pointNodes() : kindNodes(); if (!l.length) l = kindNodes();
+    var by = zoneBy(), w = bestFor(), l = w === 'picked' ? onIdx() : w === 'points' ? pointNodes() : kindNodes(); if (!l.length) l = kindNodes();
     return Object.keys(D.z).map(function (um) {
-      var n = 0, gold = 0;
-      l.forEach(function (i) { var c = zoneCount(um, i); n += c; gold += c * (PRICE[D.n[i][4]] || 0); });
-      return { um: +um, n: n, gold: gold, name: D.z[um][0], cont: D.z[um][1] };
-    }).filter(function (z) { return z.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+      var n = spots(um, l), gold = 0, up = 0, lotus = false;
+      l.forEach(function (i) { var c = ((D.u || {})[um] || {})[i] || 0; up += c; if (l.length > 1 && c && D.n[i][1] === 'Black Lotus') lotus = true; else gold += c * (D.n[i][8] || 1) * (PRICE[D.n[i][4]] || 0); });
+      return { um: +um, lotus: lotus, n: n, up: Math.max(1, Math.round(up)), gold: Math.round(gold), name: D.z[um][0], cont: D.z[um][1] };
+    }).filter(function (z) { return z.n > 0; }).sort(function (a, b) { return b[by] - a[by] || b.n - a.n; });
   }
 
   // ---------------------------------------------------------------- draw
@@ -77,8 +93,7 @@
     if (S.z && (!D.z[S.z] || !kindNodes().some(function (i) { return zoneCount(S.z, i); }))) S.z = 0;   // no such zone (or none of these in it): both continents
     if (!S.picked) S.on = defaults();
     zs = bestZones();
-    var max = zs.length ? zs[0].n : 1, z = S.z ? D.z[S.z] : ['both continents'], tot = 0;
-    kindNodes().forEach(function (i) { tot += zoneCount(S.z, i); });
+    var by = zoneBy(), max = zs.length ? zs[0][by] || 1 : 1, z = S.z ? D.z[S.z] : ['both continents'], tot = spots(S.z, kindNodes());
     var rows = kindNodes().map(function (i) {
       var n = D.n[i], c = zoneCount(S.z, i), col = colourOf(i), t = tier(n[3]), pr = PRICE[n[4]];
       return '<li class="gm-row' + (col ? ' on' : '') + (c ? '' : ' none') + '" data-i="' + i + '" style="--c:' + (col || 'transparent') + '"' + (c ? '' : ' title="None in ' + esc(z[0]) + '"') + '>' +
@@ -86,7 +101,7 @@
         '<span class="gm-nm">' + esc(n[1]) + '</span></button>' +
         '<span class="gm-sk ' + t + '" title="' + esc(t ? TIER[t] : 'Skill needed') + '">' + (n[3] == null ? 'New' : n[3]) + '</span>' +
         '<span class="gm-n" title="' + (S.z ? 'Spots in ' + esc(z[0]) : 'Spots on both continents') + '">' + (c ? nf(c) : '–') + '</span>' +
-        '<span class="gm-pr" title="Cheapest on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
+        '<span class="gm-pr" title="What one costs on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
     }).join('');
     var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : LOADED ? 'Your character has no ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to color skills for you';
     if (sk != null) {   // the next herb or ore your skill opens (from the ranked list: "the next herb to aim for")
@@ -94,10 +109,14 @@
       if (nx != null) who += ' <span class="gm-next">· next: <b>' + esc(D.n[nx][1]) + '</b> at ' + D.n[nx][3] + '</span>';
     }
     var zl = zs.slice(0, 10).map(function (x) {
-      return '<li><button type="button" class="gm-zb' + (x.um === S.z ? ' cur' : '') + '" data-z="' + x.um + '"><span class="gm-zn">' + esc(x.name) + '</span>' +
-        '<span class="gm-bar"><i style="width:' + f2(x.n / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
-        (x.gold ? '<span class="gm-zg" title="All these spots at today\'s price, one of each">' + coin(x.gold) + '</span>' : '') + '</button></li>';
+      return '<li><button type="button" class="gm-zb' + (x.um === S.z ? ' cur' : '') + '" data-z="' + x.um + '" title="About ' + nf(x.up) + ' of ' + nf(x.n) + ' spots ' + (x.up === 1 ? 'is' : 'are') + ' up at a time' + (x.lotus && x.gold ? '. One may be a Black Lotus: not counted in Worth' : '') + '"><span class="gm-zn">' + esc(x.name) + '</span>' +
+        '<span class="gm-bar"><i style="width:' + f2(x[by] / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
+        (x.gold ? '<span class="gm-zg">' + coin(x.gold) + '</span>' : '') + '</button></li>';
     }).join('');
+    // one head over each column of zones: the row is as wide as the list, what does not fit wraps out of sight (gather.css .gm-bh)
+    var hb = function (k, word, tip, c) { return '<button type="button" data-by="' + k + '" class="' + c + (by === k ? ' gm-by' : '') + '" title="' + tip + (by === k ? '. Sorted by it' : '. Click to sort by it') + '">' + word + '</button>'; };
+    var bh = [0, 1, 2].map(function (i) { return '<div' + (i ? ' aria-hidden="true"' : '') + '><span></span><i></i>' + hb('n', 'Spots', 'How many spots a zone has. Most are empty at any one time', 'gm-bn') +
+      (Object.keys(PRICE).length ? hb('gold', 'Worth', 'What is up at one time, at today\'s price. ' + (S.p === 'herb' ? 'A herb gives 2 on average' : 'A vein gives 3 ore on average, a small one 1 or 2'), 'gm-bg') : '<i></i>') + '</div>'; }).join('').replace(/(aria-hidden="true">.*)/, function (m) { return m.replace(/<button /g, '<button tabindex="-1" '); });
     var keep = root.querySelector('.gm-mv');
     root.innerHTML =
       '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic(S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '</span><div><h1>Gathering map</h1>' +
@@ -105,7 +124,7 @@
       '<div class="ws-prow"><div class="gm-tabs" role="tablist">' + [['herb', 'Herbalism', 'trade_herbalism'], ['ore', 'Mining', 'trade_mining']].map(function (t) {
         return '<button type="button" role="tab" aria-selected="' + (S.p === t[0]) + '" data-p="' + t[0] + '">' + ic(t[2]) + t[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="gm-body"><aside class="gm-side' + (Object.keys(PRICE).length ? ' has-pr' : '') + '"><div class="gm-you">' + who + '</div>' +
-      '<div class="gm-lh" aria-hidden="true"><span>' + (S.p === 'herb' ? 'Herb' : 'Ore') + '</span><span title="Skill needed">Skill</span>' + (S.z ? '<span title="Spots in this zone">Here</span>' : '<span title="Spots on both continents">All</span>') + '<span title="Cheapest on your auction house now">' + (Object.keys(PRICE).length ? 'AH' : '') + '</span></div>' +
+      '<div class="gm-lh" aria-hidden="true"><span>' + (S.p === 'herb' ? 'Herb' : 'Ore') + '</span><span title="Skill needed">Skill</span>' + (S.z ? '<span title="Spots in this zone">Here</span>' : '<span title="Spots on both continents">All</span>') + '<span title="What one costs on your auction house now">' + (Object.keys(PRICE).length ? 'AH' : '') + '</span></div>' +
       '<ul class="gm-list" aria-label="' + (S.p === 'herb' ? 'Herbs' : 'Ores') + '">' + rows + '</ul>' +
       (bySkill() ? '<p class="gm-key">Dots and skills in the game\'s colors: <i style="--k:' + TCOL.or + '"></i>always a point <i style="--k:' + TCOL.ye + '"></i>usually <i style="--k:' + TCOL.gr + '"></i>sometimes <i style="--k:' + TCOL.gy + '"></i>none</p>' : '') + '</aside>' +
       '<div class="gm-main"><div class="gm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>'
@@ -114,7 +133,7 @@
       MB.lookSwitch() +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       '<div class="gm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move</p></figure>' +
-      '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><ol>' + zl + '</ol></section></div></div>';
+      '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><div class="gm-bh">' + bh + '</div><ol>' + zl + '</ol></section></div></div>';
     var sig = S.p + ':' + S.z; POP = sig !== lastSig; lastSig = sig; WSIG = '';   // a new zone or tab: the dots pop in once (not on every zoom or drag)
     var mv = root.querySelector('.gm-mv'); if (keep && keep.firstChild && mv) { mv.dataset.sig = keep.dataset.sig; mv.appendChild(keep.firstChild); }   // the map itself stays (made again it flashed: Jun 5 Dec)
     draw(); save();
@@ -169,8 +188,8 @@
     var at = {}, keys = [];
     onIdx().forEach(function (i) {
       var pts = (D.d[S.z] || {})[i]; if (!pts) return;
-      for (var k = 0; k + 1 < pts.length; k += 2) {   // spots under half a map unit apart are the same spot (the data has them 0.1-0.4 apart)
-        var key = (Math.round(pts[k] * 2) / 2) + ',' + (Math.round(pts[k + 1] * 2) / 2);
+      for (var k = 0; k + 1 < pts.length; k += 2) {
+        var key = spotKey(pts[k], pts[k + 1]);
         if (!at[key]) { at[key] = []; keys.push(key); } if (at[key].indexOf(i) < 0) at[key].push(i);
       }
     });
@@ -207,13 +226,14 @@
   // ---------------------------------------------------------------- hover and click
   var tip = function () { return root.querySelector('.gm-tip'); };
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-p],[data-z],[data-zoom],[data-look],.gm-tog'); if (!t || t.classList.contains('gm-zo')) return;   // zones open on pointerup
+    var t = e.target.closest('[data-p],[data-by],[data-z],[data-zoom],[data-look],.gm-tog'); if (!t || t.classList.contains('gm-zo')) return;   // zones open on pointerup
     if (t.dataset.look) {
       MB.look(t.dataset.look);
       root.querySelectorAll('[data-look]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.look === MB.look())); });
       if (V.s > MB.maxZoom(S.z)) zoom(MB.maxZoom(S.z) / V.s); else draw(); return;
     }
     if (t.dataset.p) { if (t.dataset.p !== S.p) { S.p = t.dataset.p; S.picked = false; S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); } return; }
+    if (t.dataset.by) { S.by = t.dataset.by; var kv = V; render(); V = kv; draw(); root.querySelector('.gm-bh [data-by="' + S.by + '"]').focus({ preventScroll: true }); return; }
     if (t.dataset.z) { S.z = +t.dataset.z; S.zPicked = !!S.z; tip().hidden = true; if (!S.picked) S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); return; }
     if (t.dataset.zoom) { zoom(+t.dataset.zoom > 0 ? 1.6 : 1 / 1.6); return; }
     var i = +t.closest('.gm-row').dataset.i, k = D.n[i][0], at = S.on.indexOf(k);
@@ -330,11 +350,12 @@
       SKILL = { herb: h, ore: o }; if (D) { if (!S.picked) S.on = []; render(); }
     }).catch(function () {});
   }
+  // (a few cheap ones are not the price: the same number as on the item's page and in the Auction house, 24 Dec)
   function prices() {
-    if (!window.wsRaw) return;
+    if (!window.wsRaw || !window.wsLevel) return;
     wsRaw().then(function (r) {
       if (!r || !r.items) return;
-      D.n.forEach(function (n) { var x = r.items[n[4]]; if (x && x[0]) PRICE[n[4]] = x[0]; });
+      D.n.forEach(function (n) { var x = r.items[n[4]]; if (x && x[0]) PRICE[n[4]] = wsLevel(n[4], r) || x[0]; });
       if (D) { var keepV = V; render(); V = keepV; draw(); }
     }).catch(function () {});
   }
@@ -342,7 +363,7 @@
   Promise.all([fetch('/gathering-map/data/nodes.json').then(function (r) { return r.json(); }), MB.load()]).then(function (r) {
     D = r[0]; MINI = r[1].MINI;
     D.all = {}; for (var zz in D.z) for (var ii in D.z[zz][2]) D.all[ii] = (D.all[ii] || 0) + D.z[zz][2][ii];
-    D.total = 0; for (var z in D.z) for (var i in D.z[z][2]) D.total += D.z[z][2][i];
+    D.total = ['herb', 'ore'].reduce(function (n, k) { return n + spots(0, D.n.map(function (x, i) { return i; }).filter(function (i) { return D.n[i][2] === k; })); }, 0);
     render(); game(); prices();
     addEventListener('ws-files', game); addEventListener('ws-house', function () { PRICE = {}; prices(); });
   }).catch(function () { root.innerHTML = '<p class="gm-meta">The map did not load. Try again in a moment.</p>'; });

@@ -129,6 +129,12 @@
 /* best zones */
 .gm-best h2 { margin: 0 0 8px; font: 400 21px/1.2 var(--head); color: var(--gink); }
 .gm-best h2 span { font: 400 13px Inter, system-ui, sans-serif; color: var(--gquiet); margin-left: 6px; }
+/* "Spots" and "Worth" over their numbers, once per column of zones (same grid as the list); a click sorts by it */
+.gm-bh { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); grid-template-rows: auto; grid-auto-rows: 0; gap: 0 18px; }
+.gm-bh > div { display: grid; grid-template-columns: minmax(0, 10.5em) minmax(40px, 1fr) 44px 72px; gap: 8px; align-items: center; margin: 0 -8px; padding: 0 8px; min-height: 0; overflow: hidden; }
+.gm-bh button { all: unset; box-sizing: border-box; cursor: pointer; padding: 3px 0; text-align: right; font-size: 12px; font-weight: 600; color: var(--gfaint); }
+.gm-bh button:hover, .gm-bh .gm-by { color: var(--gink); } .gm-bh button:focus-visible { outline: 2px solid #e8c170; outline-offset: -2px; border-radius: 3px; }
+@media (pointer: coarse) { .gm-bh button { min-height: 40px; display: grid; align-items: center; justify-content: end; } }
 .gm-best ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2px 18px; }
 .gm-zb { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: minmax(0, 10.5em) minmax(40px, 1fr) 44px 72px; align-items: center; gap: 8px;
   padding: 5px 8px; border-radius: 4px; transition: background-color .12s var(--ease); }

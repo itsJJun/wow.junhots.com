@@ -34,7 +34,7 @@ const readKey = f => { const b = fs.readFileSync(path.join(ROOT, f)); if (f !== 
 // (each check's key leaves out the other checks' own scripts, which it never runs: a change to the play check keeps the passes
 // of order, buttons and trip; 23 Dec)
 const OWN = { order: ['check-level-route.cjs'], buttons: ['check-level-route-buttons.cjs'], follow: ['check-level-route-follow.cjs'], play: ['check-level-route-follow.cjs'], trip: ['check-level-route-trip.cjs', 'check-level-route-onway.cjs'] };
-const MINE = new Set([].concat(...Object.values(OWN), 'check-level-route-sync.cjs').map(f => 'scripts/' + f));
+const MINE = new Set([].concat(...Object.values(OWN), 'check-level-route-sync.cjs', 'check-level-route-end.cjs').map(f => 'scripts/' + f));
 const sharedHash = check => { const h = crypto.createHash('sha256'); sharedFiles.filter(f => (!MINE.has(f) || OWN[check].includes(path.basename(f))) && (check === 'order' || !CHECK_READS.test(f))).forEach(f => { h.update(f); h.update(readKey(f)); }); return h.digest('hex'); };
 const routeHash = r => { const x = crypto.createHash('sha256'); fs.readdirSync(path.join(ROOT, D)).filter(f => f === r + '.json' || f === r + '-opt.json' || (f.startsWith(r + '-u') && /-u[0-9a-f]{8}\.json$/.test(f))).sort().forEach(f => { x.update(f); x.update(fs.readFileSync(path.join(ROOT, D, f))); }); return x.digest('hex'); };
 const fam = r => r.split('-').slice(0, 2).join('-');

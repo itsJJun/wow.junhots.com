@@ -89,6 +89,9 @@ def main(write):
     p = os.path.join(os.path.dirname(files()[0]), 'index.json'); I = read(p); n = len(bad)
     for i, v in I['q'].items():
         if bool((v[6] or 0) & 64) != (i in T): bad.append('quest %s %s in the list: %s' % (i, v[0], T.get(i))); v[6] = (v[6] or 0) & ~64 | (64 if i in T else 0)
+    hol = {}   # and which holiday: the Quests list's button, its mark on a row, and search
+    for i in sorted((i for i in I['q'] if i in T), key=int): hol.setdefault(T[i], []).append(int(i))
+    if I.get('hol') != hol: bad.append('the list does not know the holidays'); I['hol'] = hol
     if write and len(bad) > n: open(p, 'w', encoding='utf-8').write(dump(I))
     return bad
 

@@ -25,6 +25,7 @@
 #   rules   = scripts/route-audit.cjs (plan job)    every line against the game's rules: no new problem
 #   sync    = scripts/check-level-route-sync.cjs     what the guide addon saves reaches the page: skipped pickups and
 #             lines, done lines, quests done off the route (Jun 3 Dec: "i skiped these on addon but ... websiste knew it")
+#             scripts/check-level-route-end.cjs: with the route's last quests done before others there is still a next step
 # A job with problems runs the same check on the live site (main) and fails only when this change has more problems
 # in all (Jun 27 Nov: problems the live site already has are listed, and fixed in a later PR). play runs 3 random
 # rounds on both.
@@ -114,6 +115,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
       - run: node scripts/check-level-route-sync.cjs
+      - run: node scripts/check-level-route-end.cjs
   check:
     needs: plan
     if: needs.plan.outputs.any == '1'

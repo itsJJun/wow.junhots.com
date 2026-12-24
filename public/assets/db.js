@@ -303,15 +303,15 @@
   window.wsSellers = { cheaper: vendorFor, place: function (r) { return vplace(r); } };   // (site check)
   function pricePanel(x, P) {
     if (x.bd === 1 || x.bd === 4) return '';   // binds when picked up: never on the auction house (the tooltip says so)
-    var id = String(x.id), t = P && window.WSTREND ? WSTREND.of(P.raw, P.hist, id) : null;
+    var id = String(x.id), at = P && window.WSTREND ? WSTREND.price(P.raw, id, x.c) : null, t = P && window.WSTREND ? WSTREND.of(P.raw, P.hist, id, 0, false, at) : null;   // (30 of 5,954 Sungrass at 1s made it "91% cheaper", 24 Dec)
     var head = '<span class="hd-k">' + esc(houseName()) + (P && P.raw ? ' <i>· ' + ago(P.raw.asOf) + '</i>' : '') + '</span>';
     if (P === null) return '<div class="hd-pp ws-load">' + head + '<p class="hq-q">Loading prices…</p></div>';
     if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Today\'s prices can\'t be reached right now.</p></div>';
     if (!t || (!t.now && !(t.pts && t.pts.length))) return '<div class="hd-pp">' + head + '<p class="hd-none">None listed in the last 14 days.</p></div>';
-    var ven = vendorFor(x, t.now), chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 900 ? 'far above the usual price' : t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
+    var few = at ? WSTREND.few(P.raw, id, at) : null, ven = vendorFor(x, at), chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 900 ? 'far above the usual price' : t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
     return '<div class="hd-pp">' + head +
-      '<div class="hd-big">' + (t.now ? coin(t.now) + '<small>each, cheapest now</small>' : '<span class="hd-none">None listed right now</span>') + '</div>' +
-      '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + (ven ? '<p class="hd-ven"><img src="/assets/ui/vendor.png" alt=""><span>Cheaper from <a href="#sold-by">a vendor</a>: ' + coin(ven) + ' each' + (x.bs > 1 ? ', ' + x.bs + ' at a time' : '') + '</span></p>' : '') + chart(t.pts, !!t.now) + '</div>';
+      '<div class="hd-big">' + (t.now ? coin(at) + '<small>' + (few ? 'each, ' + nf(few[0]) + (few[2] ? ' cheaper, from ' : ' at ') + coin(few[1]) : WSTREND.bulk(x.c) ? 'each' : 'each, cheapest now') + '</small>' : '<span class="hd-none">None listed right now</span>') + '</div>' +
+      '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + (ven ? '<p class="hd-ven"><img src="/assets/ui/vendor.png" alt=""><span>Cheaper from <a href="#sold-by">a vendor</a>: ' + coin(ven) + ' each' + (x.bs > 1 ? ', <span class="hd-keep">' + x.bs + ' at a time</span>' : '') + '</span></p>' : '') + chart(t.pts, !!t.now) + '</div>';
   }
 
   // ------------------------------------------------------------------ upgrade for you? (same scoring as Gear upgrades)
