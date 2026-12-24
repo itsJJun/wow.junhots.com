@@ -149,8 +149,8 @@ def main(write):
     for f in sorted(glob.glob(os.path.join(PUB, 'recipe/data/r[0-9][0-9].json'))):
         d = read(f); n = len(bad)
         for r in d.values():
-            t = r.get('tt') and TIP.get((r.get('it') or [0])[0])
-            if t and t != r['tt']: r['tt'] = t; bad.append('recipe page: %s' % r['n'])
+            t = TIP.get((r.get('it') or [0])[0])
+            if t and t != r.get('tt'): r['tt'] = t; bad.append('recipe page: %s' % r['n'])
         if len(bad) > n: out[f] = dump(d)
     if write: put(out)
     return bad
