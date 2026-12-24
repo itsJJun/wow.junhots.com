@@ -109,7 +109,7 @@
 .hq-par { margin-top: 8px; padding: 20px 24px 18px; color: #3d2612; font: 15px/1.5 Georgia, serif; background: url(/assets/ui/hl-parch.webp) center / 100% 100%; }
 .hq-par p { margin: 0 0 8px; } .hq-par p:last-child { margin: 0; }
 .hq-srcs { margin: 6px 0 0; font-size: 12px; color: var(--hquiet); line-height: 1.5; }
-.hq-srcs button { all: unset; cursor: pointer; color: var(--hquiet); text-decoration: underline dotted; margin-left: 4px; }
+.hq-srcs button { all: unset; cursor: pointer; color: var(--hquiet); text-decoration: underline dotted; }
 @media (max-width: 1000px) { .hq-steps { grid-template-columns: 1fr; } .hq-rws { grid-template-columns: 1fr 1fr; gap: 16px 10px; } }
 @media (max-width: 760px) {
   .hq-find { display: none; } .hq-head h1 { font-size: 26px !important; } .hq-crest { width: 46px; height: 46px; background-size: 38px, 46px; }
