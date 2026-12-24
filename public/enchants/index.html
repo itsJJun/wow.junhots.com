@@ -42,7 +42,7 @@ section { margin-top: 16px; }
 /* the price and who sells it are never cut: they take the next line whole */
 #next .card > .el.facts:has(> .chip) { display: block; white-space: normal; line-height: 20px; } #next .facts > .chip { margin-right: 12px; } #next .facts > .chip ~ .ell { overflow: visible; white-space: normal; }
 #next .el > .chip { min-height: 0; } #next .card > .nm { white-space: normal; line-height: 1.25; }
-#next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: 0 1 60px; min-width: 12px; } @media (max-width: 420px) { #next .meter > .tr { flex-basis: 44px; } } #next .meter > .chip { flex: none; }   /* the bar gives way, so "New in Forever" ends where "I have it" and "Copy macro" do */
+#next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: 0 1 60px; min-width: 12px; } @media (max-width: 420px) { #next .meter > .tr { flex-basis: 44px; } #next .meter .inf { display: none; } } #next .meter > .chip { flex: none; }   /* the bar gives way, so "New in Forever" ends where "I have it" and "Copy macro" do */
 .card > .fx { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rank { font: 600 12px var(--mono); color: var(--muted); min-width: 20px; padding-top: 6px; }
 .meter { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
@@ -83,7 +83,7 @@ td.en { min-width: 260px; }
 td.wh { max-width: 260px; } .sd { display: block; overflow: hidden; text-overflow: ellipsis; }
 td.mt { min-width: 120px; max-width: 220px; }
 .fx2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tablebox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: 720px; }
+.tablebox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: 720px; } #rows td.rq { white-space: nowrap; } html .tablebox thead th.num { text-align: right; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .filters button { font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line2); background: var(--panel); color: var(--muted); cursor: pointer; }
 .filters button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
@@ -1232,7 +1232,7 @@ function card(e, r, i) {
   return `<div class="card${have ? ' have' : ''}">${i === 1 && e.learn <= S.skill ? '<span class="hl-tag learn hl-corner">Learn first</span>' : ''}
     <span class="rank">${i}</span><img class="ic lg" src="${ICONS[SLOT[e.cat][1]]}" alt=""><span class="nm" title="${esc(e.n)}">${esc(e.n)}</span>
       ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>I have it</label>`}
-    <div class="el meter"${r.d ? '' : ` title="${noneOf()}"`}><b>${pctTxt(r)}</b><span class="muted">players wear it</span><span class="tr"><i style="width:${Math.min(100, 100 * r.pct / TOP)}%"></i></span>${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div>
+    <div class="el meter"${r.d ? '' : ` title="${noneOf()}"`}><b>${pctTxt(r)}</b><span class="muted">players wear it</span>${r.pct < .5 ? '' : `<span class="tr"><i style="width:${Math.min(100, 100 * r.pct / TOP)}%"></i></span>`}${e.new ? '<span class="chip new">New<span class="inf"> in Forever</span></span>' : ''}</div>
     <div class="el facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span class="ell"><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span></div>
     <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${part() ? dash : money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
     <div class="el whol">${whoHtml(r)}</div>
@@ -1259,7 +1259,7 @@ function renderBis() {
   const sp = c.specs.find(x => x.id === $('#bisSpec').value) || c.specs[0];
   const L = Math.max(10, Math.min(60, +$('#bisLvl').value || 30));
   if (!OWNW) { $('#bisOut').innerHTML = '<div class="muted">' + (OWNW === null ? 'The best enchants did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
-  const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, skipHard: !S.hard, W: ownW });
+  const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, W: ownW });   // hard formulas too: who wears it only needs somebody who has it
   const at = wornAt(c.key, L), bare = e => esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''));
   $('#bisWho').textContent = at ? 'Worn by: of 100 ' + c.name + 's at ' + at.at : '';
   // under each pick: how many wear it, and what most of them wear in that slot when it is something else
@@ -1270,11 +1270,11 @@ function renderBis() {
     return w || m ? `<br><span class="muted" title="${at.n} ${c.name}s at ${at.at} were looked at">${w}${m}</span>` : '';
   };
   const merged = {};
-  for (const p of picks) (merged[p.slot] = merged[p.slot] || []).push(p);
+  for (const p of picks) { const m = merged[p.slot] = merged[p.slot] || [], id = p.win.slice(0, 2).map(e => e.id).join(); if (!m.some(q => q.win.slice(0, 2).map(e => e.id).join() === id)) m.push(p); }   // a staff and a one-hand weapon with the same pick: said once
   $('#bisOut').classList.toggle('four', Object.keys(merged).length % 3 === 1);   // 7 or 10 slots: four across, so none is left alone
   $('#bisOut').innerHTML = Object.entries(merged).map(([slot, ps]) => {
     const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="${['holy', 'restoration', 'discipline'].includes(sp.id) ? 'Faster casting heals no more for the same mana' : 'In a long boss fight, faster casting only empties your mana sooner'}, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored</span>`).join('');
-    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => `<b>${bare(e)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
+    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => `<b>${bare(e)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}${ENG.hard(e) ? ', hard to get' : ''}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
     return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || open || ('<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${wear(slot, ps.flatMap(p => p.win.slice(0, 2)))}${open && names ? '<br>' + open : ''}</div>`;
   }).join('') || '<div class="muted">No enchant fits this budget.</div>';
 }
