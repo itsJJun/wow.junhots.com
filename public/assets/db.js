@@ -369,10 +369,10 @@
     var g = (W.gx || {})[x.id] || [0, 0, 0, 0];
     return { id: x.id, inv: x.inv, v: x.inv, c: x.c, s: x.s, st: x.st || {}, dps: x.w && x.w[0], speed: x.w && x.w[1], r: x.rl || 0, cm: x.cm, u: g[0], rs: g[1] ? [g[1], g[2]] : null, rm: g[3] || 0 };
   }
-  // the one-handers and off-hand items in your bags (a pair is weighed as one against a two-hander: G.compare's ctx.bags)
+  // the one-handers and off-hand items in your bags (a pair is weighed as one against a two-hander, and so are the two weapons of a set: G.compare's ctx.bags)
   function bagData(W, WORN) {
     if (!GAME || !WORN || !W) return Promise.resolve([]);
-    return GAME.bagP || (GAME.bagP = WSGEAR.bagItems(GAME.bagB, W.hands, WORN, function (x) { return Object.assign(vItem(x, W), { nm: x.n, sl: x.sl }); }).then(function (l) { GAME.bagI = l; return l; }));
+    return GAME.bagP || (GAME.bagP = WSGEAR.bagItems(GAME.bagB, W.hands, WORN, function (x) { return Object.assign(vItem(x, W), { nm: x.n, sl: x.sl }); }, W.sets).then(function (l) { GAME.bagI = l; return l; }));
   }
   function upData() { return Promise.all([verdictData(), wornData()]).then(function (r) { return bagData(r[0], r[1]).then(function () { return r; }); }); }
   function vWho(me) {
@@ -456,13 +456,13 @@
     if (J.two) return no('<span>Goes beside a one-hander. You hold a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.</span>');
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var vs = J.vs, mine = J.mine;
-    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
+    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : J.mate && J.mate.over ? ' alone' : '') : 'an empty slot';
     // one hand against your two-hander: what the verdict hangs on comes first (the partner in your bags, or none: jj
     // Gear's words, designer 22 Dec)
-    var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>:</span> ' : J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
+    var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>' + (J.mate.over ? ' in the ' + J.mate.over + ' hand' : '') + ':</span> ' : J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
     var cap = function (t) { return pre ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
     var lab = J.lab, mine0 = ownedHere(x);
-    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
+    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && !J.mate.over && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + pre +
       (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : lab === 'big upgrade' && vs.e ? '<b class="hd-upl">' + cap('Big upgrade') + '</b> over ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + (J.c.fx === 'old' || J.c.fx === 'both' ? ' <span class="hd-lv">(its effect not counted)</span>' : '') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + WSGEAR.scorePair(mine, vs.sc) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
@@ -1418,6 +1418,11 @@
         cmp: cx && B.lv >= (myLv() || 0) ? function (c) { return WSGEAR.compare(Object.assign(vItem(Object.assign({}, c.x, { st: c.e[0], w: [c.e[1], c.e[2]], cm: c.e[3] }), VW), { rs: null }), cx); } : null });   // (a profession you have still grows: weighed as if you could wear it, as the picks are)
       var hasPr = !!PRI;
       if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
+      // (a set's row where the other choices' icons have no room, tablet and phone: the best piece on its own by name, .hd-balt says it elsewhere)
+      var orHtml = function (r) {
+        var a = (r.alt || []).filter(function (x) { return x.alone; })[0];
+        return a ? '<i class="hd-bor">or <a class="q' + a.x.q + 't" href="' + iurl(a.x.id, a.x.sl) + '" title="Best on its own">' + esc(a.x.n) + '</a></i>' : '';
+      };
       var body = rows.map(function (r) {
         var c = r.c, pk = c && c.s ? placeOf(c) : ['', '', ''];
         if (!c) return '<tr class="none"><td class="sl">' + r.name + '</td><td class="nm" colspan="' + (3 + (showYou ? 1 : 0) + (hasPr ? 1 : 0)) + '"><span class="hq-q">Nothing yet at this level</span></td></tr>';
@@ -1450,7 +1455,7 @@
         return '<tr data-pl="' + esc(pk[0]) + '"' + (hl && hl !== pk[0] ? ' class="dim"' : hl ? ' class="hl"' : '') + '><td class="sl">' + r.name + '</td>' +
           '<td class="nm"><span class="hd-bnm"><a class="hd-la q' + c.x.q + 't" href="' + iurl(c.x.id, c.x.sl) + '">' + ic(c.x.ic, 'hd-ic s', c.x.q) + '<span>' + dash(c.x.n) + '</span></a>' +
             (o ? '<span class="hd-own ' + o + '" title="' + OWN[o] + '">' + TICK + '</span>' : '') + alts + '</span>' + (r.beside ? besideHtml(r.beside, r) : '') + '</td>' +
-          '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + (r.whole ? '<i class="hd-bset">' + esc(r.whole.name) + '</i>' : '') + '</span>' + (r.beside ? besidePlace(r.beside.c, c) + besideHtml(r.beside, r) : '') + '</td>' +
+          '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + (r.whole ? '<i class="hd-bset">' + esc(r.whole.name) + '</i>' + orHtml(r) : '') + '</span>' + (r.beside ? besidePlace(r.beside.c, c) + besideHtml(r.beside, r) : '') + '</td>' +
           (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '<span class="hd-nop" title="Not on the auction house now (most dungeon and quest gear is soulbound)">—</span>') + '</td>' : '') + '</tr>';
       }).join('');
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
