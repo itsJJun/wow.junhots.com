@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """All jj addons together in the busy moments (board 23 Dec; built by the jj Pets thread): check.py SET_DIR [walk ...]
 
-play.py plays five walks, each on six screens (16:9 and 4:3 at UI scale 100%, 65% and 115%):
+play.py plays five walks, each on six screens (16:9 and 4:3 at UI scale 100%, 65% and 115%), the busy one also with every
+jj window at 130% (the kit's own slider, BIG):
   busy             level 20: auction house, trainers, vendor, mailbox, bags, character, spellbook, talents, professions,
                    world map, a dungeon fight (26 moments)
   orc, human       the first ten minutes of a new character: quest, loot, death, level, reward, trainer, vendor
@@ -26,6 +27,8 @@ from first_login.check import known_faults, no_quests
 KNOWN = os.environ.get('JUNHOTS_BUSY_KNOWN') or '/mnt/project-files/addon-gate/tools/busy/known.txt'
 SCREENS = {'1365x768': '1080p/1440p', '2100x1181': '1080p at 65%', '1187x668': '1080p at 115%',
            '1024x768': '4:3', '1575x1181': '4:3 at 65%', '890x668': '4:3 at 115%'}
+BIG = {'1365x768@1.3': '1080p/1440p with windows at 130%', '1024x768@1.3': '4:3 with windows at 130%'}   # (kit 21's slider at its end; the busy walk)
+LABELS = dict(SCREENS, **BIG)
 WALKS = ('busy', 'orc', 'human', 'warrior', 'priest')
 GUIDES = ('JunhotsGuide', 'JunhotsTravel', 'JunhotsGear')
 WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut': 'words do not fit', 'twice': 'both say the same words at once',
@@ -52,12 +55,12 @@ class Played:
                 return walk, size, json.load(f), ''
         try:
             with ThreadPoolExecutor(6) as pool:
-                played = list(pool.map(play, [(w, s) for w in walks for s in SCREENS]))
+                played = list(pool.map(play, [(w, s) for w in walks for s in (LABELS if w == 'busy' else SCREENS)]))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         for walk, size, d, txt in played:
             if d is None:
-                self.broken.append(f'{walk}, {SCREENS[size]}: did not play to the end: {txt[-600:]}')
+                self.broken.append(f'{walk}, {LABELS[size]}: did not play to the end: {txt[-600:]}')
                 continue
             tag = '' if walk == 'busy' else walk + ' '
             names |= {tag + m['name'] for m in d['moments']}
@@ -66,7 +69,7 @@ class Played:
             always = {(k, n) for moment, k, n, _ in faults if moment.startswith('0 ')}
             dirty |= {tag + moment for moment, k, n, _ in faults if (k, n) not in always}
             for moment, k, n, text in faults:
-                self.found.setdefault(judge.key(k, n), {}).setdefault(SCREENS[size], []).append((tag + moment, text))
+                self.found.setdefault(judge.key(k, n), {}).setdefault(LABELS[size], []).append((tag + moment, text))
         self.moments, self.clean = len(names), len(names - dirty)
 
 
@@ -96,7 +99,7 @@ def parts(found, known):
 
 
 def wrong_screens(known):
-    return [f'{k} | {" | ".join(v)}' for k, v in known.items() if set(screens(v[1]) or ()) - set(SCREENS.values())]
+    return [f'{k} | {" | ".join(v)}' for k, v in known.items() if set(screens(v[1]) or ()) - set(LABELS.values())]
 
 
 def gate(rep, set_dir, name, walks=None):
