@@ -73,6 +73,7 @@ const HOOK = `
     gap: function (a, b, ro) { var base = -1, n = 0; rows.forEach(function (r) { var v = r.i >= R.n0, x = !v ? (base = r.i) : base + 0.5; if (x >= a && x < b && r.k === 'step' && r.s.t !== 'note' && !isDone(r) && !(ro && v)) n++; }); return n; },
     wt: function (q) { var p = lkAll[q] || q; var e = (window.__trErr || []).filter(function (x) { return x.indexOf(p + ':') === 0; }).slice(-2); window.__trErr = []; return JSON.stringify({ err: e, root: p, worth: WORTH[p], trip: WTRIP[p], lock: LOCK[q], kn: known ? known.size : 'route', here: here, hs: hereStop && hereStop.gi, skipN: skipStop && skipStop.rows[0].n, lkAll: lkAll[q], rowsQ: rows.filter(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q; }); }).map(function (r) { return r.n + r.s.t[0] + (isDone(r) ? 'd' : ''); }), sts: pick ? pick.sts.map(function (x) { return x.gi; }) : null, pre: (M.quests[q] || [])[9], preDone: ((M.quests[q] || [])[9] || [[], []])[1].map(function (y) { return y + ':' + doneQ.has(y) + logQ.has(y); }) }); },
     stopsN: function () { return stops.length; },
+    hereG: function () { return HEREG; },   // the last route line your game files alone have done
     rr: function () { render(); },
     dump: function (a) { return JSON.stringify(rows.filter(function (r) { return r.k === 'step' && r.i >= a - 8 && r.i < a + 8; }).map(function (r) { return r.n + ':' + r.i + ':' + r.s.t + ':' + r.s.q + (isDone(r) ? 'D' : ''); })) + ' hidden ' + JSON.stringify(R.steps.slice(a - 8, a + 8).map(function (s, k) { return hidden(s) ? a - 8 + k : null; }).filter(function (x) { return x != null; })) + ' here=' + here + ' hs=' + hereStop.num + ' win=' + (myLevel() ? levelWindow(myLevel()) : '') + ' skip=' + ls.get('lr.skip'); },
     cn: function () { return pick && skipStop ? [hereStop].concat(catchNext()).map(function (x) { return x.ch.name + ' #' + x.num + ' ' + x.title + (x === skipStop ? ' (back here)' : ''); }).join(' | ') : ''; },
@@ -155,7 +156,7 @@ const srv = http.createServer((q, r) => {
         const ready = new Set();
         for (let r = 0; r < ROUNDS; r++) {
           const n = 2 + Math.floor(rnd() * 18);
-          let tk; const st0 = PLAY ? await ev(() => window.__lrT.trSt()) : [];
+          let tk; const st0 = PLAY ? await ev(() => window.__lrT.trSt()) : [], hg0 = PLAY ? await ev(() => window.__lrT.hereG()) : 0;
           if (PLAY) {
             // playing without ticking anything on the page: the next lines are done in the game only
             const b0 = await left(); tk = { a: [], t: [], d0: [] };   // (d0: objectives done this time)
@@ -200,17 +201,25 @@ const srv = http.createServer((q, r) => {
           // of another part's quest, or it is grey: the page doesn't send you back for it alone, so it may leave, with the quests that
           // need it. CI 23 Dec: Orc Hunter 22, The Decrepit Ferry; Human Warrior 38, Abridged Notes; Troll Warrior 14, The
           // Admiral's Orders; Night Elf Priest 14, Onu)
+          // (and lines you played that sit further on in the route, like the objective of a quest in your log, can put you past others:
+          // those then belong to the trip back, planned with them, so a pickup among them may leave and the rest may come in
+          // another order. CI 24 Dec: Undead Rogue 46, Safety First; Orc Shaman 46, Reclaimed Treasures)
+          const over = new Set(); if (PLAY) { const hg1 = await ev(() => window.__lrT.hereG()); for (let i = hg0 + 1; i <= hg1 && i < st.length; i++) if (st[i].q) over.add(st[i].q + ':' + st[i].t); }
+          const back = new Set();   // pickups walked past
           if (PLAY && st0.length) { const pl = new Set([...tk.a.map(q => q + ':accept'), ...tk.t.map(q => q + ':turnin'), ...[...ready].map(q => q + ':do')]), past = new Set();
             st0.forEach(x => { if (x.no || x.l.some(l => pl.has(l))) x.a.forEach(q => past.add(q)); });
             (await ev(q => window.__lrT.greyNow(q), [].concat(...st0.map(x => x.a)))).forEach(q => past.add(q));
-            const has = new Set([...done, ...log]); [...past].forEach(q => { if (has.has(q)) past.delete(q); });
+            const has = new Set([...done, ...log]); over.forEach(l => { const [q, t] = l.split(':'); if (t === 'accept') past.add(+q); }); [...past].forEach(q => { if (has.has(q)) past.delete(q); });
             for (let c = 1; c;) { c = 0; before.seq.forEach(l => { const q = +l.split(':')[0], p = (META.quests[q] || [])[9]; if (!past.has(q) && !has.has(q) && p && (p[0].some(y => past.has(y)) || p[1].length && p[1].every(y => past.has(y)))) { past.add(q); c = 1; } }); }
+            past.forEach(q => back.add(q + ':accept'));
             const now = new Set(after.seq.map(x => +x.split(':')[0])); before.seq = before.seq.filter(x => { const q = +x.split(':')[0]; return !past.has(q) || now.has(q); }); }
           // (play check: the order only, both lines are still there. A hand-in whose objective you just did may come sooner, with the
           // dungeon pickup it opens: CI 23 Dec, Gnome Rogue 30, Lost Relic Carry. And once the trip back is over, a line it only
-          // passed for a quest in your log comes ahead instead: Dwarf Shaman 46, Ledger from Tanaris)
+          // passed for a quest in your log comes ahead instead: Dwarf Shaman 46, Ledger from Tanaris. And a pickup you walked past at
+          // a stop where you did other lines is another visit there, whenever that is near: CI 24 Dec, Orc Rogue 38, Grim Message)
           if (PLAY) { const now = new Set(after.seq), sk = new Set(); tk.d0.forEach(q => { sk.add(q + ':turnin'); before.seq.forEach(l => { const m = l.split(':'), p = (META.quests[m[0]] || [])[9]; if (m[1] === 'accept' && p && (p[0].includes(q) || p[1].includes(q))) sk.add(l); }); });
             if (before.pick && !after.pick) st0.forEach(x => { if (x.no) x.l.forEach(l => { if (log.has(+l.split(':')[0])) sk.add(l); }); });
+            over.forEach(l => sk.add(l)); back.forEach(l => sk.add(l));
             before.seq = before.seq.filter(x => !sk.has(x) || !now.has(x)); }
           const A = before.seq.slice(0, 80), B2 = after.seq.slice(0, 80), Bf = after.seq;
           const nth = (L, x, n) => { for (let i = 0, c = 0; i < L.length; i++) if (L[i] === x && c++ === n) return i; return -1; };   // the same line can come twice (two spots)
