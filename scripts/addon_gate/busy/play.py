@@ -74,6 +74,30 @@ OPENS = '''function(GAME, names)
   end
   return off
 end'''
+# each window of the kit: opened again while it still rises, closed half way and opened, resized while it rises. It must come to rest where it was
+# (kit 21: a few px lower each time, and the addon saved that place; 22 mends it)
+WANDER = '''function(GAME, out)
+  local K = GAME.G.JunhotsKit
+  local function wait(n) for _ = 1, n do GAME.Timers(0.05) end end
+  for _, f in ipairs(type(K) == "table" and K.sizedFrames or {}) do
+    if f.Open and f.Close and next(f.__pts or {}) then
+      local size, far, how = K.size or 1, 0, nil
+      f:Close(); wait(10); f:Open(); wait(20)
+      local l, _, _, t = GAME.Rect(f)
+      local function look(what)
+        wait(20); local l2, _, _, t2 = GAME.Rect(f)
+        local d = l and l2 and math.max(math.abs(l2 - l), math.abs(t2 - t)) or 0
+        if d > 1.5 and d > far then far, how = d, what end
+      end
+      for _ = 1, 6 do f:Open(); GAME.Timers(0.04) end; look("opened again while it opens")
+      for _ = 1, 4 do f:Close(); GAME.Timers(0.04); f:Open(); GAME.Timers(0.04) end; look("closed and opened at once")
+      if K.SetSize then f:Open(); GAME.Timers(0.04); K.SetSize(size == 1 and 1.1 or 1); GAME.Timers(0.04); K.SetSize(size); look("resized while it opens") end
+      f:Close(); wait(10)
+      if how then out[tostring(f.__name or f.__by or f.__at)] = { off = far, how = how } end
+    end
+  end
+  return out
+end'''
 LINE = 'M.CreateLine = child("Line")'
 
 
@@ -165,10 +189,13 @@ def main():
     if save_to:
         MO.yesterday(s, play, set_dir, walk, dirs, save_to)
         return
-    opened = None
+    opened, wander = None, None
     if os.environ.get('OPEN'):
         opened = plain(s.lua.eval(OPENS)(game, s.lua.table_from(sorted(n for n in map(os.path.basename, dirs) if n.startswith(('Junhots', 'GearSnapshot'))))))
+        wander = plain(s.lua.eval(WANDER)(game, s.lua.table_from({})))
         if os.environ['OPEN'] == 'show':
+            for k, o in sorted(wander.items()):
+                print('%s: %s, it comes to rest %.1f away' % (k, o['how'], o['off']))
             for k, o in sorted(opened.items()):
                 print('%4d x %4d  %s%s' % (o['w'], o['h'], k, '  OFF %d' % o['off'] if o['off'] > 2 else ''))
     else:
@@ -178,7 +205,7 @@ def main():
         gd = next((os.path.join(x, 'Data.lua') for x in dirs if os.path.basename(x) == 'JunhotsGear' and os.path.exists(os.path.join(x, 'Data.lua'))), None)
         # (from jj Gear 0.2.66 a Warrior's scores hold what Hand of Justice's extra attacks are worth: its "29%" is then a real one)
         counted = bool(gd and re.search(r'\bWARRIOR=\{.*?\[11815\]=[1-9]', open(gd, encoding='utf-8').read()))
-        json.dump({'opened': opened, 'effects_counted': counted, 'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
+        json.dump({'opened': opened, 'wander': wander, 'effects_counted': counted, 'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
     print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors' + (f', {hovered[0]} times the mouse on something' if hovers else ''))
     for e in errors[:12]:
         print('  LUA', *e)

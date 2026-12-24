@@ -873,6 +873,7 @@ STOP_LOOK = r"""function(GAME, G)
   local out = { pins = {} }
   local g = rawget(G, "JunhotsGuide")
   if type(g) == "table" and type(g.QuestPins) == "function" then
+    pcall(g.QuestPins); GAME.Timers(0.5)   -- (from jj Guide 0.3.170 the first call gives the list of before, and the new one is made over some frames)
     local ok, pins = pcall(g.QuestPins)
     if ok and type(pins) == "table" then
       for _, p in ipairs(pins) do
