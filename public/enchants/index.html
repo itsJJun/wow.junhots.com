@@ -841,7 +841,7 @@ const ENG = (() => {
   };
   const pick = (tab, L) => { for (const [u, v] of tab) if (L <= u) return v; return tab[tab.length - 1][1]; };
   const bracket = (br, L) => { for (const b of br) if (b[0] >= L) return b; return br[br.length - 1]; };
-  const SKIP = new Set(['casterOnly', 'meleeOnly', 'tankOnly', 'wdmg', 'dpsAdd', 'spiLvl', 'speed']);
+  const SKIP = new Set(['casterOnly', 'meleeOnly', 'tankOnly', 'wdmg', 'dpsAdd', 'spiLvl', 'speed', 'hastertng']);
 
   function score(e, w, L, speedRef, twoHand) {
     const st = e.st; if (!st) return 0;
@@ -854,6 +854,7 @@ const ENG = (() => {
     if (st.wdmg) s += (w.dps || 0) * st.wdmg / (speedRef || (twoHand ? 3.3 : 2.6));
     if (st.dpsAdd) s += (w.dps || 0) * st.dpsAdd;
     if (st.spiLvl) s += (w.spi || 0) * st.spiLvl * L;
+    if (st.hastertng) s += (w.haste || 0) * st.hastertng / 10;   // 10 rating = 1%; w.haste = points for 1% (the Gear thread, 24 Dec)
     return s;
   }
 
@@ -875,8 +876,8 @@ const ENG = (() => {
           const s = score(e, w, L, speedRef, su === '2h' || su === 'staff');
           if (s > 0) cands.push([e, s]);
         }
-        // an enchant whose stat has no number in our weights yet (haste): named, never ranked
-        const open = cats.flatMap(k => bySlot[k] || []).filter(e => e.cost <= cap && e.st.hastertng && w.hastertng == null && !(opts.skipHard && hard(e)));
+        // haste has no number for healers and a Frost mage at 60: named, never ranked
+        const open = cats.flatMap(k => bySlot[k] || []).filter(e => e.cost <= cap && e.st.hastertng && w.haste == null && !(opts.skipHard && hard(e)));
         let rest = 1;
         if (g === 'feet') {
           const sp8 = speeds.find(e => e.cost <= cap && (L === 60 || e.st.speed < 8));
@@ -1272,9 +1273,9 @@ function renderBis() {
   for (const p of picks) (merged[p.slot] = merged[p.slot] || []).push(p);
   $('#bisOut').classList.toggle('four', Object.keys(merged).length % 3 === 1);   // 7 or 10 slots: four across, so none is left alone
   $('#bisOut').innerHTML = Object.entries(merged).map(([slot, ps]) => {
-    const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="Our stat weights have no number for haste yet, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored yet</span>`).join('');
+    const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="${['holy', 'restoration', 'discipline'].includes(sp.id) ? 'Faster casting heals no more for the same mana' : 'In a long boss fight, faster casting only empties your mana sooner'}, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored</span>`).join('');
     const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => `<b>${bare(e)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
-    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || (open ? '' : '<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${wear(slot, ps.flatMap(p => p.win.slice(0, 2)))}${open && names ? '<br>' : ''}${open}</div>`;
+    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || open || ('<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${wear(slot, ps.flatMap(p => p.win.slice(0, 2)))}${open && names ? '<br>' + open : ''}</div>`;
   }).join('') || '<div class="muted">No enchant fits this budget.</div>';
 }
 const CATS = [['enchants', 'All enchants'], ['weapon', 'Weapon'], ['twohand', '2H Weapon'], ['wrist', 'Bracer'], ['chest', 'Chest'], ['feet', 'Boots'], ['hands', 'Gloves'],
