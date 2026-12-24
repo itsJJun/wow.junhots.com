@@ -237,7 +237,8 @@ PAGE_RUN = r'''function(ns, cs, rows, items)
     local id = items[i]
     if worn[id] then it[i] = { "wear" } else
       local x = ns.Item(id); local c = x and ns.Compare(x)
-      it[i] = { ns.Verdict(c) or "none", c and c.new or 0, c and c.old or 0, c and c.level or 0 }
+      local sc = x and ns.SetCompare(x)   -- (a piece of a set the list takes whole: "With 2 more of Rotmender's Raiment: +18%")
+      it[i] = { ns.Verdict(c) or "none", c and c.new or 0, c and c.old or 0, c and c.level or 0, sc and sc.step.more or 0, sc and (sc.pct or -1) or 0, sc and sc.new - sc.old or 0 }
     end
   end
   return all or "nil", lv, gu, it
@@ -248,6 +249,7 @@ def page_cases():
             ('DRUID', 'restoration', 30), ('MAGE', 'frost', 18), ('SHAMAN', 'enhancement', 45), ('PRIEST', 'shadow', 55), ('WARRIOR', 'protection', 60)]
     if QUICK: pick = pick[:4] + pick[6:7]   # (the mage wears a pick kept only because they have it)
     pick.append(('ROGUE', 'combat', 60, {'16': 2244, '17': 15806}, [12940, 12939]))   # (both Dal'Rend swords in the bags: 0.2.71)
+    pick.append(('HUNTER', 'marksmanship', 25, {'5': 2041, '7': 3022, '8': 1121, '10': 1978, '16': 1155, '18': 3021}, []))   # (Gloves of the Fang: worse alone, better with two more of its set)
     out = []
     for n, (cls, spec, L, *pair) in enumerate(pick):
         if spec not in DB['W'][cls]: continue
@@ -256,10 +258,11 @@ def page_cases():
         worn = worn_for(rnd, cls, L)
         pool = [x['i'] for x in items if x['r'] <= L + 5]
         its = sorted(rnd.sample(pool, min(60 if QUICK else 150, len(pool))))
+        its += sorted({i for s in SETS.values() if any(b[1] for b in s[2]) for i in s[1] if i in BYID and BYID[i]['r'] <= L and fits(BYID[i], CID[cls], BYID[i]['r'])} - set(its))   # (the sets a list can take whole)
         if pair:
-            worn.update({int(k): v for k, v in pair[0].items()}); its = pair[1] + [i for i in its if i not in pair[1]]
+            worn = worn if pair[1] else {}; worn.update({int(k): v for k, v in pair[0].items()}); its = pair[1] + [i for i in its if i not in pair[1]]
         out.append({'n': n, 'cls': cls, 'spec': spec, 'level': L, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': {str(k): v for k, v in worn.items()}, 'items': its})
-        if pair: out[-1].update({'bags': pair[1], 'pair': pair[1]})
+        if pair and pair[1]: out[-1].update({'bags': pair[1], 'pair': pair[1]})
     return out
 
 def check_pages(src):
@@ -271,7 +274,7 @@ def check_pages(src):
         site = json.load(open(os.path.join(tmp, 'out.json')))
     L, ns = addon_env(src, best=True)
     run = L.eval(PAGE_RUN)
-    bad, n_gu, n_it, n_kept, n_panel, n_got, n_pair = [], 0, 0, 0, {'same': 0, 'down': 0, 'unsure': 0}, 0, 0
+    bad, n_gu, n_it, n_kept, n_panel, n_got, n_pair, n_set, n_dun = [], 0, 0, 0, {'same': 0, 'down': 0, 'unsure': 0}, 0, 0, 0, 0
     ITEMS = {x['i']: x['n'] for x in items}
     run_score = L.eval('function(ns, cs, id) return ns.Score(ns.Item(id), cs.level) end')
     if len(site) != len(CS): return ['pages: %d characters asked, %d came back' % (len(CS), len(site))]
@@ -308,6 +311,13 @@ def check_pages(src):
         # the panel's words (designer 22 Dec): "About the same as X" with no bracket, its exact gain in the hover;
         # "Worse than X (−24%)" says how much worse, jj Gear's own number (22 Dec: every gain and loss in percent)
         pr = (s.get('panel') or {}).pop('pair', None)
+        wh = (s.get('panel') or {}).pop('whole', None)
+        if wh:
+            st = s['item']['sets'][str(wh['id'])]
+            want = r'▲With %d more of %s: (\+\d+%%|big upgrade) over what you wear' % (st[0], re.escape(st[2]))
+            if not re.match(r'It goes with .+ \(', wh['rest']) or wh['rest'].count(' and ') + wh['rest'].count(', ') < st[0] - 1: bad.append('%s: item %d, the rest of its set by name: %r' % (who, wh['id'], wh['rest']))
+            if len(wh['lines']) != 2 or not re.fullmatch(want, wh['lines'][0]) or 'On its own: ' not in wh['lines'][1] and 'With your' not in wh['lines'][1] or '▲' in wh['lines'][1]:
+                bad.append('%s: item %d, a piece of a whole set: %r' % (who, wh['id'], wh['lines']))
         if cs.get('pair'):
             n_pair += 1; want = [ITEMS[i] for i in cs['pair'][1:] + [cs['worn']['16'], cs['worn']['17']]]
             if not pr or not re.search(r'With your %s: ▲?\s*\+\d+%% better than %s and %s' % tuple(re.escape(x) for x in want), pr['text']): bad.append('%s: the pair\'s panel says %r' % (who, pr and pr['text']))
@@ -336,6 +346,16 @@ def check_pages(src):
             if sv[0] == 'missing': n_miss += 1; continue   # (not in the item pages' data: counted below)
             if sv[0] != a[0] or (len(sv) > 1 and not (near(sv[1], a[1]) and near(sv[2], a[2]) and (sv[3] or 0) == (a[3] or 0))):
                 bad.append('%s: item page %d: site %s, jj Gear %s' % (who, id_, sv, a))
+            st = (s['item'].get('sets') or {}).get(str(id_)); n_set += bool(st)   # (the whole set, beside the piece on its own)
+            more, pct = a[4:6] if len(a) > 5 else (0, 0)   # (one you wear: nothing)
+            du = (s.get('dun') or {}).get(str(id_))
+            if more and a[0] != 'up':
+                n_dun += 1; lab = '%s as a set' % ('big upgrade' if pct < 0 or math.floor(pct + 0.5) >= 100 else '+%d%%' % math.floor(pct + 0.5))
+                if not du or du['lab'] != lab or not near(du['mine'] - du['vsc'], a[6]) or not du['set'].endswith(')'): bad.append('%s: Dungeons, item %d of a whole set: site %s, jj Gear %s, +%.3f' % (who, id_, du, lab, a[6]))
+            if (st[0] if st else 0) != more or st and not near(-1 if st[1] is None else st[1], pct):
+                bad.append('%s: item page %d with the rest of its set: site %s, jj Gear %s more, %s%%' % (who, id_, st, more, pct))
+    if not n_dun: bad.append('pages: no item was an upgrade only with the rest of its set')
+    if not n_set: bad.append('pages: no item was a piece of a set the list takes whole')
     if not n_got: bad.append('pages: no character had two rings to check "I got this" on')
     if not n_gu or not n_it: bad.append('pages: nothing compared (%d Gear upgrades items, %d item page verdicts)' % (n_gu, n_it))
     if n_miss > 0.02 * (n_it or 1): bad.append('pages: %d of %d items had no item page data (more than 2%%: did the item files load?)' % (n_miss, n_it))

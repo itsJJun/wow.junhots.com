@@ -1,6 +1,54 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "new",
+    "title": "A set piece says what its whole set does for you",
+    "text": "Some pieces are worse than yours alone and better with the rest of their set. Item pages now say both (\"With 1 more of Embrace of the Viper: +38% over what you wear\"), and Dungeons marks the drop \"+38% as a set\", with jj Gear's own numbers.",
+    "link": "/dungeons/#wailing-caverns",
+    "linkText": "See Wailing Caverns"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Best gear names the boss",
+    "text": "20 pieces that bind when you wear them, most of them from the first dungeon sets, said \"Any monster\" on Best gear, though one boss drops them: Lightforge Gauntlets are Timmy the Cruel's in Stratholme. jj Gear 0.2.73 says so too, and scores the Minor Haste enchant for gloves, which used to count for nothing.",
+    "link": "/item/16724",
+    "linkText": "See Lightforge Gauntlets"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "jj Snapshot 1.26: no short freeze after a game update",
+    "text": "The first login after each game update stopped the game for a moment about three seconds in, while jj Snapshot read every zone map at once. It now reads them in tiny steps, never in a fight, and saves the same file.",
+    "link": "/setup/",
+    "linkText": "Get the addons"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Best zones: the gold was far too high",
+    "text": "The gold beside each zone on the Gathering map was far too high: it counted every spot as full, and most are empty at any one time (about five herb spots in six). Eastern Plaguelands said 350g and is about 13g. Best zones now goes by what really stands there, by Worth or by Spots, and a place that can hold five kinds of ore is one spot, not five.",
+    "link": "/gathering-map/",
+    "linkText": "See the Gathering map"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "A few cheap pieces are not a price drop",
+    "text": "30 pieces of Sungrass for 1s, with 5,900 more from 9s 97c on, stood on the site as \"91% cheaper than usual\". Item pages, the Auction house, the Gathering map and Home now go by where the price really stands, and say how many are that cheap. On the Horde PvP house about 100 items looked cheaper than they were on December 24.",
+    "link": "/item/8838/sungrass",
+    "linkText": "See Sungrass"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Find every quest of a holiday",
+    "text": "The Quests list has a Holiday button, and each holiday quest says which one it belongs to, in green while it runs. Search knows the holidays too: type \"winter veil\" and all 32 quests open.",
+    "link": "/quest/?k=64",
+    "linkText": "See the holiday quests"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "fix",
     "title": "A weapon can be better with yours in the other hand",
     "text": "If you fight with two weapons, a new one can be the better buy because the one you hold moves to your off hand. An item page used to say \"worse than\" there. With your game files it now looks at both hands: \"With your Prison Shank in the off hand: +40% better\". jj Gear 0.2.72 says the same in the game, and Equip best makes the move.",

@@ -36,6 +36,14 @@ def main(write):
         elif isinstance(o, list):
             for v in o: walk(v)
     walk(D)
+    # loot the game no longer has (Incendic Bracers, Rockfist: Classic's, no such item on Forever; jj Gear 0.2.73's check found them)
+    I = set()
+    for f in glob.glob(os.path.join(REPO, 'public/item/data/i[0-9][0-9].json')): I.update(rd(f))
+    for d in D['d']:
+        for b in d['b']:
+            for l in [l for l in b['l'] if str(l[0]) not in I]: bad.append('%s: %s drops %s %s, no such item in the game' % (d['n'], b['n'], l[0], (D['it'].get(str(l[0])) or ['?'])[0])); b['l'].remove(l)
+    use = {str(l[0]) for d in D['d'] for b in d['b'] for l in b['l']}
+    for i in [i for i in D['it'] if i not in I and i not in use]: D['it'].pop(i); D['f'].pop(i, None)
     if write and bad: open(P, 'w', encoding='utf-8').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')) + ('\n' if raw.endswith('\n') else ''))
     return bad, sorted(set(left))
 

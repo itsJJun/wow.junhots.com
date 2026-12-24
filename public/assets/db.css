@@ -42,7 +42,7 @@
 .hd-big { display: flex; align-items: baseline; gap: 10px; font-size: 26px; font-weight: 600; color: var(--hink); }
 .hd-big small { font-size: 12.5px; font-weight: 400; color: var(--hquiet); }
 .hd-pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--hquiet); }
-.hd-ven { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: 14px; color: var(--hink); } .hd-ven img { width: 16px; height: 16px; } .hd-ven a { text-decoration: underline dotted; text-underline-offset: 3px; color: inherit; } #sold-by { scroll-margin-top: 16px; } .hd-box h3 .hd-stay, .hd-box h3 .hd-stay span { font-weight: 400; }
+.hd-keep { white-space: nowrap; } .hd-ven { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: 14px; color: var(--hink); } .hd-ven img { width: 16px; height: 16px; } .hd-ven a { text-decoration: underline dotted; text-underline-offset: 3px; color: inherit; } #sold-by { scroll-margin-top: 16px; } .hd-box h3 .hd-stay, .hd-box h3 .hd-stay span { font-weight: 400; }
 .hd-vs { font-weight: 600; color: var(--hbody); } .hd-vs.dn { color: #7fd36a; } .hd-vs.up { color: #e8a35c; } html[data-theme="light"] .hd-vs.dn { color: #237431; } html[data-theme="light"] .hd-vs.up { color: #9c4a14; }
 .hd-none { margin: 0; color: var(--hquiet); font-size: 13.5px; }
 .hd-chart { display: block; width: 100%; height: 74px; overflow: visible; }
@@ -57,6 +57,7 @@
 .hd-verdict { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font: 400 18px/1.25 var(--head); color: var(--hink); }
 .hd-verdict a { color: var(--hink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 70%, transparent); text-underline-offset: 3px; }
 .hd-verdict.yes b { color: #7fd36a; } .hd-verdict.yes .hq-tick { color: #7fd36a; width: 16px; height: 16px; }
+.hd-step, .hd-rest + .hd-verdict { display: block; position: relative; padding-left: 20px; } .hd-step .hd-arrow { position: absolute; left: 0; line-height: 23px; } .hd-step + .hd-rest, .hd-rest + .hd-verdict { padding-left: 20px; } .hd-rest + .hd-verdict { font-size: 16px; } .hd-sc.hd-rest a { text-decoration: none; } .hd-sc.hd-rest a:hover { text-decoration: underline; }   /* (the piece on its own, under what its whole set does) */
 .hd-verdict.no { color: var(--hquiet); font-size: 16px; } .hd-verdict.no i { font-style: normal; }
 .hd-arrow { color: #7fd36a; font-size: 14px; }
 .hd-lv { font: 600 12px var(--body); color: #ff9a4d; border: 1px solid #ff9a4d55; border-radius: 3px; padding: 1px 6px; }

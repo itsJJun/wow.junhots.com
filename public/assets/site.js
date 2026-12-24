@@ -539,6 +539,7 @@
     "df": ["Darkmoon Faire", 7, ["2026-12-07M", "2027-01-04E", "2027-02-08M", "2027-03-08E", "2027-04-05M", "2027-05-03E", "2027-06-07M", "2027-07-05E", "2027-08-09M", "2027-09-06E", "2027-10-04M", "2027-11-08E", "2027-12-06M", "2028-02-07M"]],
     "fe": ["Stranglethorn Fishing Extravaganza", 0, []]
   };
+  window.wsHolidays = function () { return Object.keys(WHEN).map(function (k) { return wsWhen(k); }); };
   // key -> { name, when: "now, until January 2" | "February 11 to 16" | "", now, land: E | M | "" }. dfE, dfM: the fair in one place only; wg: Winter Veil's presents, from December 25
   window.wsWhen = function (k, at) {
     var w = WHEN[k === 'wg' ? 'wv' : k.slice(0, 2)], now = at || Date.now(), y = new Date(now).getFullYear(), best = null, side = k.length > 2 ? k.slice(2) : '';

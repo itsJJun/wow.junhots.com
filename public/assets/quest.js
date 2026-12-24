@@ -800,8 +800,10 @@
   // level: the list sorts and filters those by their required level (el).
   function loadIndex() {
     return INDEX ? Promise.resolve(INDEX = own(INDEX)) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
+      var hol = {}; Object.keys(d.hol || {}).forEach(function (h) { d.hol[h].forEach(function (i) { hol[i] = h; }); });   // (scripts/quest_when.py)
       INDEX = Object.keys(d.q).map(function (k) {
         var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', wa: v[2], wh: v[9], f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
+        if (hol[k]) x.hol = hol[k];
         x.el = x.lv > 0 ? Math.max(x.lv, x.rl) : x.rl; return x;   // (a level 1 quest at the end of a level 12 chain stands with the level 12 ones, 23 Dec)
       });
       return own(INDEX);
@@ -837,7 +839,16 @@
   var listRefresh;   // (set by findPage: it runs before the lines below, so nothing here may need a value)
   function siteChar() { try { return JSON.parse(ls('wf-char') || '{}') || {}; } catch (e) { return {}; } }
   function findPage() {
-    var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [32, 'On our route']];
+    // which holiday a quest belongs to stands on its row, in the filter's list too: they come and go (24 Dec)
+    var ofHol = function (k) { return k === 'wg' ? 'wv' : k.slice(0, 2); }, holName = function (k) { return window.wsWhen ? wsWhen(k).name : ''; },
+      holShort = function (k) { return holName(k).replace(/^Feast of | Fire Festival$|^Stranglethorn /, ''); };
+    // one: every row on the list is of this holiday, which the line above the list names: only what is different stands on the row
+    var holTag = function (k, one) {
+      if (!window.wsWhen) return ''; var w = wsWhen(k), p = wsWhen(ofHol(k)), when = w.now ? '' : p.now ? 'from ' + w.when.replace(/ to .*/, '') : w.when.replace(/^in [A-Z][a-z ]+[A-Z]?[a-z]*, /, '').replace(/^Sundays.*/, 'Sundays');
+      var s = one ? (p.now ? when : '') : holShort(k) + (when ? ', ' + when : '');
+      return s ? '<em class="hol' + (w.now ? ' now' : '') + '" title="' + esc(w.when ? w.name + ': ' + w.when : w.name) + '">' + esc(s) + '</em>' : '';
+    };
+    var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [64, 'Holiday'], [32, 'On our route']];
     var LCLS = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid'];
     var CCOL = { Warrior: '#c79c6e', Paladin: '#f58cba', Hunter: '#abd473', Rogue: '#fff569', Priest: '#ffffff', Shaman: '#2a8cff', Mage: '#69ccf0', Warlock: '#9482c9', Druid: '#ff7d0a' };
     root.innerHTML = '<div class="hq hq-findpage hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
@@ -923,7 +934,7 @@
       var e = eff(), t = F.q.trim().toLowerCase(), lo = F.lo || 1, hi = F.hi || 60, ci = LCLS.indexOf(e.c);
       if (lo > hi) { var sw = lo; lo = hi; hi = sw; }
       var out = INDEX.filter(function (x) {
-        if (t && x.l.indexOf(t) < 0 && String(x.id) !== t) return false;
+        if (t && x.l.indexOf(t) < 0 && String(x.id) !== t && !(x.hol && holName(x.hol).toLowerCase().indexOf(t) >= 0)) return false;
         if (e.fac && x.f && x.f !== e.fac) return false;
         if ((F.lo || F.hi) && (x.el < lo || x.el > hi)) return false;
         if (F.k && !(x.k & F.k)) return false;
@@ -933,7 +944,8 @@
         return true;
       });
       var by = { lv: function (x) { return x.el; }, n: function (x) { return x.l; }, w: function (x) { return x.w.toLowerCase(); }, rl: function (x) { return x.rl; }, xp: function (x) { return x.xp; } }[F.s] || function (x) { return x.el; };
-      out.sort(function (a, b) { var p = by(a), q = by(b); return (p < q ? -1 : p > q ? 1 : 0) * F.d || a.el - b.el || a.n.localeCompare(b.n); });
+      var open = {}, can = function (x) { if (!(F.k & 64) || !x.hol) return 0; if (open[x.hol] == null) open[x.hol] = window.wsWhen && wsWhen(x.hol).now ? 0 : 1; return open[x.hol]; };   // (holiday quests: what you can do today first)
+      out.sort(function (a, b) { var p = by(a), q = by(b); return can(a) - can(b) || (p < q ? -1 : p > q ? 1 : 0) * F.d || a.el - b.el || a.n.localeCompare(b.n); });
       return out;
     }
     function draw() {
@@ -945,9 +957,10 @@
       var list = rows(), e = eff(), box = document.getElementById('hqList'), plv = e.m.lv;
       // quests that look the same in every column (and are as far along for you) stand on one line, which says how many they are
       // (23 Dec: "Onu is Meditating" twice). The numbers above and below the list count quests, so they add up.
+      var one = list.length && list[0].hol && list.every(function (x) { return x.hol && ofHol(x.hol) === ofHol(list[0].hol); }) ? ofHol(list[0].hol) : '';
       var at = {}, lines = [], thin = THIN.matches;   // (a phone shows no Req and XP: what differs only there looks the same)
       list.forEach(function (x) {
-        var k = [x.l, x.lv, x.w, x.f, thin || x.rl, x.k, x.cm, thin || x.xp, GAME && GAME.done.has(x.id) ? 1 : 0, GAME && GAME.log[x.id] ? x.id : 0].join('|');
+        var k = [x.l, x.lv, x.w, x.f, thin || x.rl, x.k, x.hol, x.cm, thin || x.xp, GAME && GAME.done.has(x.id) ? 1 : 0, GAME && GAME.log[x.id] ? x.id : 0].join('|');
         if (at[k]) at[k].m++; else lines.push(at[k] = { x: x, m: 1 });
       });
       var sum = function (l) { return l.reduce(function (n, o) { return n + o.m; }, 0); };
@@ -967,11 +980,11 @@
       var tags = function (x, m) {
         var o = m > 1 ? '<em class="nq" title="' + m + ' quests with this name: the quest&#39;s page lists the others">' + m + ' quests</em>' : '';
         var on = F.k === 0 ? 0 : F.k;   // (a kind you filter by is no news on every row)
-        if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>';
+        if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>'; if (x.hol) o += holTag(x.hol, one);
         if (x.cm) LCLS.forEach(function (c, i) { if (x.cm & (1 << i)) o += '<em class="cl" style="--c:' + CCOL[c] + '">' + c + '</em>'; });
         return o;
       };
-      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (list.length === 1 ? 'quest' : 'quests') +
+      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (list.length === 1 ? 'quest' : 'quests') + (one ? ' · <span class="hq-hol">' + esc(holShort(one)) + (wsWhen(one).when ? ', ' + wsWhen(one).when.replace(/^now, /, 'now ') : '') + '</span>' : '') +
         (((e.fac && F.fac == null) || (e.c && F.c == null)) ? '<i title="From your game files or the class you picked on Home"> · for your ' + [F.fac == null && e.fac ? FAC[e.fac] : '', F.c == null && e.c ? e.c : 'character'].filter(Boolean).join(' ') + '</i>' : '') + '</div>';
       if (!list.length) {   // why, and the way back (23 Dec)
         box.innerHTML = head + '<p class="hq-none"></p>';
@@ -1158,7 +1171,7 @@
     // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
     var loaded = function () { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
     // "On your route" is your own class and race's, as on the quest's page (without a character: on any of our routes)
-    var mine = window.wsRoute ? wsRoute().then(function (d) { if (d) { OWN = d; KINDS[5][1] = 'On your route'; } }) : null;
+    var mine = window.wsRoute ? wsRoute().then(function (d) { if (d) { OWN = d; KINDS[6][1] = 'On your route'; } }) : null;
     Promise.all([loadIndex(), mine]).then(function () { if (OWN) INDEX.forEach(function (x) { x.k = x.k & ~32 | (OWN.q[x.id] ? 32 : 0); }); loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
       .catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
     game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
