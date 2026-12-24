@@ -166,6 +166,23 @@ def lua_files(d):
                 yield os.path.join(root, f)
 
 
+def yes_for_alpha(ln):
+    """:SetText(<text>, r, g, b, true): true or false as the fifth value (AddLine has no alpha, there it is right)"""
+    ln = _blank_strings(ln)
+    for m in re.finditer(r':SetText\(', ln):
+        args, depth, i = [''], 0, m.end()
+        while i < len(ln) and (depth or ln[i] != ')'):
+            depth += (ln[i] in '([{') - (ln[i] in ')]}')
+            if ln[i] == ',' and not depth:
+                args.append('')
+            else:
+                args[-1] += ln[i]
+            i += 1
+        if len(args) > 4 and args[4].strip() in ('true', 'false'):
+            return True
+    return False
+
+
 def suppressed(lines, n):
     """'-- gate: ok' on line n (1-based) or the line above."""
     return any('gate: ok' in lines[i] for i in (n - 1, n - 2) if 0 <= i < len(lines))
@@ -463,6 +480,10 @@ def check_static(d, fp, rep, others):
             pc = plus_count(ln)
             if pc:
                 rep.err(f'{at}: writes a count as "+N" ({pc}); it reads like a stat bonus: say "and N more" or "N later"')
+            # (Jun's log 24 Dec, jj Guide 0.3.166: the header's hover gave an error instead of its tip)
+            if yes_for_alpha(ln):
+                rep.err(f'{at}: gives a tooltip\'s SetText true or false where its alpha belongs: an error in the game instead of the tip. '
+                        'The order is text, r, g, b, alpha, wrap: SetText(t, 1, 1, 1, 1, true)')
             if re.search(r'\bCombatLogGetCurrentEventInfo\s*\(', ln):
                 rep.err(f'{at}: reads the combat log (refused on Forever)')
             for p in PROTECTED:
