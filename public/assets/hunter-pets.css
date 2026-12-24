@@ -31,7 +31,7 @@
 .hp-abm { display: grid; gap: 7px; min-width: 0; align-content: start; }
 .hp-abh { display: flex; align-items: center; gap: 8px; min-height: 22px; }
 .hp-abh b { font-size: 15.5px; }
-.hp-chg { font-style: normal; font-size: 12px; font-weight: 600; color: #9fd0ff; }
+.hp-chg { font-style: normal; font-size: 12px; font-weight: 600; color: var(--ws-chg); }
 .hp-abf { margin-left: auto; display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--gfaint); } .hp-abf span { margin-left: 3px; }
 .hp-mfi { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px #000; }
 .hp-lad { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -116,7 +116,6 @@ html.ws-site[data-theme="light"] .hp-fh b, html.ws-site[data-theme="light"] .hp-
 html.ws-site[data-theme="light"] .hp-lnk, html.ws-site[data-theme="light"] .hp-rn i { color: #7a5410; }
 html.ws-site[data-theme="light"] .hp-rk.ok { background: color-mix(in srgb, var(--ink) 6%, var(--panel)); box-shadow: inset 0 0 0 1px var(--line); }
 html.ws-site[data-theme="light"] .hp-tb, html.ws-site[data-theme="light"] .hp-tc > span { background: color-mix(in srgb, var(--ink) 5%, var(--panel)); box-shadow: inset 0 0 0 1px var(--line); }
-html.ws-site[data-theme="light"] .hp-chg { color: #1f5fbf; }
 html.ws-site[data-theme="light"] .hp-fv mark, html.ws-site[data-theme="light"] .hp-plus { color: #1f7a3f; }
 html.ws-site[data-theme="light"] .hp-cv mark, html.ws-site[data-theme="light"] .hp-minus { color: #a8402c; }
 html.ws-site[data-theme="light"] .hp-rk.best { color: #1a1208; background: linear-gradient(180deg, #f6d396, #d29a48); box-shadow: inset 0 0 0 1px #a8740f; }

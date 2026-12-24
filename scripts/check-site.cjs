@@ -1016,10 +1016,12 @@ print(json.dumps([
       for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
       {   // 23 Dec: two Horde quests said "Alliance only", and Horde Shamans were sent to Dun Morogh (scripts/quest_sides.py)
         const bad = [], pins = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8')).L.find(l => l[0] === 'quest')[4];
-        for (const [id, f, z] of [[1518, 'H', 'Durotar'], [1521, 'H', 'Mulgore'], [94468, 'A', 'Loch Modan'], [8870, 'A', 'Ironforge'], [8828, 'H', 'Durotar'], [99199, 'H', 'Mulgore'], [79362, 'A', '']]) {
+        for (const [id, f, z] of [[1518, 'H', 'Durotar'], [1521, 'H', 'Mulgore'], [94468, 'A', 'Loch Modan'], [8870, 'A', 'Ironforge'], [8828, 'H', 'Durotar'], [99199, 'H', 'Mulgore'], [79362, 'A', ''], [92846, '', 'Desolace'], [92841, '', 'Desolace'], [93044, '', 'Desolace']]) {
           const q = Q[id] || {}, st = q.s || {};
           if (q.f !== f || (z && st.z !== z)) bad.push(`${id} ${q.n}: ${q.f} in ${st.z}, not ${f} in ${z}`);
         }
+        // no quest is "Alliance only" when a Horde quest needs it (24 Dec: Orgrul's Outcast Necromancers)
+        for (const q of Object.values(Q)) { const foe = p => q.f && (Q[p[0]] || {}).f && Q[p[0]].f !== q.f, one = q.po || []; for (const p of (q.pa || []).filter(foe).concat(one.length && one.every(foe) ? one : [])) bad.push(`${p[1]} is for the other side only, ${q.n} needs it`); }
         if (pins.some(p => p[0] === 1426 && /\|1518\//.test(p[4]))) bad.push('the world map shows the Horde Call of Earth in Dun Morogh');
         if (!pins.some(p => /\|6585\//.test(p[4]))) bad.push('the world map misses The Test of Skulls: run python3 scripts/world_map.py quests');
         bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'a quest names its side, and its giver stands where your side goes');
@@ -2596,6 +2598,9 @@ print(json.dumps([
     // what a vendor asks for ONE: 18 prices were 10% low (read with a reputation discount) and vials, sold by the 5, cost five times too much on recipe pages (22 Dec)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_buy.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/recipe/', 'what vendors ask: the same price for one on every page, no discount in it, and item pages say when it is sold by the 5') : fail('recipeskill', '/recipe/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // what a vendor asks for gear: the game's own rule, checked with prices players saw at vendors; Pix Xizzix takes no gold (24 Dec: "Costs 25g", he takes 100 Reals)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_ask.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), x = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i40.json'), 'utf8'))[272440] || {};
+      g.status === 0 && !x.buy && (x.cu || [])[0] === 125 ? ok('recipeskill', '/item/', 'what vendors ask for gear follows the game\'s own rule, and Pix Xizzix asks for Reals') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}; Defender's Grip Stabilizer ${JSON.stringify([x.buy, x.cu])}`); }
     // a cooldown is the game's own on every page (23 Dec: the Alchemy route said to make Transmute: Iron to Gold 187 times; it works once an hour)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_cd.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), cds = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => r.cd).length;
       g.status === 0 && cds > 10 ? ok('recipeskill', '/profession-leveling/', `cooldowns: the game's own on every page, and the planner leaves those ${cds} crafts out`) : fail('recipeskill', '/profession-leveling/', `cooldowns: ${few[few.length - 1]}, such as ${few[0]} (${cds} in the planner's data)`); }
@@ -3046,6 +3051,8 @@ print(json.dumps([
         : fail('rares', '/rares/ zones', `EK: ${ek.slice(0, 80)} | Kalimdor: ${ka.slice(0, 80)} | ${nul.slice(0, 2)}`);
       await pz.close();
     }
+    // the words "New" and "Changed" have one color each on every page, site.css --ws-new and --ws-chg (24 Dec: purple on Rares, green on recipes, "Changed" blue on Hunter pets)
+    for (const [f, re] of [['rares.css', /\.rr-new \{[^}]*var\(--ws-new\)/], ['db.css', /\.hd-new \{[^}]*var\(--ws-new\)/], ['spells.css', /--chg: var\(--ws-chg\); --new: var\(--ws-new\)/], ['gather.css', /\.gm-sk\.new \{ color: var\(--ws-new\)/], ['who.css', /--nw: var\(--ws-new\)/], ['hunter-pets.css', /\.hp-chg \{[^}]*var\(--ws-chg\)/]]) if (!re.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'))) bad.push(f + ': "New" or "Changed" has a color of its own');
     // a rare's loot is what the item pages say (24 Dec: 70 rares "No loot of its own", Mazzranache drops the Sleek Feathered Tunic)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'rares.py'), '--loot', '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop()); }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');

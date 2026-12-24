@@ -598,7 +598,7 @@
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
         return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
-      }), shown(vl, s.vn) + (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : ''), 'hd-vend', x.buy ? costs(x.buy, x.bs) : ''));
+      }), shown(vl, s.vn) + (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : ''), 'hd-vend', x.buy ? costs(x.buy, x.bs) : x.cu ? 'Costs <b>' + x.cu[0] + '</b> <a href="/item/' + x.cu[1] + '">' + esc(x.cu[2]) + (x.cu[0] > 1 ? 's' : '') + '</a>' : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
