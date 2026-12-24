@@ -10,7 +10,7 @@ bosses, all year. Only where EVERY row of an item in every loot table has the sa
 is left out, and so is gear only one side's paladins or shamans got in Classic: whether Forever still splits it is not known. One side only: where Blizzard's own data gives the quest
 the item starts to that side, by name or by the cities that thank you for it (Small Scroll has no such proof: left out). After a quest: one that Blizzard still has.
 
-nd = [text before ("the" at its end stands before every name), [[kind "i" item | "q" quest, id, name, slug or ""], ...], text after]"""
+nd = [text before ("the" at its end stands before every name), [[kind "i" item | "q" quest, id, name, slug or ""], ...], text after(, the holiday's key)]"""
 import collections, glob, gzip, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -20,7 +20,7 @@ SKILL = {164: 'Blacksmithing', 165: 'Leatherworking', 171: 'Alchemy', 197: 'Tail
 # (Seal and Rune of the Dawn: "Allows the acquisition of Scourgestones" in the game's own tooltip, and Classic's condition names their auras)
 WEAR, BAG = {237: (12846, 13209, 19812)}, {207: 12384, 208: 13370, 987: 11511}   # condition -> the item: worn (any of them), or in your bags (987 only in Felwood, where all of its monsters live)
 NAMES = {13370: 'Vitreous Focuser', 11511: 'Cenarion Beacon'}   # (quest items without a page: ItemSparse 1.60.1.71619)
-EVENT = {32: 'the Feast of Winter Veil', 500: 'Love is in the Air', 162: "Hallow's End"}
+EVENT = {32: ('the Feast of Winter Veil', 'wv'), 500: ('Love is in the Air', 'lv'), 162: ("Hallow's End", 'he')}   # (its key in site.js WHEN: the page adds the dates)
 LOOT = ('creature', 'reference', 'gameobject', 'pickpocketing', 'skinning', 'item', 'fishing', 'mail')
 
 
@@ -59,7 +59,7 @@ def table(src, static):
         c = next(iter(cs)); t, a, b, _ = cond[c]; starts = (x.get('use') or {}).get('sq')
         if c in WEAR: v = ['Drops only while you wear the', [item(k) for k in WEAR[c]], '']
         elif c in BAG: v = ['Drops only with the' if not item(BAG[c])[2].startswith('Cache') else 'Drops only with a', [item(BAG[c])], 'in your bags']
-        elif c in EVENT: v = ['Drops only during ' + EVENT[c], [], '']
+        elif c in EVENT: v = ['Drops only during ' + EVENT[c][0], [], '', EVENT[c][1]]
         elif t == 7 and a in SKILL and b <= 1: v = ['Drops only for players with ' + SKILL[a], [], '']
         elif t == 8 and str(a) in Q and str(a) in B and str(a) not in gone: v = ['Drops only after the quest', [quest(a)], '']
         elif c == 950: v = ['Drops only after the quest', [quest(4004), quest(4363)], '']   # (the Horde's and the Alliance's)

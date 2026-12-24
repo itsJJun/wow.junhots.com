@@ -213,6 +213,7 @@
       (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + '<dl class="hq-dl">';
     var kl = killTotal(q), k = kl.n, est = kl.est, elite = kl.elite;
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
+    if (q.wh && window.wsWhen) { var wh = wsWhen(q.wh); h += '<dt>Only during</dt><dd class="hq-wh">' + esc(wh.name) + (wh.when ? '<br><span class="hq-q">' + wh.when + '</span>' : '') + '</dd>'; }   // (scripts/quest_when.py)
     if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
     if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + nf(k) + '</dd>';
     if (zones.length > 1 && bgs.length < 2 && !/^\d+ (places|zones)$/.test(ans)) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';

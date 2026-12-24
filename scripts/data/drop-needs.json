@@ -72,7 +72,7 @@
 "19002":["Only the Horde can get it",[],""],
 "19003":["Only the Alliance can get it",[],""],
 "19018":["Drops only after the quest",[["q",7786,"Thunderaan the Windseeker","thunderaan-the-windseeker"]],""],
-"20400":["Drops only during Hallow's End",[],""],
+"20400":["Drops only during Hallow's End",[],"","he"],
 "20726":["Drops only for players with Enchanting",[],""],
 "20727":["Drops only for players with Enchanting",[],""],
 "20728":["Drops only for players with Enchanting",[],""],
@@ -84,7 +84,7 @@
 "20736":["Drops only for players with Enchanting",[],""],
 "21377":["Drops only after the quest",[["q",8460,"Timbermaw Ally","timbermaw-ally"]],""],
 "21383":["Drops only after the quest",[["q",8464,"Winterfall Activity","winterfall-activity"]],""],
-"21524":["Drops only during the Feast of Winter Veil",[],""],
-"21525":["Drops only during the Feast of Winter Veil",[],""],
-"22206":["Drops only during Love is in the Air",[],""]
+"21524":["Drops only during the Feast of Winter Veil",[],"","wv"],
+"21525":["Drops only during the Feast of Winter Veil",[],"","wv"],
+"22206":["Drops only during Love is in the Air",[],"","lv"]
 }

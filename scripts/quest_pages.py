@@ -618,6 +618,8 @@ def main():
     import quest_given; quest_given.main(True)         # what the quest gives you is no hunt (24 Dec)
     import quest_drops; quest_drops.main(True)         # a step names monsters of the quest's level and zone (23 Dec)
     import quest_words; quest_words.main(True)         # steps that are no kill (23 Dec)
+    import quest_when; quest_when.main(True)           # "Only during the Feast of Winter Veil" (24 Dec)
+    import drop_needs; drop_needs.main(True)           # "Drops only while you wear ..." on the steps (24 Dec)
     import quest_inside; quest_inside.main(True)       # a step in another dungeon or raid says which (23 Dec)
     import quest_twins; quest_twins.main()             # quests that share a name: what sets them apart (23 Dec)
     import quest_flight; quest_flight.main()           # "Fly to X": the nearest flight point on foot (24 Dec)

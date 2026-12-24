@@ -526,6 +526,37 @@
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (n) {
     addEventListener(n, function h(e) { if (n === 'scroll' && document.documentElement.scrollTop < 8) return; touched = true; removeEventListener(n, h, true); }, { capture: true, passive: true });
   });
+  // Holidays: when they are, from the game's own calendar (Holidays table, build 1.60.1.71619; scripts/quest_when.py --check holds this against it).
+  // [name, days, the dates it starts: no year = every year; E, M = the Darkmoon Faire in Elwynn Forest, in Mulgore]
+  var WHEN = {
+    "wv": ["Feast of Winter Veil", 18, ["12-15"]],
+    "lv": ["Love is in the Air", 5, ["02-11"]],
+    "he": ["Hallow's End", 15, ["10-18"]],
+    "hf": ["Harvest Festival", 7, ["2027-09-11"]],
+    "mf": ["Midsummer Fire Festival", 14, ["06-21"]],
+    "lf": ["Lunar Festival", 14, ["2027-02-02"]],
+    "cw": ["Children's Week", 0, []],
+    "df": ["Darkmoon Faire", 7, ["2026-12-07M", "2027-01-04E", "2027-02-08M", "2027-03-08E", "2027-04-05M", "2027-05-03E", "2027-06-07M", "2027-07-05E", "2027-08-09M", "2027-09-06E", "2027-10-04M", "2027-11-08E", "2027-12-06M", "2028-02-07M"]],
+    "fe": ["Stranglethorn Fishing Extravaganza", 0, []]
+  };
+  // key -> { name, when: "now, until January 2" | "February 11 to 16" | "", now }. dfE, dfM: the fair in one place only; wg: Winter Veil's presents, from December 25
+  window.wsWhen = function (k, at) {
+    var w = WHEN[k === 'wg' ? 'wv' : k.slice(0, 2)], now = at || Date.now(), y = new Date(now).getFullYear(), best = null, side = k.length > 2 ? k.slice(2) : '';
+    var day = function (d, bare) { return d.toLocaleDateString('en-US', bare ? { day: 'numeric' } : { month: 'long', day: 'numeric' }); };
+    if (k === 'fe') return { name: w[0], when: 'Sundays, 2 PM to 4 PM on your realm', now: false };
+    w[2].forEach(function (s) {
+      var p = s.replace(/[EM]$/, '').split('-'), in_ = /[EM]$/.test(s) ? s.slice(-1) : '';
+      if (side && in_ !== side) return;
+      (p.length > 2 ? [+p.shift()] : [y - 1, y, y + 1]).forEach(function (yr) {
+        var a = new Date(yr, p[0] - 1, +p[1], 6), e = new Date(yr, p[0] - 1, +p[1] + w[1], 6);
+        if (k === 'wg') a = new Date(yr, 11, 25, 6);
+        if (now < +e && (!best || a < best.a)) best = { a: a, e: e, in_: in_ };
+      });
+    });
+    if (!best) return { name: w[0], when: '', now: false };
+    var on = now >= +best.a, land = best.in_ ? 'in ' + (best.in_ === 'E' ? 'Elwynn Forest' : 'Mulgore') + ', ' : '';
+    return { name: w[0], now: on, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
+  };
   // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
   // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
   window.wsNone = function (el, o) {

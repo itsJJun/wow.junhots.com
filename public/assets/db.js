@@ -488,19 +488,10 @@
     return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">best first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
   function shown(list, n) { return n > list.length ? '<p class="hd-foot">' + list.length + ' of ' + nf(n) + ' listed</p>' : ''; }   // a long list keeps its best rows only
-  // The Darkmoon Faire's own people are only there while the fair is, a week at a time (the game's Holidays table, build 1.60.1.71619: 263 Elwynn Forest, 264 Mulgore)
-  var FAIRE = [10445,14822,14823,14827,14828,14829,14832,14833,14841,14844,14845,14846,14847,14849,14860,14864,14865,14866,14868,14869,14871],
-    FAIRE_AT = [['2026-12-07', 'Mulgore'], ['2027-01-04', 'Elwynn Forest'], ['2027-02-08', 'Mulgore'], ['2027-03-08', 'Elwynn Forest'], ['2027-04-05', 'Mulgore'], ['2027-05-03', 'Elwynn Forest'], ['2027-06-07', 'Mulgore'],
-      ['2027-07-05', 'Elwynn Forest'], ['2027-08-09', 'Mulgore'], ['2027-09-06', 'Elwynn Forest'], ['2027-10-04', 'Mulgore'], ['2027-11-08', 'Elwynn Forest'], ['2027-12-06', 'Mulgore'], ['2028-02-07', 'Mulgore']];
+  // The Darkmoon Faire's own people are only there while the fair is, a week at a time
+  var FAIRE = [10445,14822,14823,14827,14828,14829,14832,14833,14841,14844,14845,14846,14847,14849,14860,14864,14865,14866,14868,14869,14871];
   function atFaire(r) { return FAIRE.indexOf(r[0]) >= 0; }
-  function faire() {   // -> 'In Elwynn Forest from January 4, for a week'
-    var day = function (d) { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }, now = Date.now(), w = 7 * 864e5;
-    for (var i = 0; i < FAIRE_AT.length; i++) {
-      var a = new Date(FAIRE_AT[i][0] + 'T04:00:00'), e = new Date(+a + w);
-      if (now < +e) return now >= +a ? 'Now in ' + FAIRE_AT[i][1] + ', until ' + day(e) : 'Only while the fair is there: next in ' + FAIRE_AT[i][1] + ' from ' + day(a) + ', for a week';
-    }
-    return 'Only while the fair is there';
-  }
+  function faire() { var w = window.wsWhen ? wsWhen('df') : {}; return !w.when ? 'Only while the fair is there' : w.now ? 'Now ' + w.when.replace(/^now /, '') : 'Only while the fair is there: next ' + w.when; }   // (the dates: site.js WHEN)
   function vplace(r) { return atFaire(r) ? '<span class="hd-fair" title="' + faire() + '">Darkmoon Faire</span>' : esc(r[4]); }
   function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
@@ -541,7 +532,7 @@
   }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
-    if (s.nd) t.push('<span class="hd-need">' + s.nd[0] + s.nd[1].map(function (r, i) { return (!i ? ' ' : (i === s.nd[1].length - 1 ? ' or ' : ', ') + (/ the$/.test(s.nd[0]) ? 'the ' : '')) + (r[3] ? '<a class="hd-ql" href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : '<b>' + esc(r[2]) + '</b>'); }).join('') + (s.nd[2] && ' ' + s.nd[2]) + '.</span>');   // (scripts/drop_needs.py)
+    if (s.nd) t.push('<span class="hd-need">' + s.nd[0] + s.nd[1].map(function (r, i) { return (!i ? ' ' : (i === s.nd[1].length - 1 ? ' or ' : ', ') + (/ the$/.test(s.nd[0]) ? 'the ' : '')) + (r[3] ? '<a class="hd-ql" href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : '<b>' + esc(r[2]) + '</b>'); }).join('') + (s.nd[2] && ' ' + s.nd[2]) + (s.nd[3] && window.wsWhen && wsWhen(s.nd[3]).when ? ': ' + wsWhen(s.nd[3]).when : '') + '.</span>');   // (scripts/drop_needs.py)
     if (s.wd) t.push(worldDrop(s));
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8] !== 2 && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });
