@@ -496,6 +496,7 @@
   function declutter(wi) {
     var ps = [].slice.call(wi.querySelectorAll('.hq-wp')), boxes = [], img = wi.querySelector('img'), wr = wi.getBoundingClientRect();
     ps.forEach(function (el) { var d = el.querySelector('.hq-disc'); if (d) boxes.push(d.getBoundingClientRect()); });
+    var zb = WF.querySelector('.hq-zb'); if (zb && zb.offsetWidth) boxes.push(zb.getBoundingClientRect());
     var hit = function (r) { return boxes.some(function (b) { return r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1; }); };
     var fr = WF.getBoundingClientRect(), out = function (r) { return r.left < fr.left + 2 || r.right > fr.right - 2; };
     ps.forEach(function (el) {
@@ -503,8 +504,8 @@
       var best = null, l0 = el.classList.contains('l');
       [l0, !l0].forEach(function (l) {
         el.classList.toggle('l', l);
-        var r = em.getBoundingClientRect(); if (hit(r)) return;
-        var c = ink(img, r, wr) + (out(r) ? 1e3 : 0) + (l === l0 ? 0 : 1.5);   // (a near tie keeps the side the map's shape gave)
+        var r = em.getBoundingClientRect(); if (hit(r) || out(r)) return;   // (over the map's edge or under the buttons: no name; 24 Dec: "Eastern Plag")
+        var c = ink(img, r, wr) + (l === l0 ? 0 : 1.5);   // (a near tie keeps the side the map's shape gave)
         if (!best || c < best.c) best = { l: l, c: c, r: r };
       });
       if (best) { el.classList.toggle('l', best.l); boxes.push(best.r); } else em.hidden = true;

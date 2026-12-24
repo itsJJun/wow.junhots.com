@@ -954,10 +954,10 @@ print(json.dumps([
         await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-steps')), 8000); const s = await ph.evaluate(() => document.querySelector('.hq').innerText.replace(/\s+/g, ' ')); if (!want.test(s)) bad.push('/quest/' + id + '/ says: ' + s.slice(60, 400)); } }
     // a narrow window (1010-1240 px): the words of a step get the room; no name over the edge, no dot alone on a line (24 Dec: "Marshal's Refuge" ran into the next step's map)
     { const cx = await browser.newContext({ viewport: { width: 1100, height: 900 } }), g = await cx.newPage();
-      for (const id of [95790, 95483, 8292]) { await g.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hq-steps')), 8000); await g.waitForTimeout(400);
-        const r = await g.evaluate(() => { const o = []; document.querySelectorAll('.hq-steps .hq-sb').forEach(b => { const R = b.getBoundingClientRect().right; b.querySelectorAll('b, .hq-num, .hq-at, h3').forEach(e => { if (e.getBoundingClientRect().right > R + 1) o.push(e.textContent.slice(0, 30) + ' over the edge'); });
+      for (const [id, W] of [[95790, 1100], [95483, 1100], [8292, 1100], [3802, 1024], [5122, 1024]]) { await g.setViewportSize({ width: W, height: 900 }); await g.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hq-steps')), 8000); await g.waitForTimeout(400);
+        const r = await g.evaluate(() => { const o = document.documentElement.scrollWidth > innerWidth ? ['the page scrolls sideways'] : []; document.querySelectorAll('.hq-steps .hq-sb').forEach(b => { const R = b.getBoundingClientRect().right; b.querySelectorAll('b, .hq-num, .hq-at, .hq-warn, h3').forEach(e => { if (e.getBoundingClientRect().right > R + 1) o.push(e.textContent.slice(0, 30) + ' over the edge'); });
             b.querySelectorAll('p').forEach(p => { if (/^\s*·|·\s*$/m.test(p.innerText)) o.push('a dot alone: ' + p.innerText.replace(/\s+/g, ' ')); }); }); return o; });
-        if (r.length) bad.push('/quest/' + id + '/ at 1100 px: ' + r.slice(0, 3).join(', ')); }
+        if (r.length) bad.push('/quest/' + id + '/ at ' + W + ' px: ' + r.slice(0, 3).join(', ')); }
       await cx.close(); }
     // as many as the quest's own words ask for (23 Dec: "5 Sigil Fragment" while its text says 11, and Blizzard's own text "eleven pieces": later versions of the game made some quests shorter)
     // 95924 Panic at the Digsite: its own text says 9 Ironhide Ravasaurs, the counter in the game stops at 8 (the Dungeon Journal addon, 24 Dec)
