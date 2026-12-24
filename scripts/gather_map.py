@@ -5,6 +5,7 @@
     n: [[key, name, kind ('herb'|'ore'), skill or null, item id, icon, new in Forever 0/1, object ids], ...]
     z: {uiMap: [name, continent, {node index: count}]}
     d: {uiMap: {node index: [x, y, x, y, ...]}}    (percent of the zone map, as Questie stores them)
+    u: {uiMap: {node index: how many stand at one time}}   (about 1 in 5 spots, see standing(); what a zone is worth goes by this)
 
 Sources (WF_SRC, default /mnt/project-files):
   level-route/qdb-28nov-questie.json   Questie Forever: every object's spawns per zone
@@ -49,6 +50,94 @@ def table(sql, name, want):
             elif r is not None: r.append(t.group(1) if s.startswith("'") else None if s == 'NULL' else float(s) if re.search(r'[.eE]', s) else int(s))
 
 
+def standing(sql, tr, out_n, Z, D):
+    """{uiMap: {node index: how many stand at one time}} (24 Dec, board: Worth counted every spot as if a plant stood there, so the zones with
+    Black Lotus came first). Most spots stand empty: the game puts one plant on a group of three to six spots, and one spot can hold
+    several kinds (a silver vein in a tin vein's place). CMaNGOS has the groups: pool_gameobject + pool_pool + pool_template (max_limit) and
+    spawn_group (MaxCount) + spawn_group_entry (Chance). From its spots in a zone comes how often a place there is filled; the filled places
+    are split among the kinds a place can hold by how often each stands in Classic. Black Lotus: one in each of its zones (spawn_group "Winterspring
+    - Black Lotus (176589) (1)", MaxCount 1, 12 to 32 spots)."""
+    T = lambda name, *cols: table(sql, name, cols)
+    node = {o: i for i, n in enumerate(out_n) for o in n[7]}
+    many = collections.defaultdict(list)
+    for g, e in T('gameobject_spawn_entry', 'guid', 'entry'): many[g].append(e)
+    pool, limit = {g: (p, c) for g, p, c in T('pool_gameobject', 'guid', 'pool_entry', 'chance')}, dict(T('pool_template', 'entry', 'max_limit'))
+    mother = {p: (m, c) for p, m, c in T('pool_pool', 'pool_id', 'mother_pool', 'chance')}
+    gmax = {i: m for i, t, m in T('spawn_group', 'Id', 'Type', 'MaxCount') if t == 1}
+    group = {g: i for i, g in T('spawn_group_spawn', 'Id', 'Guid') if i in gmax}
+    kinds = collections.defaultdict(list)
+    for i, e, c in T('spawn_group_entry', 'Id', 'Entry', 'Chance'): kinds[i].append((e, c))
+
+    def share(l, lim):   # how likely each member is the one (or one of lim) that stands: a chance of its own, the others alike
+        if not lim: return {k: 1 for k, _ in l}
+        own = sum(c for _, c in l)
+        if lim == 1 and own:
+            rest = max(0, 100 - own) / 100 / (sum(1 for _, c in l if not c) or 1)
+            return {k: c / max(100, own) if c else rest for k, c in l}
+        return {k: min(1, lim / len(l)) for k, _ in l}
+    mem, kids, size = collections.defaultdict(list), collections.defaultdict(list), collections.Counter(group.values())
+    for g, (p, c) in pool.items(): mem[p].append((g, c))
+    for p, (m, c) in mother.items(): kids[m].append((p, c))
+    in_pool, in_mother = {p: share(l, limit.get(p, 1)) for p, l in mem.items()}, {m: share(l, limit.get(m, 1)) for m, l in kids.items()}
+
+    def up(g):
+        if g in pool:
+            p = pool[g][0]; v = in_pool[p][g]
+            while p in mother: v *= in_mother[mother[p][0]][p]; p = mother[p][0]
+            return v
+        return min(1, gmax[group[g]] / size[group[g]]) if g in group and gmax[group[g]] else 1
+
+    def what(g, i):   # which kinds a spot holds, and how often
+        if i: return {i: 1}
+        if many.get(g): return {e: 1 / len(many[g]) for e in many[g]}
+        return share(kinds[group[g]], 1) if g in group else {}
+    near = collections.defaultdict(list)   # (zone, kind, rough place) -> [(x, y, node)]
+    for um, d in D.items():
+        for i, l in d.items():
+            for x, y in zip(l[::2], l[1::2]): near[(um, out_n[i][2], int(x), int(y))].append((x, y, i))
+    LOTUS = next(i for i, n in enumerate(out_n) if n[1] == 'Black Lotus')
+    here, world, place = collections.defaultdict(lambda: [0, 0.0]), collections.defaultdict(lambda: [0, 0.0]), collections.defaultdict(lambda: [set(), 0.0])
+    for g, i, m, x, y in T('gameobject', 'guid', 'id', 'map', 'position_x', 'position_y'):
+        w = {node[e]: q for e, q in what(g, i).items() if e in node}
+        if not w or LOTUS in w: continue
+        k, v, best = out_n[next(iter(w))][2], up(g), None
+        for n, q in w.items(): world[n][0] += 1; world[n][1] += v * q
+        for z in tr['zones']:   # [uiMap, continent, x from, to, y from, to, ...]
+            if z[1] != m or not (z[2] <= x <= z[3] and z[4] <= y <= z[5]): continue
+            px, py = (z[5] - y) / (z[5] - z[4]) * 100, (z[3] - x) / (z[3] - z[2]) * 100
+            for a in (-1, 0, 1):
+                for b in (-1, 0, 1):
+                    for X, Y, n in near.get((z[0], k, int(px) + a, int(py) + b), ()):
+                        d = max(abs(X - px), abs(Y - py))
+                        if d < .35 and (best is None or d < best[0]): best = (d, z[0])
+        if best:
+            for n, q in w.items(): here[(best[1], n)][0] += 1; here[(best[1], n)][1] += v * q
+            c = place[(best[1], k)]; c[0].add((round(x / 3), round(y / 3))); c[1] += v
+    filled = {k: sum(c[1] for (_, kk), c in place.items() if kk == k) / sum(len(c[0]) for (_, kk), c in place.items() if kk == k) for k in ('herb', 'ore')}
+    # a kind Classic does not know (None) counts like the others at its place
+    rate = lambda i, um: here[(um, i)][1] / here[(um, i)][0] if here[(um, i)][0] >= 8 else world[i][1] / world[i][0] if world[i][0] else None
+    RARE = re.compile(r'Silver|Gold|Truesilver|Dark Iron')   # a rare vein in a common one's place: never more often than it is in Classic
+    out = {}
+    for um in Z:
+        for k in ('herb', 'ore'):
+            c = place[(um, k)]; p = min(1, c[1] / len(c[0])) if len(c[0]) >= 20 else filled[k]
+            spots, grid = [], {}
+            for x, y, i in sorted((x, y, i) for i, l in D.get(um, {}).items() if out_n[i][2] == k and i != LOTUS for x, y in zip(l[::2], l[1::2])):   # spots under 0.35 apart are one place
+                s = next((s for a in (-1, 0, 1) for b in (-1, 0, 1) for s in grid.get((int(x * 2) + a, int(y * 2) + b), ()) if abs(s[0] - x) <= .35 and abs(s[1] - y) <= .35), None)
+                if s: s[2].add(i)
+                else: s = (x, y, {i}); spots.append(s); grid.setdefault((int(x * 2), int(y * 2)), []).append(s)
+            for _, _, s in spots:
+                w = {i: rate(i, um) for i in s}; known = [v for v in w.values() if v is not None]; mid = sum(known) / len(known) if known else 1
+                w = {i: mid if v is None else max(v, 1e-4) for i, v in w.items()}; t = sum(w.values())
+                for i, v in w.items():
+                    q = p * v / t
+                    if RARE.search(out_n[i][1]) and world[i][0]: q = min(q, max(rate(i, um), world[i][1] / world[i][0]))
+                    o = out.setdefault(um, {}); o[i] = o.get(i, 0) + q
+        if LOTUS in Z[um][2]: out.setdefault(um, {})[LOTUS] = 1
+    print('  standing at one time: %d of %d spots; herbs %d%%, ore %d%% of the places' % (sum(sum(o.values()) for o in out.values()), sum(sum(z[2].values()) for z in Z.values()), 100 * filled['herb'], 100 * filled['ore']))
+    return {um: {i: round(v, 1) for i, v in sorted(o.items())} for um, o in out.items()}
+
+
 def main():
     qd = json.load(open(os.path.join(SRC, 'level-route/qdb-28nov-questie.json')))['Object']
     # zones: area -> uiMap (same rule as scripts/quest_pages.py)
@@ -67,7 +156,6 @@ def main():
             if r['Type_%d' % k] == '2' and r['_Index_%d' % k] in ('2', '3'): lock_skill[int(r['ID'])] = int(r['Skill_%d' % k]); break
     sql = gzip.open(os.path.join(SRC, 'farm-finder/src/cdb.sql.gz'), 'rt', encoding='utf-8', errors='replace').read()
     go_skill = {e: lock_skill[d0] for e, ty, d0 in table(sql, 'gameobject_template', ['entry', 'type', 'data0']) if ty == 3 and d0 in lock_skill}
-    del sql
     # items: name -> id (trade goods), icons
     files = {r['ID']: r['FileName'].rsplit('.', 1)[0].lower() for r in csv.DictReader(open(os.path.join(SRC, 'farm-finder/src/ManifestInterfaceData.csv'), encoding='utf-8'))}
     icon, goods = {}, set()
@@ -120,7 +208,7 @@ def main():
             Z.setdefault(um, [UNAME.get(um, ''), mini[str(um)][0], {}])[2][idx] = len(l)
             D.setdefault(um, {})[idx] = [v for p in l for v in p]
     os.makedirs(OUT, exist_ok=True)
-    json.dump({'n': out_n, 'z': Z, 'd': D}, open(os.path.join(OUT, 'nodes.json'), 'w'), separators=(',', ':'))
+    json.dump({'n': out_n, 'z': Z, 'd': D, 'u': standing(sql, tr, out_n, Z, D)}, open(os.path.join(OUT, 'nodes.json'), 'w'), separators=(',', ':'))
     n_sp = sum(sum(c.values()) for _, _, c in Z.values())
     print('Gathering map: %d node types (%d new in Forever), %d spots in %d zones' % (len(out_n), sum(x[6] for x in out_n), n_sp, len(Z)))
     for x in out_n:
