@@ -777,7 +777,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </section>
 
   <section>
-    <div class="shead"><h2>Best enchant per slot</h2><span class="muted small">What a class wants at a level (Forever Leveling BiS weights, mats within that level's budget)</span></div>
+    <div class="shead"><h2>Best enchant per slot</h2><span class="muted small">What adds most at a level, by our own stat weights (mats within that level's budget)</span></div>
     <div class="panel">
       <div class="filters" style="margin:0">
         <select id="bisClass" aria-label="Class"></select><select id="bisSpec" aria-label="Spec"></select>
@@ -808,7 +808,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <div class="panel"><div class="pop" id="pop"></div></div>
   </section>
 
-  <p class="wf-credits">Players: classicplus.io census, specs from WoWCensus.io (via wowforeverguides.com). Enchant scores: Forever Leveling BiS stat weights, a leveling model. Prices: your auction house, each hour (or your own scan).</p>
+  <p class="wf-credits">Players: classicplus.io census, specs from WoWCensus.io (via wowforeverguides.com). Share of requests: Forever Leveling BiS stat weights, a leveling model. Best enchant per slot: our own stat weights from leveling sims. Prices: your auction house, each hour (or your own scan).</p>
 </div>
 <script>
 </script><script src="/data/enchants-D-32c6a86aaae339.js"></script><script>
@@ -862,7 +862,7 @@ const ENG = (() => {
   const hard = e => e.f && (e.f.kind === 'rep' && /Exalted|Revered/.test(e.f.rep || '') || (e.f.kind === 'drop' && !e.f.ah));
   // Best enchant(s) per slot for one spec at level L. Each pick: {slot, win:[enchants], w: demand weight, best}
   function slotPicks(D, bySlot, speeds, ck, sp, L, cap, opts = {}) {
-    const br = D.W[ck + '.' + sp.id]; if (!br) return [];
+    const br = opts.W ? opts.W(ck, sp.id) : D.W[ck + '.' + sp.id]; if (!br) return [];
     const [, w, speedRef] = bracket(br, L);
     const setups = sp.setup === 'staff' && L >= 55 ? [['staff', .5], ['oh', .5]] : [[sp.setup, 1]];
     const picks = [];
@@ -876,15 +876,17 @@ const ENG = (() => {
           const s = score(e, w, L, speedRef, su === '2h' || su === 'staff');
           if (s > 0) cands.push([e, s]);
         }
+        // an enchant whose stat has no number in our weights yet (haste): named, never ranked
+        const open = !opts.W ? [] : cats.flatMap(k => bySlot[k] || []).filter(e => e.cost <= cap && e.st.hastertng && w.hastertng == null && !(opts.skipHard && hard(e)));
         let rest = 1;
         if (g === 'feet') {
           const sp8 = speeds.find(e => e.cost <= cap && (L === 60 || e.st.speed < 8));
           const share = L === 60 ? DEF.speedAt60 : DEF.speedLeveling;
           if (sp8) { picks.push({ slot: g, win: [sp8], w: gw * share, speed: true }); rest = 1 - share; }
         }
-        if (!cands.length) continue;
+        if (!cands.length) { if (opts.W) picks.push({ slot: g, win: [], open, w: 0, dear: !cats.some(k => (bySlot[k] || []).some(e => e.cost <= cap)) }); continue; }   // the slot stays, and says so
         const best = Math.max(...cands.map(x => x[1]));
-        picks.push({ slot: g, win: cands.filter(x => x[1] >= best * .9).sort((a, b) => b[1] - a[1]).map(x => x[0]), w: gw * rest, best });
+        picks.push({ slot: g, win: cands.filter(x => x[1] >= best * .9).sort((a, b) => b[1] - a[1]).map(x => x[0]), w: gw * rest, best, open });
       }
     });
     // a slot whose best enchant adds little next to the character's best slot gets asked for less
@@ -1242,18 +1244,25 @@ function renderNext() {
   const col = (t, sub, l) => `<div><div class="colh"><h3>${t}</h3><span class="muted small">${sub}</span></div><div class="list">${l.slice(0, 6).map(([e, r], i) => card(e, r, i + 1)).join('') || '<div class="muted small">Nothing left here.</div>'}</div></div>`;
   $('#next').innerHTML = col('Learn now', `skill ${S.skill} or less`, now) + col('Next up', `skill ${S.skill + 1} to ${Math.min(300, S.skill + 75)}`, soon) + col('Later', `skill ${S.skill + 76}+`, later);
 }
+// "Best enchant per slot" goes by our own stat weights (/item/data/w.json, the ones Gear upgrades and jj Gear score with), board 24 Dec.
+// An enhancement shaman with a shield has no weights of its own there: the same spec's
+let OWNW;   // undefined = on its way, null = did not load
+const ownW = (ck, id) => { const s = OWNW && OWNW[ck] || {}, x = s[id] || (id === 'enhshield' ? s.enhancement : null); return x && x.b; };
+fetch('/item/data/w.json').then(r => r.json()).then(j => { OWNW = j.W; }).catch(() => { OWNW = null; }).then(() => renderBis());
 function renderBis() {
   if (waits()) return;
   const c = D.classes.find(x => x.key === $('#bisClass').value) || D.classes[0];
   const sp = c.specs.find(x => x.id === $('#bisSpec').value) || c.specs[0];
   const L = Math.max(10, Math.min(60, +$('#bisLvl').value || 30));
-  const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, skipHard: !S.hard });
+  if (!OWNW) { $('#bisOut').innerHTML = '<div class="muted">' + (OWNW === null ? 'The best enchants did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
+  const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, skipHard: !S.hard, W: ownW });
   const merged = {};
   for (const p of picks) (merged[p.slot] = merged[p.slot] || []).push(p);
   $('#bisOut').classList.toggle('four', Object.keys(merged).length % 3 === 1);   // 7 or 10 slots: four across, so none is left alone
   $('#bisOut').innerHTML = Object.entries(merged).map(([slot, ps]) => {
-    const names = ps.map(p => p.win.slice(0, 2).map(e => `<b>${esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''))}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
-    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names}</div>`;
+    const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="Our stat weights have no number for haste yet, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored yet</span>`).join('');
+    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => `<b>${esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''))}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
+    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || (open ? '' : '<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${open && names ? '<br>' : ''}${open}</div>`;
   }).join('') || '<div class="muted">No enchant fits this budget.</div>';
 }
 const CATS = [['enchants', 'All enchants'], ['weapon', 'Weapon'], ['twohand', '2H Weapon'], ['wrist', 'Bracer'], ['chest', 'Chest'], ['feet', 'Boots'], ['hands', 'Gloves'],
