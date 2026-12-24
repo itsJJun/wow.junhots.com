@@ -56,6 +56,13 @@ def main(write=True):
     return bad
 
 
+def foe():
+    """a flight point in the slot of a side that can't use it ([Horde, Alliance]); travel.json knows whose each one is"""
+    own = collections.defaultdict(set)
+    for t in rd(os.path.join(PUB, 'level-route/data/travel.json'))['taxi'].values(): own[t[3].split(',')[0]].add(t[4])
+    return sorted({'%s for the %s' % (v[0], ('Horde', 'Alliance')[i]) for f in files() for o, _ in spots(rd(f)) for i, v in enumerate(o['fly']) if v and not own[v[0]] & {'HA'[i], 'N'}})
+
+
 # a starting zone's own city: taken as long as it is no more than a third farther than another zone's flight point (Camp Narache: Thunder Bluff 3,300 yd, Camp Taurajo in the Barrens 3,150)
 HOME = {1411: 'Orgrimmar', 1412: 'Thunder Bluff', 1420: 'Undercity', 1426: 'Ironforge', 1429: 'Stormwind', 1438: "Rut'theran Village"}
 
@@ -125,4 +132,6 @@ if __name__ == '__main__':
         t = table(sys.argv[sys.argv.index('--table') + 1])
         open(DATA, 'w', encoding='utf-8').write('{"names":%s,\n"at":{\n%s\n}}\n' % (json.dumps(t['names'], ensure_ascii=False), ',\n'.join('"%s":%s' % (k, json.dumps(v, separators=(',', ':'))) for k, v in t['at'].items()))); print(sum(map(len, t['at'].values())), 'spots')
     check = '--check' in sys.argv; bad = main(not check); print(len(bad), 'flight points' + (' are not the nearest on foot' if check else ' changed'), '; '.join(bad[:4]))
-    if check and bad: sys.exit(1)
+    wrong = foe()
+    if wrong: print(len(wrong), "flight points of the other side:", '; '.join(wrong[:4]))
+    if check and (bad or wrong): sys.exit(1)

@@ -942,6 +942,7 @@ print(json.dumps([
       for (const f of fs.readdirSync(path.join(ROOT, 'quest', 'data')).filter(f => /^q\d+\.json$/.test(f))) for (const q of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest', 'data', f))))) for (const w of [q.s, q.t]) {
         const re = w && w.fly && far[w.z], n = re && (w.fly[w.z === 'Mulgore' ? 0 : 1] || [])[0]; if (n && !re.test(n)) bad.push(`${q.n}: ${w.n} in ${w.z}, "Fly to ${n}"`); } }
     // the Dungeons page and the quest page never say two numbers (board, 24 Dec: Twisted Evils 25 and 15)
+    if (/title="Straight line/.test(fs.readFileSync(path.join(ROOT, 'assets/quest.js'), 'utf8'))) bad.push('quest.js calls every way from a flight point a straight line');
     { const g9 = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_quest_chains.py'), '--check'], { encoding: 'utf8' }); if (g9.status) bad.push((g9.stdout + g9.stderr).trim().split('\n').pop()); }
     { const g8 = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_counts.py'), '--check'], { encoding: 'utf8' }); if (g8.status) bad.push((g8.stdout + g8.stderr).trim().split('\n').pop()); }
     { const g6 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_inside.py'), '--check'], { encoding: 'utf8' }); if (g6.status) bad.push((g6.stdout + g6.stderr).trim().split('\n').pop());
