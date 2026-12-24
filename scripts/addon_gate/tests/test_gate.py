@@ -1456,6 +1456,23 @@ def busy_cases(root):
                        env=dict(os.environ, JUNHOTS_BUSY_KNOWN=os.path.join(root, 'bm_over-known.txt')))
     ok = p.returncode == 1 and '[' + over + ']' in p.stdout
     print(('ok  ' if ok else 'FAIL') + ' bm_in_gate' + ('' if ok else '\n' + p.stdout + p.stderr))
+    bad += not ok
+    # the same set again comes from the first run's answers; one letter changed (the size stays) and it is played again
+    keep, sd = os.path.join(root, 'bm-kept'), os.path.join(root, 'bm_over')
+    core = os.path.join(sd, 'JunhotsBmA', 'Core.lua')
+
+    def look():
+        p = subprocess.run([sys.executable, '-c', 'import sys; sys.path.insert(0, sys.argv[1]); from busy import check; print(sorted(check.Played(sys.argv[2], ["busy"]).found))',
+                            os.path.dirname(GATE), sd], capture_output=True, text=True, env=dict(os.environ, JUNHOTS_BUSY_CACHE=keep))
+        return p.stdout, {f: os.stat(os.path.join(keep, f)).st_mtime_ns for f in os.listdir(keep) if f.endswith('.json')}
+    first, again = look(), look()
+    with open(core) as f:
+        src = f.read()
+    with open(core, 'w') as f:
+        f.write(src.replace('BmAWin', 'BmAWon'))
+    other = look()
+    ok = over in first[0] and first == again and first[1] and over.replace('Win', 'Won') in other[0] and len(other[1]) == 2 * len(first[1])
+    print(('ok  ' if ok else 'FAIL') + ' bm_kept_answers' + ('' if ok else f'\n{first}\n{again}\n{other}'))
     return bad + (not ok)
 
 
