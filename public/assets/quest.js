@@ -49,7 +49,7 @@
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
     if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="' + far(f[i]) + '">' + yd(f[i][1]) + '</i></span></span>';
     if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="' + far(f[0]) + '">' + yd(f[0][1]) + '</i></span></span>';
-    return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b>\u00a0<i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span></span></span>';
+    return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to ' + [1, 0].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b>\u00a0<i>(' + (j ? 'Alliance' : 'Horde') + ')</i>'; }).join(' <i>or</i> ') + '</span></span></span>';
   }
 
   // ------------------------------------------------------------------ data
@@ -210,7 +210,7 @@
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
       ans = !oout ? inName(partNames(partsOf(q))) : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
-    } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? 'Just a talk' : 'Not much known yet';
+    } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? (st[0].same && st[0].w && st[0].w.k === 'o' ? (/\b(present|gift)\b/i.test(st[0].w.n) ? 'Just open it' : 'Just a click') : 'Just a talk') : 'Not much known yet';
     else if (oneDun(q) && obs.every(function (x) { return x.o.dg; })) ans = inName(oneDun(q));   // (one form for every dungeon quest: the work is in there, who gives it may stand outside)
     else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? st[st.length - 1].zone : en.n || 'someone we don’t know yet'); }
     else if (home.w && home.w.n && obs.every(function (x) { return x.o.k === 'i' && (x.o.it === 1 || x.o.it === 2 || x.o.bu || x.o.mk) && !x.zone && !x.ins; }))   // ("All in Ironforge": the axes are made or bought elsewhere)
@@ -232,7 +232,7 @@
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
     if (q.rp) h += '<dt>Reputation</dt><dd>' + q.rp.map(function (r) { return esc(r[0]) + ' ' + (r[1] < 0 ? '−' : '+') + nf(Math.abs(r[1])); }).join('<br>') + '</dd>';
     h += '</dl>';
-    if (q.wh === 'wg') h += '<p class="hq-gone hq-src">That the presents start on December 25 comes from Classic 1.12 data; on Forever it may differ.</p>';
+    if (q.wh === 'wg') h += '<p class="hq-gone hq-src">The December 25 start comes from Classic 1.12 data; on Forever it may differ.</p>';
     if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
     else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
     return h;
@@ -283,7 +283,7 @@
       var srcs = (o.src || []).slice(0, 3), name = (o.c && o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var card = '<span class="hq-ch">' + ic(o.ic) + '<span><b class="w">' + esc(o.n) + '</b><small>' + (o.qi ? 'Quest item' : o.k === 'i' ? 'Item' : '') + '</small></span></span>' +
         (srcs.length ? '<span class="hq-cl">' + (o.k === 'i' ? 'From ' : '') + srcs.map(function (s) { return esc(s.n); }).join(', ') + '</span>' : '');
-      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' && !(o.nk && (!(o.src[0] || {}).d || o.dg)) ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
+      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' && !(o.nk && (!(o.src[0] || {}).d || o.dg || /\b(Credit|Marker|Trigger)\b/.test(o.src[0].n))) ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
       var title = o.k === 'i' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + hv(esc(o.n), card) : o.k === 'k' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + (srcs[0] ? who(Object.assign({}, srcs[0], { n: o.n })) : esc(o.n)) : (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
@@ -327,11 +327,10 @@
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">We don’t know who ' + (x.kind === 'give' ? 'gives' : 'takes') + ' it yet</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       else if (wv.qt) nm = '<span title="Named in the quest\'s own text">' + nm + '</span>';
-      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? '</span> <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
+      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? '</span> <span class="hq-at' + (wv.two ? ' hq-2l">Alliance: ' + esc(wv.z.replace(/ City$/, '')) : '">' + esc(wv.z)) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '') + (wv.two ? '</span> <span class="hq-at hq-2l">Horde: ' + esc(wv.two.z) + ' <span class="hq-num">' + Math.round(wv.two.x) + ',\u00a0' + Math.round(wv.two.y) + '</span></span>' : '');
       top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? /hq-at/.test(sb) ? '<p class="hq-flyt"><span>' + sb + '</p>' : '<p>' + sb + '</p>' : '') + '</div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
-      if (wv.two) facts.push('<span class="hq-q hq-two"><span>For the Horde: ' + esc(wv.two.z) + '\u00a0' + Math.round(wv.two.x) + ',\u00a0' + Math.round(wv.two.y) + '</span></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
       if (x.ins && x.ins.ent) facts.push(doorOf(x.ins));
       if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + (wv.mob ? wv.mob.map(who).join(', ') + (wv.mn ? ' <a href="/item/' + wv.id + '">and ' + wv.mn + ' more</a>' : '') : esc(wv.src.join(', '))) + '</span>');

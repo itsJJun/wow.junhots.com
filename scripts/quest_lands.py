@@ -6,7 +6,8 @@ Ironforge; the Darkmoon Faire's people "in Elwynn Forest" while the fair is in M
   python3 scripts/quest_lands.py --check               # quests for both sides whose giver or taker is one of ours in both lands but has only one place
 
 The page (quest.js `land`) shows your side's place, both without a character, and for the fair the one where it is now or next. Needs QuestieDB's spots
-(level-route/qdb-*.json), as quest_sides.py does. Run after it; quest_flight.py puts the way on foot in."""
+(level-route/qdb-*.json), as quest_sides.py does. Run after it; quest_flight.py puts the way on foot in, then quest_inside.py (the zone
+in the Quests list) and quest_chain.py, because the Alliance's place is the page's own now."""
 import glob, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -52,7 +53,7 @@ def main():
                 w.update(A); w['os'] = H; c += 1
         if c: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False); n += c
     json.dump(dict(sorted(data.items())), open(DATA, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
-    import quest_flight; quest_flight.main()
+    import quest_flight, quest_inside; quest_flight.main(); quest_inside.main(True)   # (then quest_chain.py)
     print(n, 'places,', len(data), 'people and things in both lands')
 
 
