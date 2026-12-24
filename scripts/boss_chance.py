@@ -24,9 +24,11 @@ def chances():
     return {i: {n: min(v) for n, v in m.items() if len(v) == 1} for i, m in out.items()}
 
 
+RANK = lambda r: (0 if r[4] and not r[5] else 1 if r[4] else 2, -(r[7] or 0) * (0.5 if r[3] else 1), r[1])   # (db_pages.py's order of a page's drops)
+
+
 def main(write):
     C, bad = chances(), []
-    rank = lambda r: (0 if r[4] and not r[5] else 1 if r[4] else 2, -(r[7] or 0) * (0.5 if r[3] else 1), r[1])   # (db_pages.py's order)
     for f in sorted(glob.glob(os.path.join(PUB, 'item/data/i[0-9][0-9].json'))):
         d, n = read(f), len(bad)
         for i in set(d) & set(C):
@@ -34,7 +36,7 @@ def main(write):
             for r in l:
                 p = C[i].get(r[1])
                 if p and (r[7], r[8]) != (p, 2): bad.append('%s from %s: item page %s, Dungeons page %s%%' % (d[i]['n'], r[1], '%s%%' % r[7] if r[7] is not None else 'nothing', p)); r[7], r[8] = p, 2
-            if len(bad) > m: l.sort(key=rank)
+            if len(bad) > m: l.sort(key=RANK)
         if write and len(bad) > n: open(f, 'w', encoding='utf-8').write(dump(d))
     return bad
 

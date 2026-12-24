@@ -2613,6 +2613,9 @@ print(json.dumps([
     // a dungeon boss's loot has one chance on the Dungeons page and the item pages (24 Dec: Mantle of Doan 47% there, 25% here)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'boss_chance.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/item/', 'a boss drop has the Dungeons page\'s chance') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // loot a boss rolls two or three times: the chance to see it in one kill counts every roll, on the item page and in Farm finder (24 Dec: Hammer of Bestial Fury 7% from Emeriss, really 14%)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'loot_rolls.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/item/', 'a boss that rolls its loot more than once has every roll in its drop chance') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}`); }
     // what a vendor asks for gear: the game's own rule, checked with prices players saw at vendors; Pix Xizzix takes no gold (24 Dec: "Costs 25g", he takes 100 Reals)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_ask.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), x = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i40.json'), 'utf8'))[272440] || {};
       g.status === 0 && !x.buy && (x.cu || [])[0] === 125 ? ok('recipeskill', '/item/', 'what vendors ask for gear follows the game\'s own rule, Pix Xizzix asks for Reals and the trade hubs for Merchant\'s Favor') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}; Defender's Grip Stabilizer ${JSON.stringify([x.buy, x.cu])}`); }
