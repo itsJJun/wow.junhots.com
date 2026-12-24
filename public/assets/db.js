@@ -541,6 +541,7 @@
   }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
+    if (s.nd) t.push('<span class="hd-need">' + s.nd[0] + s.nd[1].map(function (r, i) { return (i ? ' or ' : ' ') + (r[3] ? '<a class="hd-ql" href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : '<b>' + esc(r[2]) + '</b>'); }).join('') + (s.nd[2] && ' ' + s.nd[2]) + '.</span>');   // (scripts/drop_needs.py)
     if (s.wd) t.push(worldDrop(s));
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8] !== 2 && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });

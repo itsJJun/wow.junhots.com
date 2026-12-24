@@ -305,6 +305,7 @@
       if (el.length) w.push(warn('Elite ' + esc(el.map(function (s) { return s.lv; }).filter(Boolean).sort()[0] || '')));
       if (kk && kk.qo) w.push(warn('Drops only while on the quest'));
       if (w.length) facts.push(w.join(' '));
+      if (o.nd) facts.push('<span class="hq-nd">' + warn('<span>' + o.nd[0] + o.nd[1].map(function (r, i) { return (i ? ' or ' : ' ') + (r[3] ? '<a href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : esc(r[2])); }).join('') + (o.nd[2] && ' ' + o.nd[2]) + '</span>') + '</span>');   // (scripts/drop_needs.py)
       if (x.gate) facts.push(doorOf(x.ins));
       var zs = obPts(o);
       if (zs.length > 1 && !x.ins) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + (z[1].length > 2 || !(o.src || []).every(function (s) { return s.v; }) ? ' <i>' + z[1].length / 2 + '</i>' : '') + '</button>'; }).join('') + '</span>');

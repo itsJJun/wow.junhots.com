@@ -2616,6 +2616,13 @@ print(json.dumps([
     // loot a boss rolls two or three times: the chance to see it in one kill counts every roll, on the item page and in Farm finder (24 Dec: Hammer of Bestial Fury 7% from Emeriss, really 14%)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'loot_rolls.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/item/', 'a boss that rolls its loot more than once has every roll in its drop chance') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // a drop with a condition says it (24 Dec: Minion's Scourgestone "47 monsters drop it, 50%" and nothing of the trinket you must wear; Winter Hats 100%, all year)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'drop_needs.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), p = await newPage(), said = [];
+      for (const [u, sel, want] of [['item/12840', '.hd-need', 'Drops only while you wear the Argent Dawn Commission.'], ['item/21524', '.hd-need', 'Drops only during the Feast of Winter Veil.'], ['quest/5402', '.hq-nd', 'Drops only while you wear the Argent Dawn Commission']]) {
+        await p.goto(BASE + u, { waitUntil: 'load' }); const t = await p.locator(sel).first().textContent({ timeout: 8000 }).catch(() => ''); if (t.trim() !== want) said.push(u + ' says "' + t + '"');
+      }
+      await p.close();
+      g.status === 0 && !said.length ? ok('recipeskill', '/item/', 'a drop that asks for something says so: what to wear or carry, a quest first, a profession, a side, a holiday') : fail('recipeskill', '/item/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
     // what a vendor asks for gear: the game's own rule, checked with prices players saw at vendors; Pix Xizzix takes no gold (24 Dec: "Costs 25g", he takes 100 Reals)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_ask.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), x = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i40.json'), 'utf8'))[272440] || {};
       g.status === 0 && !x.buy && (x.cu || [])[0] === 125 ? ok('recipeskill', '/item/', 'what vendors ask for gear follows the game\'s own rule, Pix Xizzix asks for Reals and the trade hubs for Merchant\'s Favor') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}; Defender's Grip Stabilizer ${JSON.stringify([x.buy, x.cu])}`); }
