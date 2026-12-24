@@ -110,6 +110,7 @@ def item_ways(GDB, g, pl):
         elif t == 'd' or (t == 'b' and sr.get('dg')):
             d = GDB['dun'].get(str(sr['z'])); w = WING.get(sr.get('npc'))
             place = w[0] if w else (d[0] if d else GDB['zones'].get(str(sr['z']), ''))
+            place = {"The Temple of Atal'Hakkar": 'Sunken Temple'}.get(place, place)   # the name its own page has
             lv = (w[1] if w and w[1] else d[1] if d else 0)
             ss.append(['d' if t == 'd' else 't', lv, DSIDE.get(sr['z'], 0), 0, sr.get('npc') or '', pl(place), sr['z']])
         elif t == 'c':

@@ -429,6 +429,7 @@ html.ws-site[data-theme="light"] .hd-ctag.vendor { color: #8a5a1c; } html.ws-sit
 html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inset 0 0 0 1px #c9bea6; }
 /* phones: a small icon beside the title, the rest under it, so the header stays short */
 @media (max-width: 640px) {
+  .hd-cost > .hd-k { display: block; line-height: 1.5; }   /* one flowing line: beside a long house name the title broke in two (24 Dec) */
   .hd-rec .hd-learn { display: block; line-height: 1.55; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 6px; } .hd-rec .hd-learn .hd-trd { display: inline-block; }
 }
 

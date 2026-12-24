@@ -563,7 +563,8 @@
   // the bosses of the dungeons that come in parts: which part each one is in (check-site.cjs compares it with the Dungeons page)
   var WING = {"Scarlet Monastery: Graveyard":[3983,4543,6488,6489,6490],"Scarlet Monastery: Library":[3974,6487],"Scarlet Monastery: Armory":[3975],"Scarlet Monastery: Cathedral":[3976,3977,4542],"Lower Blackrock Spire":[9196,9217,9218,9219,9236,9237,9568,9596,9718,9736,10220,10263,10268,10376,10584,10596,16080],"Upper Blackrock Spire":[9816,10264,10339,10363,10429,10430,10509,10899,16042],"Dire Maul: East":[11490,11492,13280,14327,14354,16097],"Dire Maul: West":[11467,11486,11487,11488,11489,11496,14506],"Dire Maul: North":[11501,14321,14322,14323,14324,14325,14326],"Stratholme: Living":[10393,10516,10558,10808,10811,10813,10997,11032,11058,11143,16101,16102],"Stratholme: Undead":[10435,10436,10437,10438,10439,10440,10809]}, INWING = {};
   Object.keys(WING).forEach(function (n) { WING[n].forEach(function (i) { INWING[i] = n; }); });
-  function at(z, id) { if (INWING[id] && /^(Scarlet Monastery|Dire Maul|Stratholme|Blackrock Spire)$/.test(z)) return '<span class="hd-rt">' + dunLink(INWING[id]) + '</span>'; z = DUNAS[z] || z || ''; return '<span class="hd-rt">' + (DUNG.indexOf('|' + z + '|') >= 0 && z ? dunLink(z) : esc(z)) + '</span>'; }
+  function zoneOf(z, id) { return INWING[id] && /^(Scarlet Monastery|Dire Maul|Stratholme|Blackrock Spire)$/.test(z) ? INWING[id] : DUNAS[z] || z || ''; }
+  function at(z, id) { if (INWING[id] && zoneOf(z, id) === INWING[id]) return '<span class="hd-rt">' + dunLink(INWING[id]) + '</span>'; z = zoneOf(z, id); return '<span class="hd-rt">' + (DUNG.indexOf('|' + z + '|') >= 0 && z ? dunLink(z) : esc(z)) + '</span>'; }
   // the bosses that drop it, each with the row it has in the drop list (level, chance); what is left of that list is everybody else
   // (23 Dec: King Op, Snowtalon and Vitrix stood in "Dungeon boss" and again in "Dropped by" next to it: 1,300 items)
   function bosses(list, drops, found) {   // -> {l: [[dungeon, name, npc, row or null]], left: rows}
@@ -766,7 +767,7 @@
         alt = '<span class="hd-calt">instead of ' + (ah ? coin(ah * a[4]) + ' on the auction house' : 'buying it: none listed') + '</span>'; }
       rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none" title="Nobody has counted this one yet">—</span>') + '</span>' + alt + '</li>';
     });
-    var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
+    var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>·\u00a0' + esc(houseName()) + ', ' + ago(P.raw.asOf).replace(/ /g, '\u00a0') + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
     // a total of 0 only because nothing has a price is no total (board 5 Dec)
     if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Today\'s prices can\'t be reached right now.') + '</p>';
     else out += '<div class="hd-ctot"><span>' + (known || P === null ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '<span class="ws-load">…</span>' : coin(total)) + '</b></div>';
@@ -834,7 +835,7 @@
   }
   function learnLine(r) {
     var h = r.how || {}, txt = '', tag = '';
-    var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
+    var zones = function (l) { var o = []; (l || []).forEach(function (x) { var z = zoneOf(x[4], x[0]); if (z && o.indexOf(z) < 0) o.push(z); }); return o; };
     var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
     if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
     else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);

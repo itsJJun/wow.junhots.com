@@ -4735,6 +4735,16 @@ print(json.dumps([
     const errs = pg.errs.filter(e => !/Transition was aborted/.test(e));   // (Chrome's page-change animation cut short by the navigation itself)
     errs.length ? fail('search', '/gear-upgrades/', errs.join(' | ')) : ok('search', '/gear-upgrades/', 'no script errors');
     await pg.context().close();
+    {   // a phone: whole names in the results, on two lines when they need it (24 Dec: "Formula: Frozen Heart of the M...")
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p2 = await c.newPage();
+      await p2.goto(BASE + 'about/', { waitUntil: 'load' });
+      await p2.evaluate(() => [...document.querySelectorAll('[data-ws-search]')].find(e => e.offsetParent).click());
+      await p2.waitForSelector('.ws-search input', { state: 'visible', timeout: 8000 }); await p2.fill('.ws-search input', 'heart of the mountain');
+      await p2.waitForFunction(() => document.querySelectorAll('.ws-search .ws-sr').length > 5, null, { timeout: 15000 }).catch(() => {});
+      const r = await p2.evaluate(() => { const l = [...document.querySelectorAll('.ws-search .ws-sr b')]; return { n: l.length, cut: l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent) }; });
+      r.n > 5 && !r.cut.length ? ok('search', '/about/', `phone: ${r.n} results, every name whole`) : fail('search', '/about/', `phone: ${r.n} results, cut: ${r.cut.slice(0, 4).join(', ')}`);
+      await c.close();
+    }
   }
 
   // ---- mylevel: a newly loaded Gear Snapshot file sets My character's level and class (8 Dec, Jun at level 60) ----
