@@ -58,7 +58,16 @@ def people():
             for v in o.values(): walk(v)
         elif isinstance(o, list):
             for v in o: walk(v)
-    walk(rd(P)); return bad
+    D = rd(P); walk(D)
+    lv = {}   # a boss has the level the item pages say (Archmage Arugal was 24 here and 26 there; the Avatar of Hakkar 55 and 50)
+    for f in glob.glob(os.path.join(REPO, 'public/item/data/i[0-9][0-9].json')):
+        for x in rd(f).values():
+            for m in (x.get('src') or {}).get('d') or []: lv[m[0]] = [int(n) for n in re.findall(r'\d+', str(m[2]))]
+    for d in D['d']:
+        for b in d['b']:
+            l = [n for i in b.get('id') or [] for n in lv.get(i) or []]
+            if l and not min(l) <= (b.get('lv') or 0) <= max(l): bad.append('%s: level %s here, %s on the item pages' % (b['n'], b.get('lv'), max(l)))
+    return bad
 
 
 if __name__ == '__main__':
