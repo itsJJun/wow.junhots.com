@@ -4,7 +4,8 @@
   off       more than 2 px off the screen
   cut       words that do not fit their place
   twice     two addons say the same words at once, or the same count of the same thing ("Vile Familiar Head 0/6"); the Guide's own
-            title under Travel's arrow is meant (board 23 Dec: it ties the two together), and as the name of the window you opened there
+            title under Travel's arrow is meant (board 23 Dec: it ties the two together), and as the name of the window you opened there; so is the
+            quest that jj Travel's hunt box is called after, there and under the arrow
   lost      the Guide says how far to go (over 40 yd) and Travel's arrow is not on the screen
 What the player opens may cover what is always on the screen (the game's own windows do that too): not a fault, unless the
 covered one shines through on top."""
@@ -12,6 +13,7 @@ import json, re, sys
 M = 6
 COVER = {('JunhotsMarketWindow', 'AuctionHouseFrame'), ('JunhotsPetsTrainer', 'MerchantFrame')}   # takes that window's place, with a button back to it
 NAMED = {'JunhotsTravelArrow', 'JunhotsMarketWindow'}   # may say what the Guide's title says: the arrow points there, the window is that place ("Auction House")
+HUNT = 'JunhotsTravelHuntCard'   # the hunt box is called after its quest, as are the arrow then and the Guide's step (24 Dec): the name only, not its lines
 HUDOK = {'MinimapCluster', 'Minimap'}
 def clean(t): return re.sub(r'\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t|\|A[^|]*\|a', '', t).strip()
 def short(n): return re.sub(r'^Junhots', '', n)
@@ -63,11 +65,12 @@ def faults(d):
                     if hud['strata'] <= win['strata']: continue
                 add('over', a['name'], b['name'], text='%dx%d%s' % (w, h, '' if sa == sb else ' (%s on top)' % short((a if sa > sb else b)['name'])) + (' approx' if b.get('approx') else ''))
         # the same words from two addons
-        said = {}
+        said, hunt = {}, clean(words(m, HUNT).split(' | ')[0])
         for b in jj:
             if b.get('host') == 'WorldMapFrame': continue   # (the map's own key names the quests it draws)
             for t in {clean(x) for x in b['words'].split(' | ')}:
                 if b['name'] in NAMED and t == title(m): continue
+                if b['name'] in (HUNT, 'JunhotsTravelArrow') and t == hunt: continue
                 if len(t) > 11 and re.search('[A-Za-z]{4}', t): said.setdefault(t, set()).add(b['owner'])
             for t in counts(clean(b['words'])): said.setdefault(t, set()).add(b['owner'])
         for t, o in sorted(said.items()):
@@ -103,7 +106,7 @@ def evening(d):   # the first login of the evening at 60: is there one clear thi
         a = win(m, 'JunhotsTravelArrow')
         if m['name'][0] == '8' and a and 'nside' not in a: out.append((m['name'], 'inside', ('JunhotsTravelArrow',), 'in a dungeon: "%s"' % a.split(' | ')[-1]))
     x = re.search(r'Hand of Justice \| (\d+)%', gear)
-    if x and int(x[1]) < 50 and 'effect' not in gear: out.append((M_['1']['name'], 'effect', ('JunhotsGear', 'Your gear'), 'Hand of Justice %s%% in red: its extra attacks are not counted, and no word says so' % x[1]))
+    if x and int(x[1]) < 50 and 'effect' not in gear and not d.get('effects_counted'): out.append((M_['1']['name'], 'effect', ('JunhotsGear', 'Your gear'), 'Hand of Justice %s%% in red: its extra attacks are not counted, and no word says so' % x[1]))
     return out
 def table(files):
     rows = {}

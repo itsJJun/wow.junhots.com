@@ -92,54 +92,18 @@
       ? '<b>' + Math.round(p[3] + p[0] * n) + (p[4] !== p[3] ? ' to ' + Math.round(p[4] + p[0] * n) : '') + '</b><span>with your gear\'s ' + n + ' ' + esc(what) + ' (+' + pc + ' of it), before talents and buffs</span>'
       : '<b>+' + pc + '</b><span>of your gear\'s ' + esc(what) + ' is added in game, then talents and buffs</span>') + '</div>';
   }
-  // the biggest change from Classic in a few words, for the closed row (board review 5 Dec): level, then cost/cast/cooldown,
-  // then the tooltip's own numbers (as a % with what they are), then new / removed effects; blank when only the wording changed
-  var NOUN = /\b(damage|health|armor|mana|resistances?|threat|rage|energy|attack power|healing|absorbs?|speed|chance|duration|range)\b/i;
-  function hint(s, rank) {
-    var k = rank != null ? rank : -1;
-    if (k < 0) for (var j = s[4].length - 1; j >= 0; j--) if (s[4][j][7] === 'c') { k = j; break; }
-    if (k < 0) return '';
-    var r = s[4][k];
-    if (r[8]) return r[8] > r[1] ? 'learn ' + (r[8] - r[1]) + ' levels sooner' : 'learn ' + (r[1] - r[8]) + ' levels later';
-    if (r[6]) for (var f = 0; f < 3; f++) if (r[6][f] !== r[5][f]) {
-      var a = parseFloat(r[6][f]), b = parseFloat(r[5][f]);
-      if (f === 0 && a && b && /mana|rage|energy|health/i.test(r[5][f])) return r[5][f].replace(/^[\d.]+\s*/, '').toLowerCase() + ' cost ' + (b > a ? '+' : '−') + Math.abs(b - a);
-      if (f === 1) return 'cast ' + (r[6][f] || 'none').replace(/ cast$/, '') + ' → ' + (r[5][f] || 'none').replace(/ cast$/, '');
-      if (f === 2) return 'cooldown ' + (r[6][f] || 'none').replace(/ cooldown$/, '') + ' → ' + (r[5][f] || 'none').replace(/ cooldown$/, '');
-    }
-    var seg = function (t) { var o = []; String(t || '').replace(/\u0001([^\u0002]*)\u0002/g, function (m, x) { o.push(x); }); return o; };
-    var num = function (l) { return l.every(function (x) { return /^\d+(\.\d+)?%?\.?$/.test(x.trim()); }); };
-    var pct = function (x) {   // the change of the tooltip's marked numbers in one rank, as a %; null when they aren't simple numbers
-      var fv = seg(x[3]), cv = seg(x[4]); if (!fv.length || fv.length !== cv.length || !num(fv) || !num(cv)) return null;
-      var sf = 0, sc = 0; fv.forEach(function (v, j) { sf += parseFloat(v); sc += parseFloat(cv[j]); });
-      return sc && sf !== sc ? Math.round((sf - sc) / sc * 100) || (sf > sc ? 1 : -1) : null;
-    };
-    // the closed row in "New spells" stands for every rank: give the range over the changed ranks (rank 1 can differ from the top one)
-    var ps = (rank != null ? [r] : s[4].filter(function (x) { return x[7] === 'c'; })).map(pct).filter(function (v) { return v != null; });
-    if (ps.length) {
-      var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps), at = r[3] ? r[3].lastIndexOf('\u0002') : -1;
-      var nn = at >= 0 ? NOUN.exec(r[3].slice(at, at + 40).replace(/[\u0001\u0002]/g, '')) : null;
-      var sg = function (v) { return (v > 0 ? '+' : '−') + Math.abs(v); };
-      return (r[11] && nn && /damage|healing/i.test(nn[1]) ? 'base ' : '') + (nn ? nn[1].toLowerCase() : 'numbers') + ' ' + (lo === hi ? sg(lo) + '%' : lo < 0 && hi > 0 ? sg(lo) + '% to ' + sg(hi) + '%' : (hi < 0 ? sg(hi) + ' to ' + sg(lo) : sg(lo) + ' to ' + sg(hi)) + '%');
-    }
-    if (!r[3] || !r[4]) return '';
-    // words Forever's tooltip has that Classic's doesn't (and the other way): 3+ real words = a new or a dropped effect
-    var STOP = /^(a|an|the|of|by|to|for|and|or|in|on|at|is|are|be|you|your|it|its|with|that|this|which|while|from|up|per|sec|min|second|seconds)$/;
-    var words = function (t) { var o = {}; String(t).replace(/[\u0001\u0002]/g, '').toLowerCase().replace(/[^a-z' ]+/g, ' ').split(' ').forEach(function (w) { if (w.length > 2 && !STOP.test(w)) o[w] = 1; }); return o; };
-    var wf = words(r[3]), wc = words(r[4]), add = Object.keys(wf).filter(function (w) { return !wc[w]; }), gone = Object.keys(wc).filter(function (w) { return !wf[w]; });
-    if (add.length >= 3 && add.length > gone.length) return 'new effect';
-    if (gone.length >= 3 && gone.length > add.length) return 'effect removed';
-    if (add.length >= 3) return 'effect changed';
-    return '';   // only the wording changed: nothing worth a word in the row
-  }
+  // what changed from Classic in a few words, for the closed row: worked out in scripts/class_spells.py what() (24 Dec), each number compared
+  // with its own (attack power and seconds were added up before), over all ranks; a rank's own row says that rank's
+  function hint(s, rank) { return (rank != null ? s[4][rank][12] : s[5]) || ''; }
   // no trainer sells it (23 Dec, scripts/spell_source.py): the row says talent, quest or book, the open spell links it
   var FROM = { t: ['Talent', 'You get it with a talent point, no trainer sells it'], q: ['Quest', 'A quest teaches it, no trainer sells it. Open the spell for the quest'], b: ['Book', 'A book teaches it, no trainer sells it. Open the spell for the book'] };
   function from(x) {
-    var w = FROM[((D.w || {})[x[0]] || [])[0]] || ['Unknown', 'No trainer price in our data yet, and no quest or book we know of teaches it'];
+    var w = FROM[((D.w || {})[x[0]] || [])[0]] || ['Unknown', 'We have not found where to learn this yet'];
     return '<span class="cs-free" title="' + w[1] + '">' + w[0] + '</span>';
   }
   function fromLine(x) {
     var w = (D.w || {})[x[0]], h = ''; if (!w || x[2] != null) return '';
+    if (w[0] === '?') h = 'We have not found where to learn this yet.';
     if (w[0] === 't') h = 'A talent. <a href="/talent-planner/">Talent planner</a>';
     if (w[0] === 'b') h = 'The book <a href="/item/' + w[1] + '/' + w[3] + '">' + esc(w[2]) + '</a>';
     if (w[0] === 'q') {   // one side's quests once yours is known; of several with one name (one per race) the list of them
@@ -152,7 +116,7 @@
   function coCell(s, r) {   // r = the rank the row stands for, or null for the closed row (rank 1)
     var x = r || s[4][0], cost = x[2];
     return '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges for ' + (r ? 'rank ' + (s[4].indexOf(r) + 1) : 'the first rank') + '"' : '') + '>' +
-      (cost != null ? coin(cost) : x[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : from(x)) + '</span>';
+      (cost != null ? coin(cost) : x[1] <= 1 && !(D.w || {})[x[0]] ? '<span class="cs-free" title="You start with it">Free</span>' : from(x)) + '</span>';
   }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
@@ -163,7 +127,7 @@
     return '<div class="cs-sp' + (o ? ' open' : '') + '" data-i="' + i + '"' + (rank != null ? ' data-r="' + rank + '"' : '') + ' id="' + slug(s[0]) + (rank != null ? '-' + (rank + 1) : '') + '">' +
       '<button type="button" class="cs-h" aria-expanded="' + o + '">' + ic(s[2]) +
       '<span class="cs-nm"><b>' + esc(s[0]) + '</b><small>' + sub + '</small></span>' +
-      (function (h) { return '<span class="cs-hint' + (/effect/.test(h) ? ' soft' : '') + '">' + esc(h) + '</span>'; })(/class="cs-tag c"/.test(tag) ? hint(s, rank) : '') + (tag || '<span></span>') +
+      (function (h) { return '<span class="cs-hint' + (/^(new )?effect/.test(h) ? ' soft' : '') + '">' + h.split(', ').map(function (p) { return '<span>' + esc(p) + '</span>'; }).join(', ') + '</span>'; })(/class="cs-tag c"/.test(tag) ? hint(s, rank) : '') + (tag || '<span></span>') +
       coCell(s, cr) + '<i class="cs-car" aria-hidden="true"></i></button>' +
       (o ? '<div class="cs-b">' + body(i) + '</div>' : '') + '</div>';
   }

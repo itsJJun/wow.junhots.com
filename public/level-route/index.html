@@ -2325,6 +2325,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // turn-in, if they still give XP there. "Leave out" (lr.logoff) keeps one off.
   var ORDER = null, LOGST = {}, LOGKEEP = {}, OWX = {}, LOGAT = {};   // (OWX: route step -> quests from your log to get there too)
   var LOGRUN = false;   // this draw has put the lines from your log ahead already
+  var LRMISS = false;   // (the trip lacks an objective only behind you, seen on a pass before that)
   var logOff = function () { return (ls.get('lr.logoff') || '').split(',').filter(Boolean).map(Number); };
   function addLogSteps() {
     LOGRUN = true;
@@ -2844,8 +2845,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // 2 = ticked while going back: "you are here" doesn't count it, so going back can't move where you left off
     var v = pick && skipStop && (pick.all || pick.sts).some(function (st) { return st.rows.indexOf(r) >= 0; }) ? 2 : 1;
     if (on && v === 2) ls.set('lr.trip.' + R.id, JSON.stringify((pick.all || pick.sts).filter(function (st) { return st !== skipStop && !stopDone(st); }).map(stKeys)));   // (the trip as it is now: see frozen in catchUp0)
+    // (a pickup your log already had, whose other lines this trip leaves out as too far, is no new pickup: ticked, it brought them
+    // onto the trip. CI 24 Dec, Night Elf Hunter 46: Done at Stoley put MacKinley's hand-in in Booty Bay on the trip)
+    var old = function (q) { return logQ.has(q) && !(pick.all || pick.sts).some(function (st) { return st.rows.some(function (x) { return x.k === 'step' && !isDone(x) && stepsOf(x).some(function (y) { return y.q === q; }); }); }); };
     rkeys(r).forEach(function (k) {
       var m = /^(\d+):(\w+)$/.exec(k), s = m && +m[1] >= R.n0 ? R.steps[+m[1]] : null, kk = s && s.q ? 'q' + s.q + ':' + s.t : null;
+      if (on && v === 2 && m && m[2] === 'accept' && ticks[k] == null && R.steps[+m[1]].q && old(R.steps[+m[1]].q)) return;
       if (on) { ticks[k] = v; if (kk) ticks[kk] = v; } else { delete ticks[k]; if (kk) delete ticks[kk]; }
     });
   }
@@ -3116,9 +3121,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (sd0 && rb0.i < R.n0 || !stepsOf(rb0).every(function (s) { return s.t === 'do' && tq[s.q] && !inLogDone(s); })) break; here = jb; }   // (a route line behind lines you did: it comes again ahead, before the hand-in)
     }
     // (the jj Guide's own place, from the same /reload: you go on from the line it has you on in game, or from the first
-    // one after it you haven't done. 23 Dec, simulated players: the page's guess stood up to 98 stops behind the Guide)
+    // one after it you haven't done; a row can hold several lines, pickups at one person. 23 Dec, simulated players: the page's guess stood up to 98 stops behind the Guide)
     if (SYNC && SYNC.at != null) for (var ga = 0; ga < rows.length; ga++) { var gr = rows[ga];
-      if (gr.i >= SYNC.at && gr.i < R.n0 && (gr.k === 'step' && gr.s.t !== 'note' && !rdRow(gr) || gr.k === 'fp') && !isDone(gr)) { here = ga; break; } }
+      if ((gr.i >= SYNC.at || (gr.more || []).some(function (m) { return m.i === SYNC.at; })) && gr.i < R.n0 && (gr.k === 'step' && gr.s.t !== 'note' && !rdRow(gr) || gr.k === 'fp') && !isDone(gr)) { here = ga; break; } }
     hereStop = null;
     for (var i = 0; i < stops.length && !hereStop; i++) if (stops[i].rows.some(function (r) { return r.n >= here; })) hereStop = stops[i];
     catchUp(L, win);
@@ -3142,7 +3147,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     }
     return null;
   }
-  var xpf = function (d) { return d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d === 8 ? 0.4 : d === 9 ? 0.2 : 0.1; };
+  var xpf = function (d) { return d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d <= 9 ? 0.5 : 0.1; };
   var stepsOf = function (r) { return r.k === 'step' ? [r.s].concat((r.more || []).map(function (m) { return m.s; })) : []; };
   function catchNext() {   // in going-back order (the stops where you are can come first)
     var k = pick.sts.indexOf(hereStop);
@@ -3628,10 +3633,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // Western Plaguelands: its part no longer made a trip of its own, the trip went to other parts only)
     // (only once the lines from your log are put ahead, addLogSteps, and it got none there: before that every such quest looks
     // the same, and all of them landed on the trip back in place of their line ahead, CI 22 Dec, Orc Shaman 38)
-    if (LOGRUN) { var hA = hereStop.rows[0].n, tiA = {}, doA = {}, doB = {};
+    LRMISS = false; if (logQ.size) { var hA = hereStop.rows[0].n, tiA = {}, doA = {}, doB = {};
       rows.forEach(function (r) { if (r.k !== 'step' || isDone(r)) return; stepsOf(r).forEach(function (s) { if (!s.q || !logQ.has(s.q) || logQ.get(s.q).ready || doneQ.has(s.q) || TT[s.q] || rdOff(s) || hidden(s)) return;
         if (r.n >= hA) { if (s.t === 'turnin') tiA[s.q] = 1; else if (s.t === 'do') doA[s.q] = 1; } else if (s.t === 'do' && !inLogDone(s)) (doB[s.q] = doB[s.q] || []).push(r); }); });
-      Object.keys(tiA).forEach(function (q) { if (!doA[q]) (doB[q] || []).forEach(function (r) { var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0 && skip.indexOf(st.ch.name) < 0) best.sts.push(st); }); }); }
+      Object.keys(tiA).forEach(function (q) { if (!doA[q]) (doB[q] || []).forEach(function (r) { var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0 && skip.indexOf(st.ch.name) < 0) { if (LOGRUN) best.sts.push(st); else LRMISS = true; } }); }); }
     // a stop where you ticked a line on the trip back stays on it until its lines are done: you're there (a WANTED
     // poster's two quests: ticking one quest's kill first used to drop the other quest's lines from the trip)
     stops.forEach(function (st) {
@@ -3959,7 +3964,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (R.n0) R.steps.length = R.n0;
     LOGRUN = false;
     tinTicks(); rdTicks(); LKST = {}; LOGKEEP = {}; setLock({}); WORTH = {}; WTRIP = {}; WLATER = {}; ORDER = null; PMN.w = {}; PMN.s = {}; applyHide();
-    var pass = function () { build(); group(); dungeons(); findHere(); };
+    var lrun = false, pass = function () { LRMISS = false; lrun = LOGRUN; build(); group(); dungeons(); findHere(); };   // (lrun: LOGRUN as the last pass had it)
     if (!PMREC) NFNEW = null;   // (new game files draw up to three times: the order may still be put right in each)
     pass();
     var lk = lkAll = doneQ.size ? locked() : {};
@@ -4003,6 +4008,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (Object.keys(keep2).length) coverAll();
       if (QA && logQ.size && addLogSteps()) pass();
     }
+    // (the lines from your log were in with nothing to add, so no pass came after: the trip still lacks an objective only behind you.
+    // CI 23 Dec, Skyborne Alliance Rogue 38: only the passes that weigh the trip's order had it, and the slower order was kept)
+    if (LOGRUN && !lrun && LRMISS) pass();
     // the trip's order was asked on the first pass, before the lines from your log were in. So both orders are drawn to the end
     // and the whole trip timed as you'd make it, from where you stand to where you left off: the faster one is kept (23 Dec, Orc
     // Warlock 52 at Dalaran: 77 minutes more travel. When one order leaves stops out, the two orders of the same stops decide.
@@ -5552,7 +5560,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function fillPick() {
     var race = ls.get('lr.race'), cls = ls.get('lr.cls');
     var wc = window.WFCHAR ? WFCHAR.get() : {};
-    if (!race && wc.race) race = ({ 'Night Elf': 'NightElf', NightElf: 'NightElf', Scourge: 'Undead' })[wc.race] || wc.race;
+    if (!race && wc.race) race = ({ 'Night Elf': 'NightElf', NightElf: 'NightElf', Scourge: 'Undead', 1: 'Human', 2: 'Orc', 3: 'Dwarf', 4: 'NightElf', 5: 'Undead', 6: 'Tauren', 7: 'Gnome', 8: 'Troll', 95: 'SkyborneA', 96: 'SkyborneH' })[wc.race] || wc.race;
     if (!cls && wc.cls) cls = wc.cls.charAt(0).toUpperCase() + wc.cls.slice(1).toLowerCase();
     if (!RACES[race]) race = 'Orc';
     $('race').innerHTML = Object.keys(RACES).map(function (r) { return '<option value="' + r + '">' + RACES[r] + '</option>'; }).join('');

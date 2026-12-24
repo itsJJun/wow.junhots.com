@@ -31,7 +31,7 @@
   border: 6px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 6px stretch; box-shadow: 0 12px 30px #000b; }
 .hd-tn { font-size: 15.5px; font-weight: 600 !important; margin-bottom: 2px; }
 .hd-tl, .hd-tl2 { color: #fff; } .hd-tl2 { display: flex; justify-content: space-between; gap: 18px; }
-.hd-tt .g { color: #1eff00; } .hd-tt .y { color: #ffd100; } .hd-tt .k { color: #9d9d9d; } .hd-tt .r { color: #ff4040; }
+.hd-tt .g:not(.coin > .g) { color: #1eff00; } .hd-tt .y { color: #ffd100; } .hd-tt .k { color: #9d9d9d; } .hd-tt .r { color: #ff4040; }
 .hd-tl.y { margin-top: 3px; } .hd-sell { margin-top: 3px; display: flex; align-items: center; gap: 4px; }
 .hd-k { display: flex; align-items: baseline; gap: 6px; font: 400 15px var(--head); color: var(--hink); }
 .hd-k i { font: 400 12px var(--body); font-style: normal; color: var(--hquiet); }
@@ -50,7 +50,7 @@
 .hd-cpt { position: absolute; top: 0; bottom: 0; } .hd-cpt:hover { background: #ffffff08; }
 .hd-cpt i { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; box-sizing: border-box; border-radius: 50%; background: #ffd98a; border: 1px solid #000; opacity: 0; transition: opacity .12s; pointer-events: none; }
 .hd-cpt.now i { width: 10px; height: 10px; margin: -5px 0 0 -5px; } .hd-cpt.now i, .hd-cpt:hover i { opacity: 1; }
-.hd-cax { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--hfaint); margin-top: -2px; }
+.hd-cax { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--hquiet); margin-top: -2px; }
 /* upgrade */
 .hd-who { margin: 0; font-size: 13px; color: var(--hink); } .hd-who i { font-style: normal; color: var(--hquiet); }
 .hd-verdict { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font: 400 18px/1.25 var(--head); color: var(--hink); }
@@ -100,7 +100,7 @@
 .hd-lim { font-weight: 600; color: #ff9a4d; cursor: help; }
 .hd-more { all: unset; justify-self: start; margin-top: 2px; cursor: pointer; font-size: 12.5px; color: var(--hquiet); text-decoration: underline dotted; text-underline-offset: 3px; }
 .hd-more:hover { color: var(--hink); }
-.hd-foot { margin: 0; font-size: 12px; color: var(--hfaint); } .hd-foot a { color: var(--hquiet); }
+.hd-foot { margin: 0; font-size: 12px; color: var(--hquiet); }
 .hd-wd { margin: 0 0 2px; font-size: 13.5px; color: var(--hbody); } .hd-wd b { color: var(--hink); }
 .hd-il { display: inline-flex; align-items: center; gap: 7px; min-width: 0; text-decoration: none; font-weight: 500; }
 .hd-il span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -127,6 +127,9 @@
 .hd-ri:hover .hd-ritip, .hd-ri:focus-visible .hd-ritip { display: grid; }
 /* recipe page */
 .hd-makes { display: flex; align-items: center; gap: 10px; font-size: 14px; } .hd-makes .hd-k { font-size: 14px; color: var(--hquiet); }
+.hd-by { display: grid; gap: 5px; } .hd-by ul { display: grid; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.hd-by li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--hbronze) 22%, transparent); color: var(--hquiet); }
+.hd-by b { font-weight: 400; color: var(--hbody); } .hd-by .on, .hd-by .on b { font-weight: 600; color: var(--hink); }
 .hd-skill { display: grid; gap: 5px; }
 .hd-skill p { margin: 0; min-height: 0; } .hd-skill p:empty { display: none; }
 .hd-skb { position: relative; height: 10px; border-radius: 2px; background: #1a1612; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #3a3027; }
@@ -297,9 +300,13 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hd-yok { display: inline-flex; align-items: center; gap: 4px; color: #7fd36a; } .hd-yok .hq-tick { width: 14px; height: 14px; } .hd-yp { display: none; } .hd-ofw { color: #e6dcc8; } html[data-theme="light"] .hd-ofw { color: #5d5140; } .hd-off { margin: 2px 0 8px; font-size: 13px; color: var(--hquiet); } .hd-yn { color: #8fe07a; font-weight: 600; } html[data-theme="light"] .hd-yn { color: #237431; }
 .hd-bsd { display: flex; align-items: flex-start; gap: 10px; margin: 5px 0 1px 2px; font-size: 12.5px; line-height: 1.35; color: var(--hquiet); } .hd-bsd a { font-weight: 500; text-decoration: none; margin-right: 6px; } .hd-bsd a:hover { text-decoration: underline; } .hd-bsw { white-space: nowrap; }
 /* (two lines: slot, level and place stand on the pick's line, the lucky drop's own place on its line) */
-@container hd-list (min-width: 961px) { .hd-bt tbody td { vertical-align: top; } .hd-bt tbody :is(.sl, .lv, .you, .pr) { line-height: 21px; } .hd-bt tbody .src > .hd-bs:first-child { line-height: 21px; } .hd-bt tbody .you > :is(.hd-yw, .hd-yok) { vertical-align: top; top: 0; } }   /* the first lines of a row share one height, also when a place takes a second line */
+@container hd-list (min-width: 961px) { .hd-bt tbody td { vertical-align: top; } .hd-bt tbody :is(.sl, .lv, .you, .pr) { line-height: 21px; } .hd-bt tbody .src > .hd-bs:first-child { line-height: 21px; } .hd-bt tbody .you > :is(.hd-yw, .hd-yok) { vertical-align: top; top: 0; } .hd-bt tbody .you > .hd-yown { line-height: 21px; } }   /* the first lines of a row share one height, also when a place takes a second line */
 .hd-bs.two { margin-top: 3px; font-size: 12.5px; line-height: 17px; }
 .hd-bsw b { font-weight: 600; color: #e6dcc8; } .hd-bsd.ah .hd-bsw b { color: #8fe07a; } html[data-theme="light"] .hd-bsw b { color: #6b5a34; } html[data-theme="light"] .hd-bsd.ah .hd-bsw b { color: #237431; } .src > .hd-bsd { display: none; } /* better, but not to count on: "+40% if it rolls" (a phone has it under where the row's own item is from) */
+.hd-yq { color: var(--hquiet); }   /* a set's piece whose number stands on another row of it: "same set", "with 2 more" */
+.hd-ystep { margin-left: 5px; font-size: 11px; white-space: nowrap; } .you:has(.hd-ystep, .hd-yset) { white-space: nowrap; } .hd-bt:has(.hd-ystep, .hd-yset) .c-you { width: 176px; }   /* "+57% with 2 more" on one line */
+.hd-setsay { margin: 8px 0 0; }
+.hd-bs > .hd-bset { margin: 0; } .hd-bs > .hd-bset::before { content: "\00b7"; margin: 0 5px 0 4px; }   /* "Ruins of Lordaeron · Rotmender's Raiment" */ @container hd-list (max-width: 960px) { .hd-bs > .hd-bset { display: block; } .hd-bs > .hd-bset::before { display: none; } }
 .hd-ywith { display: block; font-size: 11px; line-height: 1.3; } /* one number for a pair of weapons, on the main hand's row */
 .hd-bsrc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 2px; } .hd-bsrc > .hd-bp { align-self: stretch; }
 .hd-bsrc:empty { display: none; }
@@ -356,7 +363,7 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hp-head .hd-crest { width: 48px; height: 48px; }
 .hp-head .hq-share { flex: none; margin: 0; align-self: center; }
 .hp-body > div:empty { display: none; }
-.hp-np { margin: -4px 0 0; font-size: 12.5px; color: var(--hfaint); }
+.hp-np { margin: -4px 0 0; font-size: 12.5px; color: var(--hquiet); }
 html.hp-side body > main.ws-main { width: auto; margin-right: 456px; }
 .hp-x { all: unset; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 4px; cursor: pointer;
   font: 400 24px/1 var(--body); color: var(--hquiet); }
@@ -426,6 +433,7 @@ html.ws-site[data-theme="light"] .hd-ctag.vendor { color: #8a5a1c; } html.ws-sit
 html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inset 0 0 0 1px #c9bea6; }
 /* phones: a small icon beside the title, the rest under it, so the header stays short */
 @media (max-width: 640px) {
+  .hd-cost > .hd-k { display: block; line-height: 1.5; }   /* one flowing line: beside a long house name the title broke in two (24 Dec) */
   .hd-rec .hd-learn { display: block; line-height: 1.55; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 6px; } .hd-rec .hd-learn .hd-trd { display: inline-block; }
 }
 
@@ -477,4 +485,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
   html.ws-site :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) { padding-block: 12px; margin-block: -12px; }
   :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) ~ .hd-rt { white-space: nowrap; flex-shrink: 0; }
 }
-.hd-rows:not(:has(.hd-fds .hq-fd:not([class="hq-fd "]))) .hd-fds { display: none; }   /* no row says a side: no empty place for its dot */
+.hd-rows:not(:has(.hq-fd:not([class="hq-fd "]))) :is(.hd-fds, .hq-fd) { display: none; }   /* no row says a side: no empty place for its dot */

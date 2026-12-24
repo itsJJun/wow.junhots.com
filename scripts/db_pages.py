@@ -340,6 +340,7 @@ def main():
             for c in t.get('categories', []):
                 for rr in c.get('recipes', []): INPROF[str(rr)] = c.get('name') or ''
     made = {r.get('it') for r in RECIPES.values()}
+    import new_recipes   # crafts that bind when picked up, so no auction house has seen them (24 Dec)
     ADDED = set()
     added = []
     for sp, ls in sorted(SLA.items()):
@@ -350,7 +351,7 @@ def main():
             if not e or e['Effect'] != '24' or not b or not b.get('reagents') or r['ID'] not in INPROF: continue
             it = int(e['EffectItemType'] or 0); nm = ST.name.get(sp, '')
             # only what Forever really has: the item has been on Forever's auction house, and no other recipe makes it already
-            if not nm or JUNK.search(nm) or JUNK2.search(nm) or it not in base or b.get('item') != it or it not in AH_SEEN or it in made: continue
+            if not nm or JUNK.search(nm) or JUNK2.search(nm) or it not in base or b.get('item') != it or (it not in AH_SEEN and int(sp) not in new_recipes.BOUND) or it in made: continue
             made.add(it)
             lo, hi = int(r['TrivialSkillLineRankLow'] or 0), int(r['TrivialSkillLineRankHigh'] or 0)
             RECIPES[sp] = {'id': sp, 'n': nm, 'ic': icon(it), 'cat': INPROF[r['ID']], 'l': int(r['MinSkillLineRank'] or 1), 's': [lo, (lo + hi) // 2, hi],
@@ -568,8 +569,7 @@ def main():
         if dl:
             chs = sorted((r[7] or 0) for r in dl)
             if len(dl) >= 30 and chs[len(chs) // 2] < 2:   # a world drop: hundreds of monsters at a tiny chance
-                lv = [int(p) for r in dl for p in r[2].split('-') if p.isdigit()]
-                src['wd'] = [len(dl), min(lv) if lv else 0, max(lv) if lv else 0]
+                src['wd'] = [len(dl), *world_drops.near([[int(v) for v in r[2].split('-')] for r in dl if r[2]])]
                 dl = [r for r in dl if (r[7] or 0) >= 2][:8]
             elif len(dl) >= 40:   # many monsters: their usual levels (the middle 80%), for a one-line summary
                 lv = sorted(int(r[2].split('-')[-1]) for r in dl if r[2] and r[2].split('-')[-1].isdigit() and not r[5])
@@ -730,8 +730,16 @@ def main():
     profs = {k: [PROF_NAME[k], PROF_ICON[k]] for k in sorted({r['p'] for r in recs.values()})}
     open(os.path.join(PUB, 'recipe/data/index.json'), 'w').write(json.dumps({'v': 1, 'r': rindex, 'p': profs}, ensure_ascii=False, separators=(',', ':')))
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof'], 'startw': GDB['startw'], 'wtrain': GDB['wtrain']}, separators=(',', ':')))
+    import quest_given; quest_given.main(True)   # "Comes with a quest"
     import made_source; made_source.main(True)   # camping things, Craftsman's Writs, Waylaid Crates, what a mage conjures
     import source_tidy; source_tidy.main(True)   # monsters and chests without a place or with a stand-in level
+    import tip_marks; tip_marks.main(True)       # colour marks and money icons in tooltips (23 Dec)
+    import tip_stats; tip_stats.main(True)   # a caster weapon's spell power, tooltips without slot and armor (24 Dec)
+    import effect_text; effect_text.main(True)   # what food, drink, poisons and more do; the newest build's numbers (24 Dec)
+    import gear_source; gear_source.main(True)   # who sells the Theramore Expeditionary Force's gear (24 Dec)
+    import item_needs; item_needs.main(True)     # "Requires Timbermaw Hold - Revered", "Requires Knight-Captain" (24 Dec)
+    import vendor_changes; vendor_changes.main(True)   # what a vendor pays, by the game's own rule (24 Dec)
+    import subprocess; subprocess.run([sys.executable, os.path.join(REPO, 'scripts/rares.py'), '--loot'], check=True)   # a rare's loot = what these pages say (24 Dec)
     import season_items; season_items.items(True)   # Season of Discovery's runes: nobody can get them on Forever
     # Best gear by level (5 Dec, wowf.io idea 11): g.json + best.json, shared with jj Gear (scripts/best_gear.py)
     import best_gear

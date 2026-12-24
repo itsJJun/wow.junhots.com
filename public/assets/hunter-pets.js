@@ -39,10 +39,12 @@
   var rankName = function (k, i) { return D.a[k][4].length > 1 ? 'Rank ' + (i + 1) : ''; };
   // the best rank of an ability for your level (pet level at or below yours), and its index
   function best(k) { var rk = D.a[k][4], o = -1; rk.forEach(function (r, i) { if (r[1] <= L()) o = i; }); return o; }
+  // where it lives, for you (23 Dec: a Night Elf of 11 was sent to Durotar): the other side's land last, below 13 your race's own continent first
+  function far(b) { var l = window.wsLand ? wsLand(b[6], (D.z[b[6]] || [])[1]) : 0; return l < 0 ? 2 : l > 0 || L() > 12 || !(window.wsRace && wsRace()) ? 0 : 1; }
   function teachers(k, i) {   // beasts that teach this rank: ones you can tame first, nearest your level first, one per name
     var seen = {}, out = [];
     (TEACH[k + ':' + i] || []).slice().sort(function (a, b) {   // tameable now first, nearest your level first; then the ones above you, lowest first
-      return high(a) - high(b) || (high(a) ? a[2] - b[2] : Math.abs(L() - a[3]) - Math.abs(L() - b[3]));
+      return high(a) - high(b) || a.dun - b.dun || far(a) - far(b) || (high(a) ? a[2] - b[2] : Math.abs(L() - a[3]) - Math.abs(L() - b[3]));
     }).forEach(function (b) {
       if (seen[b[1]]) return; seen[b[1]] = 1; out.push(b);
     });
@@ -83,9 +85,10 @@
     var show = S.more[k + ':' + i] ? ts : ts.slice(0, 4);
     return '<div class="hp-tl"><span class="hp-tlh">Tame to learn it</span>' + show.map(function (b) {
       // too high: you can't tame it yet; below the rank's pet level: your pet learns it only once it reaches that level (Classic's rule)
+      var dn = b.dun ? b[6].split('-').map(function (w, j) { return w === 'of' ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(' ').replace('Monastery ', 'Monastery: ') : '';   // inside a dungeon: its page, no spot to show
       var note = high(b) ? 'too high to tame yet' : b[3] < pl ? 'your pet learns it at ' + pl : '';
-      return '<button type="button" class="hp-tb' + (high(b) ? ' hi' : '') + (gold(b) ? ' el' : '') + '" data-b="' + b[0] + '" title="Show it on the map">' + ic(FAM[b[4]][2], 'hp-tfi') +
-        '<b>' + esc(b[1]) + '</b><small>' + lvc(b, lv(b).replace('Level ', '')) + '\u00a0· ' + esc(D.z[b[6]][0]) + (tag(b) ? '\u00a0·\u00a0' + tag(b) : '') + (note ? ' · <i>' + note + '</i>' : '') + '</small></button>';
+      return (dn ? '<a class="hp-tb' : '<button type="button" class="hp-tb') + (high(b) ? ' hi' : '') + (gold(b) ? ' el' : '') + (dn ? '" href="/dungeons/#' + b[6] + '" title="Inside a dungeon: open its page">' : '" data-b="' + b[0] + '" title="Show it on the map">') + ic(FAM[b[4]][2], 'hp-tfi') +
+        '<b>' + esc(b[1]) + '</b><small>' + lvc(b, lv(b).replace('Level ', '')) + '\u00a0· ' + esc(dn || D.z[b[6]][0]) + (tag(b) ? '\u00a0·\u00a0' + tag(b) : '') + (note ? ' · <i>' + note + '</i>' : '') + '</small>' + (dn ? '</a>' : '</button>');
     }).join('') + (ts.length > show.length ? '<button type="button" class="hp-more" data-more="' + k + ':' + i + '">and ' + (ts.length - show.length) + ' more</button>' : '') + '</div>';
   }
   function abilityRow(k) {
@@ -138,8 +141,8 @@
       var bz = (BEAST[S.b] || [])[6], sc = {};
       if (bz) S.z = String(bz);
       else {
-        D.b.forEach(function (b) { if (famOk(b) && !high(b)) sc[b[6]] = (sc[b[6]] || 0) + 1 + (b[3] >= L() - 6 ? 3 : 0); });
-        S.z = Object.keys(sc).sort(function (a, b) { return sc[b] - sc[a]; })[0] || '1413';
+        D.b.forEach(function (b) { if (famOk(b) && !high(b) && hasMap(b[6])) sc[b[6]] = (sc[b[6]] || 0) + 1 + (b[3] >= L() - 6 ? 3 : 0); });
+        S.z = Object.keys(sc).sort(function (a, b) { return far([0, 0, 0, 0, 0, 0, a]) - far([0, 0, 0, 0, 0, 0, b]) || sc[b] - sc[a]; })[0] || '1413';
       }
     }
     var z = D.z[S.z], all = BYZ[S.z] || [], list = all.filter(famOk);
@@ -416,8 +419,8 @@
     for (var k in MINI.t) MINI.t[k] = new Set(MINI.t[k]);
     D.f.forEach(function (f) { FAM[f[0]] = f; });
     if (S.fam && !FAM[S.fam]) S.fam = '';
-    D.b.forEach(function (b) {
-      b[6] = String(b[6]); BEAST[b[0]] = b; (BYZ[b[6]] = BYZ[b[6]] || []).push(b);
+    D.b.concat(D.d || []).forEach(function (b, i) {   // (D.d: inside dungeons, only named as teachers)
+      b[6] = String(b[6]); b.dun = i >= D.b.length ? 1 : 0; if (!b.dun) { BEAST[b[0]] = b; (BYZ[b[6]] = BYZ[b[6]] || []).push(b); }
       b[8].forEach(function (t) { (TEACH[t[0] + ':' + t[1]] = TEACH[t[0] + ':' + t[1]] || []).push(b); });
     });
     for (var z in BYZ) BYZ[z].forEach(function (x, i) { NUM[x[0]] = i + 1; });

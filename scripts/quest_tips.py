@@ -87,6 +87,30 @@ def mins(s):
     return '%d min' % m if m < 90 else ('%d h' % round(m / 60.0))
 
 
+def step_tips(r):
+    """What the monsters of a step tell: "bd" the best of them to hunt, "hi" all of them are above the quest. quest_drops.py asks again after it changed a step
+    (23 Dec: A New Plague still said "the monsters that drop Vile Fin Scale are level 12-20" with level 8 murlocs named below it)."""
+    tp, lv = [], r.get('lv') or 60
+    for o in r['o']:
+        if o['k'] != 'i' or o.get('bu') and not o.get('src'): continue
+        ms = [x for x in o.get('src') or [] if not x.get('o') and not x.get('v') and x.get('p')]
+        if len(ms) >= 2:
+            named = [x['id'] for x in ms[:3]]; ms.sort(key=lambda x: -x['p'])
+            fits = [x for x in ms if x['id'] in named and (r.get('dn') or r.get('ty') or not x.get('e')) and int(str(x.get('lv') or '0').split('-')[-1] or 0) <= lv + 3]   # (never one too strong for the quest, or one the step doesn't name)
+            hi_, lo_ = (fits or ms)[0], ms[-1]
+            if fits and hi_['p'] >= 1.5 * lo_['p'] and hi_['p'] - lo_['p'] >= 10:
+                tp.append({'k': 'bd', 'i': o['n'], 'n': hi_['n'], 'p': round(hi_['p']), 'w': lo_['n'], 'wp': round(lo_['p']), 'c': 1})
+        lvs = []
+        for x in o.get('src') or []:
+            if x.get('o') or x.get('v') or x.get('g') or not x.get('lv'): continue
+            m = re.match(r'(\d+)(?:-(\d+))?$', str(x['lv']))
+            if m: lvs.append((int(m.group(1)), int(m.group(2) or m.group(1))))
+        if lvs and (r.get('lv') or 0) > 0 and r['lv'] < 58 and not (r['lv'] < (r.get('rl') or 0)) and min(a for a, b in lvs) >= r['lv'] + 3 and not r.get('dn'):
+            lo, hi = min(a for a, b in lvs), max(b for a, b in lvs)
+            tp.append({'k': 'hi', 'i': o['n'], 'lv': '%d' % lo if lo == hi else '%d-%d' % (lo, hi), 'd': lo - r['lv']})
+    return tp
+
+
 def add_tips(recs):
     C = cdb(); USE = use_texts()
     hand = {}
@@ -97,7 +121,7 @@ def add_tips(recs):
     for q, r in recs.items():
         s = set()
         for o in r['o']:
-            if o['k'] == 'k' and o.get('id') and o.get('c'): s.add(('n', o['id']))
+            if o['k'] == 'k' and o.get('id') and o.get('c') and not o.get('nk'): s.add(('n', o['id']))
             if o['k'] != 'i' or not o.get('qi'): continue        # trade goods (cloth, hides) drop everywhere: not a reason
             for x in o.get('src') or []:
                 if x.get('v'): continue                       # vendors: buying is not "the same monsters"
@@ -143,22 +167,7 @@ def add_tips(recs):
             rs = {x[1] for x in one}
             if len(rs) == 1 and '' not in rs: t['r'] = rs.pop(); t['c'] = 1
             tp.append(t)
-        for o in r['o']:
-            if o['k'] != 'i' or o.get('bu') and not o.get('src'): continue
-            ms = [x for x in o.get('src') or [] if not x.get('o') and not x.get('v') and x.get('p')]
-            if len(ms) >= 2:
-                ms.sort(key=lambda x: -x['p'])
-                hi_, lo_ = ms[0], ms[-1]
-                if hi_['p'] >= 1.5 * lo_['p'] and hi_['p'] - lo_['p'] >= 10:
-                    tp.append({'k': 'bd', 'i': o['n'], 'n': hi_['n'], 'p': round(hi_['p']), 'w': lo_['n'], 'wp': round(lo_['p']), 'c': 1})
-            lvs = []
-            for x in o.get('src') or []:
-                if x.get('o') or x.get('v') or not x.get('lv'): continue
-                m = re.match(r'(\d+)(?:-(\d+))?$', str(x['lv']))
-                if m: lvs.append((int(m.group(1)), int(m.group(2) or m.group(1))))
-            if lvs and r.get('lv') and r['lv'] < 58 and min(a for a, b in lvs) >= r['lv'] + 3 and not r.get('dn'):
-                lo, hi = min(a for a, b in lvs), max(b for a, b in lvs)
-                tp.append({'k': 'hi', 'i': o['n'], 'lv': '%d' % lo if lo == hi else '%d-%d' % (lo, hi), 'd': lo - r['lv']})
+        tp += step_tips(r)
         if not r.get('dn') and tgt[q]:
             cand = collections.Counter()
             for t in tgt[q]:

@@ -38,6 +38,7 @@ on:
       - 'scripts/check-route-lost.cjs'
       - 'scripts/check-route-left.cjs'
       - 'scripts/check-route-levels.cjs'
+      - 'scripts/check-route-data-kinds.cjs'
       - 'scripts/data/quest-kills.json'
       - 'scripts/data/route-takeable.json'
       - 'public/assets/guide.js'
@@ -91,6 +92,8 @@ jobs:
       # honest levels: every pickup waits for its level, every line shows the level the route has earned (board 19 Dec)
       - name: Honest levels
         run: node scripts/check-route-levels.cjs
+      - name: The data problems the order jobs count, on every route at once
+        run: node scripts/check-route-data-kinds.cjs
       # every route line against the game's rules (faction, class, level, pre-quests, order, log room, trips back to an
       # NPC you already visited): no problem the live routes don't have (Jun 3 Dec: "how do you make sure...")
       - name: Game rules

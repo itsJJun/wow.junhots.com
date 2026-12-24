@@ -17,7 +17,7 @@ const XPL = [0,400,900,1400,2100,2800,3600,4500,5400,6500,7600,8800,10100,11400,
 const KILLS = 42, SLACK = 0.5;
 const zd = p => p <= 7 ? 5 : p <= 9 ? 6 : p <= 11 ? 7 : p <= 15 ? 8 : p <= 19 ? 9 : p <= 29 ? 10 : p <= 39 ? 11 : p <= 44 ? 12 : p <= 49 ? 13 : p <= 54 ? 14 : 15;
 const mobxp = (p, m, el) => { const b = p * 5 + 45, x = m >= p ? b * (1 + 0.05 * Math.min(m - p, 4)) : p - m >= zd(p) ? 0 : b * (1 - (p - m) / zd(p)); return x * (el ? 2 : 1); };
-const xpf = d => d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d === 8 ? 0.4 : d === 9 ? 0.2 : 0.1;
+const xpf = d => d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d <= 9 ? 0.5 : 0.1;
 function levels(R) {   // level at each line, before it is done; at: after it
   let lvl = 1, xp = 0; const lv = () => lvl >= 60 ? 60 : lvl + xp / XPL[lvl], did = new Set(), killed = new Set(), out = [];
   const add = v => { xp += v; while (lvl < 60 && xp >= XPL[lvl]) { xp -= XPL[lvl]; lvl++; } };

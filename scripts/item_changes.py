@@ -14,6 +14,7 @@ stats), the level of 105 Craftsman's Writs and what binds, and all healing got 2
 scripts/data/item-changes.json: {"build", "i": {item id: {il, rl, bd, q, cm, cmn, tt}}}, tt = the whole tooltip. A recipe page shows the text of the thing it makes. A line changes only where the same math gives the page's own line for the old numbers (else it is printed and left).
 db_pages.py calls apply() on a rebuild. Prices: vendor_changes.py and vendor_buy.py."""
 import csv, glob, json, math, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import item_needs
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from recipe_skill import PUB, dump, put, read
 LIST = os.path.join(HERE, 'data/item-changes.json')
@@ -110,6 +111,9 @@ def rebuilt(pub):
     print(len(new), 'new items:', ', '.join(d['i'][i][0] for i in new))
 
 
+NEEDS = item_needs.rd(item_needs.DATA)
+
+
 def apply(x, w):
     """the page's record with the newest numbers. True: it changed"""
     was = json.dumps(x)
@@ -119,16 +123,18 @@ def apply(x, w):
         else:
             x.pop(k, None)
             if k == 'cm': x.pop('cmn', None)
+    if 'tt' in w and str(x.get('id')) in NEEDS: item_needs.put(x, NEEDS[str(x['id'])])   # (its "Requires ... - Honored" line)
+    if 'tt' in w: import tip_stats, effect_text; tip_stats.put(x); effect_text.one(x)   # (every stat it has, what it does)
     return json.dumps(x) != was
 
 
 def main(write):
-    L = read(LIST)['i']; bad, out, TIP = [], {}, {}
+    L = read(LIST)['i']; bad, out, TIP, BY = [], {}, {}, {}
     for f in pages():
         d = read(f); n = len(bad)
         for i in d:
             if i in L and apply(d[i], L[i]): bad.append('item page: %s' % d[i]['n'])
-            TIP[int(i)] = d[i]['tt']
+            TIP[int(i)] = d[i]['tt']; BY[int(i)] = d[i].get('by')
         if len(bad) > n: out[f] = dump(d)
     f = os.path.join(PUB, 'item/data/index.json'); d = read(f); n = len(bad)
     for i, w in L.items():
@@ -143,8 +149,10 @@ def main(write):
     for f in sorted(glob.glob(os.path.join(PUB, 'recipe/data/r[0-9][0-9].json'))):
         d = read(f); n = len(bad)
         for r in d.values():
-            t = r.get('tt') and TIP.get((r.get('it') or [0])[0])
-            if t and t != r['tt']: r['tt'] = t; bad.append('recipe page: %s' % r['n'])
+            t = TIP.get((r.get('it') or [0])[0])
+            if t and t != r.get('tt'): r['tt'] = t; bad.append('recipe page: %s' % r['n'])
+            by = BY.get((r.get('it') or [0])[0])
+            if by and by != r.get('by'): r['by'] = by; bad.append('recipe page: %s, by level' % r['n'])
         if len(bad) > n: out[f] = dump(d)
     if write: put(out)
     return bad

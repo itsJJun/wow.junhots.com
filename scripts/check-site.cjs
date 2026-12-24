@@ -4,6 +4,7 @@
 //   node scripts/check-site.cjs            serves public/ itself and checks it
 //   BASE=https://wow.junhots.com/ node scripts/check-site.cjs   checks a running site instead
 // Checks (each one is a bug Jun hit):
+//   address  the site's address is set once, in site.json: jobs, the Worker's route and every built page agree (23 Dec)
 //   errors   every page opens with no script errors and no missing file (pictures in its styles too)
 //   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec x2):
 //            on EVERY page with the menu: close it, reopen it with the button, Pick WTF folder (3 times, newer files each
@@ -150,13 +151,13 @@ const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.d
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
 // a level 15 Orc with Ragefire Chasm quests: one done, one in the log, one ready to hand in (Dungeons "Ready?", 5 Dec)
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
-// wearing Robe of Evocation and Subterranean Cape (Ragefire Chasm drops), nothing on the wrists or in the hands
-fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
+// wearing a plain Aboriginal Robe and Subterranean Cape (a Ragefire Chasm drop), nothing on the wrists or in the hands
+fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14120,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n` +
   // your loot log (Gear Snapshot 1.9+): Bazzalan looted 4 times, Satyrskin Cloak seen twice, Linen Cloth (white) and a cape off another boss's list
-  // bags (Gear Snapshot 1.7+): Satyrskin Cloak (an upgrade) already in this character's bags, Chasm Walkers and Crystalline
+  // bags (Gear Snapshot 1.7+): Robe of Evocation (an upgrade whatever the scores: every stat of a robe with none) and Satyrskin Cloak already in this character's bags, Chasm Walkers and Crystalline
   // Cuffs (soulbound: an upgrade an alt can't pass over, so it stays "for you") in an alt's bank
-  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[273005] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[273007] = 1,\n[14148] = 1,\n},\n},\n},\n},\n` +
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[273005] = 1,\n[14150] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[273007] = 1,\n[14148] = 1,\n},\n},\n},\n},\n` +
   `["loot"] = {\n["m"] = {\n[11519] = {\n["n"] = 4,\n["c"] = 120,\n["i"] = {\n[273005] = 2,\n[2589] = 3,\n[14149] = 1,\n},\n},\n},\n},\n}\n`);
 // a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
@@ -354,6 +355,30 @@ print(json.dumps([
     const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
     JSON.stringify(JSON.parse(got)) === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
+  }
+
+  // ---- address: the site's address is set once, in site.json (23 Dec), so a move to another address is a small change ----
+  // Scripts and jobs read it there; the Worker's route and every address in the built pages must be the same one.
+  {
+    console.log('address: set once, in site.json');
+    const REPO = path.join(ROOT, '..'), read = f => fs.readFileSync(path.join(REPO, f), 'utf8'), bad = [];
+    const site = JSON.parse(read('site.json')).url, host = new URL(site).host;
+    if (site !== 'https://' + host) bad.push('site.json: want https://<host> and nothing after it, got ' + site);
+    if (!read('wrangler.jsonc').includes('{ "pattern": "' + host + '", "custom_domain": true }')) bad.push('wrangler.jsonc: no route for ' + host);
+    // code and jobs: no address of ours typed in (whole-line comments may name it)
+    const walkA = d => fs.readdirSync(path.join(REPO, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkA(d + '/' + e.name) : /\.(js|cjs|mjs|py|yml)$/.test(e.name) ? [d + '/' + e.name] : []);
+    const typed = new RegExp('https?://' + host.replace(/\./g, '\\.') + '(?![\\w.-])');
+    for (const f of [...walkA('src'), ...walkA('scripts'), ...walkA('.github/workflows')])
+      read(f).split('\n').forEach((l, i) => { if (typed.test(l) && !/^\s*(#|\/\/|\*)/.test(l)) bad.push(f + ':' + (i + 1) + ': the address is typed in, read site.json instead'); });
+    // the built pages: canonical and link preview addresses, the page list, robots.txt
+    let n = 0;
+    const own = (f, got) => { n++; if (got !== site && !got.startsWith(site + '/')) bad.push(f + ': ' + got + ' is not on ' + site); };
+    const pages = fs.readdirSync(ROOT, { withFileTypes: true }).filter(e => e.isDirectory() && fs.existsSync(path.join(ROOT, e.name, 'index.html'))).map(e => e.name + '/index.html').concat('index.html');
+    for (const f of pages) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/<link rel="canonical" href="([^"]*)"|<meta property="og:(?:url|image)" content="([^"]*)"/g)) own('public/' + f, m[1] || m[2]);
+    for (const m of read('public/sitemap.xml').matchAll(/<loc>([^<]*)</g)) own('public/sitemap.xml', m[1]);
+    const sm = /^Sitemap: (.*)$/m.exec(read('public/robots.txt')); own('public/robots.txt', sm ? sm[1] : '(no Sitemap line)');
+    if (n < 1000) bad.push('only ' + n + ' addresses found in the pages and the page list');
+    bad.length ? fail('address', 'whole site', bad.length + ' wrong: ' + bad.slice(0, 8).join('; ')) : ok('address', 'whole site', n + ' addresses in the pages, all on ' + site);
   }
 
   // ---- brand: the site is jjWoW and the addons are "jj X" (Jun 21 Dec: "jjWoW", to match jjPoE2 and jjTrader) ----
@@ -838,13 +863,20 @@ print(json.dumps([
       if (z[1] && !NPCMAP.has(String(z[1]))) npcBad.push(`${n[0]}: ${z[0]} map missing`);
     }
     const dw = Object.values(N.z).find(z => z[0] === 'Deadwind Pass');
+    // a quest's giver and taker stand where their own card says, and are not the other side's (24 Dec: Storm, Earth, and Fire, Alliance, was handed in to a Horde shaman; Ansirem's card had his old spot)
+    for (const q of Object.values(Q)) for (const w of [q.s, q.t]) {
+      const n = w && w.k === 'n' && N.n[w.id]; if (!n) continue;
+      if (q.f && n[2] && !n[2].includes(q.f) && !(n[2] === 'H' && w.n === 'Orgrul')) npcBad.push(`${q.n}: ${w.n} is the other side's`);
+      const at = n[3].filter(s => (N.z[s[0]] || [])[0] === w.z);
+      if (w.x && at.length && !at.some(s => Math.abs(s[1] - w.x) + Math.abs(s[2] - w.y) <= 3)) npcBad.push(`${q.n}: ${w.n} at ${w.x}, ${w.y}, the card says ${at[0].slice(1, 3)}`);
+    }
     !npcBad.length && dw && dw[1] ? ok('sweep', 'data/npcs.json', `${Object.keys(N.n).length} NPCs: every spot inside its zone map; Deadwind Pass has its map`)
       : fail('sweep', 'data/npcs.json', JSON.stringify({ bad: npcBad.slice(0, 6), deadwind: dw }));
     // 4. every item link on item and recipe pages opens an item page (1,368 "Comes in" links went to 149 boxes with no page:
-    //    Sturdy Junkbox, the Darkmoon prizes...); only an item the game files don't name ("Item 23567", no icon) is shown unlinked
+    //    Sturdy Junkbox, the Darkmoon prizes...); and no "Item 23567": a recipe with a material the game took out can't be made (recipe_mats.py GONE)
     const deadI = [], isCard = x => Array.isArray(x) && x.length >= 4 && Number.isInteger(x[0]) && typeof x[1] === 'string' && Number.isInteger(x[2]) && x[2] >= 0 && x[2] <= 7 && typeof x[3] === 'string';
     const walkI = (x, from) => {
-      if (isCard(x)) { if (!II[x[0]] && !(x[3] === '' && /^Item \d+$/.test(x[1]))) deadI.push(`${from} → ${x[1]}`); return; }
+      if (isCard(x)) { if (!II[x[0]]) deadI.push(`${from} → ${x[1]}`); return; }
       if (Array.isArray(x)) x.forEach(v => walkI(v, from)); else if (x && typeof x === 'object') for (const v of Object.values(x)) walkI(v, from);
     };
     for (const r of Object.values(I)) walkI(r, r.n);
@@ -895,6 +927,82 @@ print(json.dumps([
     if (!/^There are 2 quests with this name in Darkshore\. The other one: after The Twilight Camp$/.test(w || '')) bad.push('/quest/960/ says ' + w);
     const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_twins.py'), '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop());
     const g2 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_from.py'), '--check'], { encoding: 'utf8' }); if (g2.status) bad.push((g2.stdout + g2.stderr).trim().split('\n').pop());
+    // who starts it, and where a mark comes from (23 Dec: 18 quests said "Not in our data" though the game's item table names the item; Mark of Honor said "0 zones" and "Read what says"; 140 steps "Source not in our data")
+    { const g3 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_starter.py'), '--check'], { encoding: 'utf8' }); if (g3.status) bad.push((g3.stdout + g3.stderr).trim().split('\n').pop());
+      const say = async (id, want) => { await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-steps')), 8000); const s = await ph.evaluate(() => document.querySelector('.hq').innerText.replace(/\s+/g, ' ')); want.forEach(w => { if (!w.test(s)) bad.push('/quest/' + id + '/ does not say ' + w); }); if (/\b0 zones|Read what says|undefined/.test(s)) bad.push('/quest/' + id + '/ says ' + /\b0 zones|Read what says|undefined/.exec(s)[0]); };
+      await say(93568, [/Partially Digested Collar Starts the quest/, /Drops from Prowler/, /Quests \/ Shen'dralas/]); const dt = await ph.evaluate(() => document.querySelectorAll('.hq-map circle.hq-d').length); if (dt < 20) bad.push('Partially Digested Collar: ' + dt + ' spots of the Prowlers on its map'); await say(95599, [/Old Key Starts the quest/, /Inside Old Crate/, /Take it to Old Chest/]);
+      await say(93609, [/Reward from Not on Squealing Terms/]); await say(8296, [/In Warsong Gulch/, /From winning in Warsong Gulch/, /Read the quest text/]); await say(94245, [/Starts the quest Where to get it/]); await say(8308, [/Drops from Hive'Ashi Stinger, Hive'Ashi Worker, Hive'Ashi Defender and \d+ more/]);
+      await say(71, [/Rolf and Malakai's Medallions You get it when you take the quest/, /^(?!.*Kills \d)/, /^(?!.*Murloc Raider)/]);   // (quest_given.py)
+      await say(91608, [/^(?!.*Also needs)/]);   // (it asked for the Alliance's Home on the Range, quest_chain.py)
+      await say(92516, [/Kills\s*15/]); await say(92422, [/kills\s*1\b/i]);   // (the one boss was left out of the total: 14)
+      await say(8124, [/We don’t know who gives it yet/, /In Arathi Basin and Arathi Highlands/, /Deathstalker Mortis Hand it in/, /Arathi Highlands 73, 30/]); await say(94825, [/High Priestess Mims Hand it in Ironforge/]); await say(7401, [/Sergeant Yazra Bloodsnarl Hand it in/, /Kills 1 (?!.*Stand-alone)/]); }   // (who takes it: named in the quest's own words, 55 quests)
+    { const g6 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_chain.py'), '--check'], { encoding: 'utf8' }); if (g6.status) bad.push((g6.stdout + g6.stderr).trim().split('\n').pop()); }
+    // what a quest hands you is no hunt (24 Dec: Report to Thomas sent you to kill murlocs for the medallions it gives you)
+    { const g5 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_given.py'), '--check'], { encoding: 'utf8' }); if (g5.status) bad.push((g5.stdout + g5.stderr).trim().split('\n').pop()); }
+    // a step names monsters and sellers that fit the quest (23 Dec: A New Plague, level 9, sent you to level 17-19 murlocs in Silverpine Forest; Ice Cold Milk came "from Foreman Silixiz")
+    { const g4 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_drops.py'), '--check'], { encoding: 'utf8' }); if (g4.status) bad.push((g4.stdout + g4.stderr).trim().split('\n').pop());
+      for (const [id, want, not] of [[368, /5 Vile Fin Scale from Vile Fin Minor Oracle/, /Silverpine|Tidecaller, |above this quest/], [6962, /Ice Cold Milk sold by .{10,90} and other vendors/, /Silixiz|Orgrimmar 1\b/], [748, /Prairie Wolf Paw .{0,200}40% drop/, /undefined/], [1387, /15 Centaur Ear from Kolkar Scout/, /Necromancer/], [8515, /10 Thick Leather Where to get it/, /Razzashi Cobra/]]) {
+        await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-steps')), 8000); const s = await ph.evaluate(() => ((document.querySelector('.hq-tips') || {}).innerText || '') + ' ' + document.querySelector('.hq-steps').innerText.replace(/\s+/g, ' ')); if (!want.test(s) || not.test(s)) bad.push('/quest/' + id + '/ steps: ' + s.slice(0, 200)); } }
+    // a step that is no kill says what to do (23 Dec: "Kills 5" for healing five guards, "Zarrin, Level 13" for a talk, steps called "Credit" and "DNT KILL CREDIT"); "Fly to Cenarion Hold, 0 yd" and "Level 60, needs 1"
+    { const g5 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_words.py'), '--check'], { encoding: 'utf8' }); if (g5.status) bad.push((g5.stdout + g5.stderr).trim().split('\n').pop());
+      for (const [id, want, not] of [[90902, /5 Injured Deathguard Heal 5 Injured Deathguard with your Holy Light/, /Kills/], [97045, /Pinto Inspect the riding horses to choose your first mount\./, /mount\..*mount\./], [98095, /Apothecary Vial First of three\. Deathstalker Masoj needs you to place.*Apothecary Vial Third of three Fly/, /credit/i], [96634, /Zarrin Speak with Zarrin in Dolanaar/, /Zarrin Level/], [81786, /This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone\./, /undefined/], [9416, /Fly to Cenarion Hold (close by|50 yd)/, /\b0 yd|needs 1\b/]]) {
+        await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-steps')), 8000); const s = await ph.evaluate(() => document.querySelector('.hq').innerText.replace(/\s+/g, ' ')); if (!want.test(s) || not.test(s.replace(/Quest text.*/, ''))) bad.push('/quest/' + id + '/ says: ' + s.slice(0, 300)); } }
+    // a step inside a dungeon or raid names it, with its door (23 Dec: "All in Orgrimmar" for a belt from Stratholme, 446 quests), and items from the same monsters are farmed together (12 + 12 + 8 kills on Revenge of Gann: 15)
+    { const g7 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_flight.py'), '--check'], { encoding: 'utf8' }); if (g7.status) bad.push((g7.stdout + g7.stderr).trim().split('\n').pop());
+      // the flight point is the nearest on foot (24 Dec: a level 1 dwarf in Coldridge Valley was sent to Thorium Point, over the mountains; a tauren to Camp Mojache in Feralas)
+      const far = { 'Dun Morogh': /^(Ironforge|Thelsamar|Menethil Harbor)$/, Mulgore: /^(Thunder Bluff|Camp Taurajo|Crossroads)$/ };
+      for (const f of fs.readdirSync(path.join(ROOT, 'quest', 'data')).filter(f => /^q\d+\.json$/.test(f))) for (const q of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest', 'data', f))))) for (const w of [q.s, q.t]) {
+        const re = w && w.fly && far[w.z], n = re && (w.fly[w.z === 'Mulgore' ? 0 : 1] || [])[0]; if (n && !re.test(n)) bad.push(`${q.n}: ${w.n} in ${w.z}, "Fly to ${n}"`); } }
+    // the Dungeons page and the quest page never say two numbers (board, 24 Dec: Twisted Evils 25 and 15)
+    if (!/cmn \|\| 'other classes'\)\.replace\(\/, /.test(fs.readFileSync(path.join(ROOT, 'assets/db.js'), 'utf8'))) bad.push('an item for two classes says "Only for Shamans, Druids.", it must read "Shamans and Druids"');
+    if (/title="Straight line/.test(fs.readFileSync(path.join(ROOT, 'assets/quest.js'), 'utf8'))) bad.push('quest.js calls every way from a flight point a straight line');
+    { const g9 = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_quest_chains.py'), '--check'], { encoding: 'utf8' }); if (g9.status) bad.push((g9.stdout + g9.stderr).trim().split('\n').pop()); }
+    { const g8 = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_counts.py'), '--check'], { encoding: 'utf8' }); if (g8.status) bad.push((g8.stdout + g8.stderr).trim().split('\n').pop()); }
+    { const g6 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_inside.py'), '--check'], { encoding: 'utf8' }); if (g6.status) bad.push((g6.stdout + g6.stderr).trim().split('\n').pop());
+      for (const [id, want] of [[92066, /Inside Blackmaw Hold .*Totem of Ursoc .*inside Blackmaw Hold/], [84192, /4 places (?!.*Places 4)/], [79963, /Inside Scarlet Monastery: Cathedral .*Aeonas Inside Scarlet Monastery: Cathedral/], [95483, /Alcaz Prison .*Commander Folkar Inside Alcaz Prison .*Thrall/], [95454, /Quests \/ Alcaz Prison .*Level 53 · needs 48 · Alcaz Prison · Horde only .*Inside Alcaz Prison .*Look for King Varian Wrynn in Alcaz Prison\.(?! · inside)/], [8869, /Lilith the Lithe/],   // (we know who gives it, 24 Dec)
+        [8946, /Stratholme and Eastern Plaguelands .*Ysida Harmon Inside Stratholme: Undead Door: Eastern Plaguelands 44, 19/], [5122, /Inside Stratholme: Living and Undead .*Aurius Inside Stratholme: Undead .*Door: Eastern Plaguelands 44, 19 .*Malor.s Strongbox .{0,3}inside Stratholme: Living Door: Eastern Plaguelands 30, 15/],   // (the right gate of two, 24 Dec)
+        [8944, /Orgrimmar and Stratholme.*Belt of Valor from .{10,80}inside Stratholme: Undead or Lower Blackrock Spire.*Fly to Light.s Hope Chapel.*inside Stratholme: Undead/], [9108, /Eastern Plaguelands and Naxxramas.*inside Naxxramas/], [1740, /Large Soran.ruk Fragment from .{5,40}inside Shadowfang Keep/], [846, /Kills about 15\b/],
+        // the best source first (23 Dec: "Yellow Power Crystal from Mor'vek", level 60; "0% drop, about 20000 kills"; Jaina "Elite 63"; "Red Power Crystal from Red Power Crystal")
+        [4284, /Red Power Crystal Pick them up .*Yellow Power Crystal Pick them up/], [410, /All in Tirisfal Glades .*from Crate of Candles/], [93429, /One task, then come back .*What to do Slay 10 Lost Ones in the Fallow Sanctuary\./], [95108, /One task, then on to Elder Mistpaw/], [82662, /Bring them to Ironus Coldsteel .*4 Moonsteel Broadsword Where to get it/], [8554, /Elite kills 1 .*First get 10 Barbecued Buzzard Wing and 5 Junglevine Wine/], [6645, /Bring them to Lokhtos Darkbargainer .*Lokhtos Darkbargainer Inside Blackrock Depths/], [9032, /One task, then on to Blackrock Mountain (?!.*needs ([^·]*?) and \1 )/], [5519, /1·5·6 .*All in Dire Maul .*Knot Thimblejack Inside Dire Maul.*Bolt of Runecloth Where to get it.*Ogre Tannin from Ogre Tannin Basket/], [8602, /Idol of Life from Large Scarab Coffer,/], [558, /given by Lady Jaina Proudmoore (?!.*Elite)/], [8549, /Peacebloom Herb/], [1579, /8 Gaffer Jack Fish for them in the ocean/], [95056, /Not much known yet/], [8166, /Farm Assaulted in Arathi Basin/]]) {
+        await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-steps')), 8000); const s = await ph.evaluate(() => document.querySelector('.hq').innerText.replace(/\s+/g, ' ')); if (!want.test(s)) bad.push('/quest/' + id + '/ says: ' + s.slice(60, 400)); } }
+    // a narrow window (1010-1240 px): the words of a step get the room; no name over the edge, no dot alone on a line (24 Dec: "Marshal's Refuge" ran into the next step's map)
+    { const cx = await browser.newContext({ viewport: { width: 1100, height: 900 } }), g = await cx.newPage();
+      for (const [id, W] of [[95790, 1100], [95483, 1100], [8292, 1100], [3802, 1024], [5122, 1024]]) { await g.setViewportSize({ width: W, height: 900 }); await g.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hq-steps')), 8000); await g.waitForTimeout(400);
+        const r = await g.evaluate(() => { const o = document.documentElement.scrollWidth > innerWidth ? ['the page scrolls sideways'] : []; document.querySelectorAll('.hq-steps .hq-sb').forEach(b => { const R = b.getBoundingClientRect().right; b.querySelectorAll('b, .hq-num, .hq-at, .hq-warn, h3').forEach(e => { if (e.getBoundingClientRect().right > R + 1) o.push(e.textContent.slice(0, 30) + ' over the edge'); });
+            const m = b.closest('article'), z = m && m.querySelector('.hq-map .hq-zl'), k = m && m.querySelector('.hq-map .hq-pin'); if (z && k) { const t = document.createRange(); t.selectNodeContents(z); const a = t.getBoundingClientRect(), c = k.getBoundingClientRect(); if (c.right > a.left && c.left < a.right && c.bottom > a.top + 3 && c.top < a.bottom) o.push('the mark lies on ' + z.textContent); }
+            b.querySelectorAll('p').forEach(p => { if (/^\s*·|·\s*$/m.test(p.innerText)) o.push('a dot alone: ' + p.innerText.replace(/\s+/g, ' ')); }); }); return o; });
+        if (r.length) bad.push('/quest/' + id + '/ at ' + W + ' px: ' + r.slice(0, 3).join(', ')); }
+      await cx.close(); }
+    // as many as the quest's own words ask for (23 Dec: "5 Sigil Fragment" while its text says 11, and Blizzard's own text "eleven pieces": later versions of the game made some quests shorter)
+    // 95924 Panic at the Digsite: its own text says 9 Ironhide Ravasaurs, the counter in the game stops at 8 (the Dungeon Journal addon, 24 Dec)
+    // open: two sources, two numbers, and Blizzard's file has none. They keep the database's number until the game itself tells (the board's rule, 23 Dec)
+    { const open = [504, 275, 532, 1206, 1322, 1177, 95924], D = path.join(__dirname, '../public/quest/data'), esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), out = [];
+      for (const f of require('fs').readdirSync(D).filter(f => /^q\d\d\.json$/.test(f))) for (const q of Object.values(JSON.parse(require('fs').readFileSync(path.join(D, f), 'utf8')))) for (const o of q.o) {
+        const n = [...(q.ot || '').matchAll(new RegExp('(\\d+) ' + esc(o.n) + '(?:s|es)?\\b', 'g'))].map(m => +m[1]); if (n.length && !o.nk && !n.includes(o.c || 1) && !open.includes(q.id)) out.push(q.id + ' ' + (o.c || 'no number') + ' ' + o.n + ', the quest says ' + n[0]); }
+      if (out.length) bad.push(out.length + ' steps with another number than the quest: ' + out.slice(0, 4).join('; ')); }
+    // on a phone: no pin of the quest's map under its zoom buttons, off its edge or on another pin, and the line under the name is whole (23 Dec: step 3 at Stratholme was hidden, "Warrior only · Group...")
+    { const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), g = await cx.newPage();
+      for (const id of [8944, 8425, 4023, 2258, 8968]) { await g.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hq-steps')), 8000); await g.waitForTimeout(500);
+        const r = await g.evaluate(() => { const W = document.querySelector('.hq-world'), o = [], z = W.querySelector('.hq-zb').getBoundingClientRect(), f = W.getBoundingClientRect(), d = [...W.querySelectorAll('.hq-wp .hq-disc')].map(e => [e.textContent, e.getBoundingClientRect()]);
+          const hit = (a, b) => a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2, m = document.querySelector('.hq-meta');
+          d.forEach(([t, q], i) => { if (hit(q, z)) o.push('pin ' + t + ' under the buttons'); if (q.right > f.right + 1 || q.left < f.left - 1) o.push('pin ' + t + ' cut'); d.slice(i + 1).forEach(([u, s]) => { if (hit(q, s)) o.push('pin ' + t + ' on ' + u); }); });
+          if (m.scrollHeight > m.clientHeight + 1) o.push('line under the name cut'); const one = { 8944: '1·4 2·3', 8968: '2·4·5' }[document.querySelector('.hq').dataset.id || location.pathname.split('/')[2]], t = d.map(q => q[0]).join(' ');   // (steps at one door: one mark, not 2 and 3 side by side)
+          if (one && t !== one) o.push('marks ' + t + ' instead of ' + one); return d.length ? o : ['no pins']; });
+        if (r.length) bad.push('/quest/' + id + '/ phone: ' + r.join(', ')); }
+      await cx.close(); }
+    // the quest's text speaks to you: your class and race, never "{class}" (23 Dec: raw on 508 quests), nor the game's mark "oa" on the writs
+    { const kept = await ph.evaluate(() => localStorage.getItem('wf-char')), txt = async (id, ch, want) => { await ph.evaluate(c => c ? localStorage.setItem('wf-char', c) : localStorage.removeItem('wf-char'), ch); await ph.goto(BASE + 'quest/' + id + '/', { waitUntil: 'load' });
+        await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-par')), 8000); const s = await ph.evaluate(() => (document.querySelector('.hq-par') || {}).textContent || ''); if (!want.test(s) || /[{}$]| oa /.test(s)) bad.push('/quest/' + id + '/ text: ' + s.slice(0, 120)); };
+      await txt(94911, '{"cls":"Warlock","race":2,"level":40}', /young orc/); await txt(1109, '{"cls":"Warlock","race":2,"level":40}', /warlock/); await txt(54, '', /^\s*Adventurer, you are a hero/); await txt(94245, '', /requesting Barbaric Gloves/); await ph.evaluate(c => c ? localStorage.setItem('wf-char', c) : localStorage.removeItem('wf-char'), kept);
+      const mark = new Set(); for (const f of fs.readdirSync(path.join(ROOT, 'quest/data')).filter(f => /^q\d\d\.json$/.test(f))) for (const r of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', f), 'utf8')))) for (const m of ((r.d || '') + (r.ot || '')).match(/\{[^}]*\}|\$\w+/g) || []) mark.add(m);
+      // every text with a gap, for every race and class: "an orc", "a night elf", never "a orc", and a capital where a sentence starts
+      { const src = fs.readFileSync(path.join(ROOT, 'assets/quest.js'), 'utf8'), fn = src.slice(src.indexOf('  function fill(t) {'), src.indexOf('  function text() {')), wrong = new Set();
+        const T = fs.readdirSync(path.join(ROOT, 'quest/data')).filter(f => /^q\d\d\.json$/.test(f)).flatMap(f => Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', f), 'utf8'))).flatMap(([id, r]) => [r.d, r.ot].filter(t => /\{|<Name>/.test(t || '')).map(t => [id, t])));
+        for (const race of ['', 'Human', 'Orc', 'Dwarf', 'Night Elf', 'Undead', 'Tauren', 'Gnome', 'Troll', 'High Order Skyborne', 'Windshaper Skyborne']) for (const cls of ['', 'WARRIOR', 'PALADIN', 'HUNTER', 'ROGUE', 'PRIEST', 'SHAMAN', 'MAGE', 'WARLOCK', 'DRUID']) {
+          const f = new Function('window', 'wsRace', 'siteChar', 'GAME', fn + '; return fill;')({ wsRace: 1 }, () => race ? { name: race } : null, () => ({ cls }), null), w = ['adventurer', 'hero', 'friend', race.replace(/^.* (?=Skyborne)/, ''), cls].filter(Boolean).join('|').toLowerCase();
+          for (const [id, t] of T) { const s = f(t), m = new RegExp('\\ba (orc|undead)\\b|\\ban (?!orc|undead|adventurer)(' + w + ')\\b|(^|[.!?]["”]?\\s+)(' + w + ')\\b|[{}]', 'i').exec(s); if (m && (/^an? |[{}]/i.test(m[0]) || /[a-z]/.test(m[4][0]))) wrong.add(id + ' "' + m[0] + '" for ' + (race || cls || 'nobody')); } }
+        if (T.length < 400 || wrong.size) bad.push('quest texts with your race and class (' + T.length + '): ' + [...wrong].slice(0, 4).join('; ')); }
+      const odd = [...mark].filter(m => !/^\{(name|class|race)\}$/.test(m)); if (odd.length) bad.push('marks in quest texts the page does not know: ' + odd.slice(0, 5)); }
     // a quest at the end of a chain shows and sorts by the level you can take it at (23 Dec: "Onu is Meditating" stood first, as level 1)
     { await ph.goto(BASE + 'quest/?z=Darkshore', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 20), 8000);
       const o = await ph.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')], i = t.findIndex(r => /^Onu is Meditating/.test(r.textContent)), n = r => +r.querySelector('td.num').textContent.replace(/\D/g, ''); return { i, lv: i < 0 ? '' : t[i].querySelector('td.num').textContent, before: i > 0 ? n(t[i - 1]) : -1, after: t[i + 1] ? n(t[i + 1]) : 99 }; });
@@ -1748,8 +1856,8 @@ print(json.dumps([
     const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance (Dungeon Journal)'));
     console.log('    worn marks: ' + JSON.stringify(wu));
     // the file wears a two-hand staff: one-handers are scored against it (weapons are one slot), never as an "empty slot" (board, 5 Dec)
-    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Satyrskin Cloak'] === '▲ equip it' && cls === 'Warlock' && pc &&
-      /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
+    !wu['Subterranean Cape'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Robe of Evocation'] === '▲ equip it' && cls === 'Warlock' && pc &&
+      /^Worth a run now: Crystalline Cuffs empty slot\. By level \d+(?: your route's gear is better|, Robe of Evocation still beats your route's gear)\.$/.test(line) && !/wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
     // one count tag per boss head and per drop (board 5 Dec): never the route's green "upgrade" beside the gold "▲ for you"
     {
@@ -1767,7 +1875,7 @@ print(json.dumps([
       : fail('dungeon', '/dungeons/#ragefire-chasm', 'your kills: ' + JSON.stringify(yo).slice(0, 500));
     // what you already have, one quiet word on the slot line (FDJ "you have it", board 5 Dec): worn, your bags, an alt
     const hv = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.sl .hv') || {}).textContent || ''])));
-    hv['Robe of Evocation'] === '✓ you wear it' && hv['Subterranean Cape'] === '✓ you wear it' && hv['Satyrskin Cloak'] === '✓ in your bags' && hv['Chasm Walkers'] === '✓ on Altchar' && hv['Crystalline Cuffs'] === '✓ on Altchar' &&
+    hv['Robe of Evocation'] === '✓ in your bags' && hv['Subterranean Cape'] === '✓ you wear it' && hv['Satyrskin Cloak'] === '✓ in your bags' && hv['Chasm Walkers'] === '✓ on Altchar' && hv['Crystalline Cuffs'] === '✓ on Altchar' &&
       Object.entries(hv).filter(([, v]) => v).length === 5
       && !yo.find(b => b.n === 'Bazzalan').up && yo.find(b => b.n === 'Taragaman the Hungerer').up === '▲ 1 for you'
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'loot you have: worn, in your bags, on an alt; an upgrade in your bags says "equip it" and isn\'t counted on the boss') : fail('dungeon', '/dungeons/#ragefire-chasm', 'you have it: ' + JSON.stringify(hv));
@@ -2137,18 +2245,49 @@ print(json.dumps([
         for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
           const keys = sp[4].map(r => r[1] + '|' + r[9]);
           if (new Set(keys).size !== keys.length) bad.push(`${f} ${sp[0]}: the same rank twice (${keys.join(', ')})`);
+          for (const r of sp[4]) for (const t of [r[3], r[4]]) if (/\$|\[|\]|—\d/.test(t || '')) bad.push(`${f} ${sp[0]}: the game's own marks in the text (${t.slice(0, 90)})`);
           for (const r of sp[4]) if (r[10] != null && /^Rank \d+$/.test(r[9]) && /^Rank \d+$/.test(r[10]) && r[9] !== r[10]) bad.push(`${f} ${sp[0]} ${r[9]} compared with Classic ${r[10]}`);
         }
       }
-      !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
+      for (const g of fs.readdirSync(ROOT).filter(d => /-guide$/.test(d))) { const f = path.join(ROOT, g, 'data', 'guide.json'), t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', m = /.{60}(\$[{/*@?z]|\$[a-zA-Z]\d|—\d| — (damage|Health)).{20}/.exec(t); if (m) bad.push(`${g}: the game's own marks in a text (${m[0]})`); }
+      // "What changed" (24 Dec): each number against its own (Demoralizing Shout added attack power and seconds into one "+41 to +43%"), a changed spell always says what, one that is the same is not "Changed", a renamed one says its old name
+      {
+        const all = {}; for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json' && f !== 'macros.json')) for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
+          all[f.replace('.json', '') + ' ' + sp[0]] = sp;
+          if (sp[3] === 'c' && !sp[5]) bad.push(`${f} ${sp[0]}: "Changed" without a word on what`);
+          if (/undefined|NaN|numbers|→ *$|^,|,$/.test(sp[5] || '') || (sp[5] || '').length > 80) bad.push(`${f} ${sp[0]}: what changed reads "${sp[5]}"`);
+        }
+        const w = n => (all[n] || [])[5];
+        if (!/^attack power \+\d+%, lasts 30 sec → 45 sec$/.test(w('warrior Demoralizing Shout'))) bad.push('Demoralizing Shout: ' + w('warrior Demoralizing Shout'));
+        if (['Execute', 'Challenging Shout'].some(n => (all['warrior ' + n] || [])[3] === 'c')) bad.push('Execute, Challenging Shout: the same as in Classic, not "Changed"');
+        // a talent stands at the level its first point can be spent, not "Free" at level 1 (Bane of Havoc, Mana Tide Totem)
+        { const f = fs.readdirSync(path.join(ROOT, 'data')).find(f => /^talent-planner-DATA-.*\.js$/.test(f)), t = fs.readFileSync(path.join(ROOT, 'data', f), 'utf8'), plan = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+          for (const c of plan.classes) for (const n of c.tabs.flatMap(x => x.nodes)) { const sp = all[c.name.toLowerCase() + ' ' + n.n]; if (sp && sp[4][0][2] == null && sp[4][0][1] < 10 + n.need) bad.push(`${n.n}: level ${sp[4][0][1]}, but its talent needs level ${10 + n.need}`); }
+          // the game's files have them, but not where to learn them: listed, and it says so; never "Free" (board, 24 Dec). When a source is found, spell_source.py names it by itself
+          for (const [c, id] of [['hunter', 415423], ['hunter', 409580], ['hunter', 1221404], ['hunter', 469145], ['hunter', 3674], ['rogue', 438040], ['priest', 401977], ['warlock', 437169], ['mage', 24530], ['mage', 28270]]) {
+            const d = JSON.parse(fs.readFileSync(path.join(dir, c + '.json'))), r = d.s.flatMap(x => x[4]).find(r => r[0] === id); if (!r || r[2] == null && !d.w[id]) bad.push(`${c} spell ${id}: ${r ? 'nothing says where it comes from' : 'is not listed'}`); }
+          for (const [c, n] of [['druid', 'Cat Form'], ['druid', 'Teleport: Moonglade'], ['warlock', 'Summon Incubus'], ['warlock', 'Summon Imp'], ['priest', 'Chastise']]) { const w = JSON.parse(fs.readFileSync(path.join(dir, c + '.json'))).w[all[c + ' ' + n][4][0][0]]; if (!w || w[0] !== 'q') bad.push(n + ': a quest teaches it, the page doesn\'t say so'); } }
+        if (!/^was Curse of Agony, /.test(w('warlock Bane of Agony'))) bad.push('Bane of Agony: ' + w('warlock Bane of Agony'));
+      }
+      !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank, no text with the game\'s own marks (guides too)') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
+    }
+    // what changed is never cut and never runs out of its row, on a phone it takes a second line
+    {
+      const p2 = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }).then(c => c.newPage()), cut = [];
+      for (const c of ['warlock', 'druid']) {
+        await p2.goto(BASE + 'class-spells/?c=' + c); await until(p2, () => p2.evaluate(() => document.querySelectorAll('.cs-hint').length > 20), 8000);
+        cut.push(...await p2.evaluate(() => [...document.querySelectorAll('.cs-hint')].filter(e => e.textContent && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.closest('.cs-sp').getBoundingClientRect().right)).map(e => e.textContent)));
+      }
+      await p2.context().close();
+      !cut.length ? ok('spells', '/class-spells/ @390', 'what changed is whole on a phone') : fail('spells', '/class-spells/ @390', 'cut: ' + cut.slice(0, 3).join(' | '));
     }
     // a closed row says what changed most, the cost says what it is, a header names the columns (board review 5 Dec)
     {
       const r = await pg.evaluate(() => { const row = n => [...document.querySelectorAll('.cs-sp')].find(x => x.querySelector('.cs-nm b').textContent === n);
         return { imm: (row('Immolate').querySelector('.cs-hint') || {}).textContent, coe: (row('Curse of the Elements').querySelector('.cs-hint') || {}).textContent,
           cost: (row('Corruption').querySelector('.cs-co') || {}).title, head: [...document.querySelectorAll('.cs-colh span')].map(x => x.textContent).join(','), url: location.search,
-          free: (row('Summon Imp').querySelector('.cs-co') || {}).textContent, sbOpen: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
-      /^base damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !/Free/.test(r.sbOpen) && !r.vague
+          free: (row('Demon Skin').querySelector('.cs-co') || {}).textContent, sbOpen: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
+      /^base damage −\d+% to \+\d+%, damage over time −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner, damage 10% → 8%$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !/Free/.test(r.sbOpen) && !r.vague
         ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free, open Shadow Bolt (top rank) not`) : fail('spells', '/class-spells/', JSON.stringify(r));
     }
     // rank chip: rank 1 text
@@ -2445,6 +2584,12 @@ print(json.dumps([
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_source.py'), '--check'], { encoding: 'utf8' });
       const few = String(g.stdout || g.stderr).trim().split('\n'), lost = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => (r.how || {}).u && page[r.id] && (page[r.id].how || {}).t === 'trainer').map(r => r.n);
       g.status === 0 && !lost.length ? ok('recipeskill', '/profession-leveling/', 'where to learn: the same answer as the recipe page, Craft finder too') : fail('recipeskill', '/profession-leveling/', `where to learn: ${few[few.length - 1]}, such as ${few[0]}${lost.length ? '; no source: ' + lost.slice(0, 4).join(', ') : ''}`); }
+    // sold on both sides: a seller of each is named (23 Dec: six patterns named Alliance vendors only, so the planner sent the Horde to the auction house)
+    { const F1 = JSON.parse((fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/const VFAC = (\{[^}]*\})/) || [, '{}'])[1]), bad = []; let n = 0;
+      Object.values(L.profs || {}).flatMap(q => q.recipes).forEach(r => { const v = ((page[r.id] || {}).how || {}).v, o = (r.how || {}).v; if (!v || !o) return; n++;
+        const at = {}; v.forEach(x => { at[x[1]] = x[5]; });
+        if (o.some(x => /^[AH]$/.test(at[x] || '') && F1[x] !== at[x]) || ['A', 'H'].some(s => v.some(x => x[5] === s) && o.every(x => (F1[x] || s) !== s))) bad.push(r.n + ': ' + o.join(', ')); });
+      n > 50 && !bad.length ? ok('recipeskill', '/profession-leveling/', `patterns vendors sell: each of ${n} names a seller on every side that has one`) : fail('recipeskill', '/profession-leveling/', `${n} patterns, a side left out: ${bad.slice(0, 4).join(' | ')}`); }
     // what a vendor pays: Blizzard changes it (22 Dec: Flips said to buy Bottled Screams at 50s for a vendor's 2g 50s, which had become 50s). Old ones: python3 scripts/vendor_changes.py
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_changes.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/vendor-flips/', 'what vendors pay: every page has the price since Blizzard\'s last change') : fail('recipeskill', '/vendor-flips/', `${few[few.length - 1]}, such as ${few[0]}`); }
@@ -2818,6 +2963,10 @@ print(json.dumps([
     eq('new post', [v.days.map(x => x.d), v.cls.Hunter[0], v.cls.Warlock[0]], [['2027-01-02', '2026-12-31'], '2026-12-31', '2027-01-02']);
     eq('news list', N.findPost('<a href="/news/30/hotfixes-january-2-2027"><a href="/news/20/wow-forever-hotfixes-january-2-2027"><a href="/news/40/wow-forever-raids-now-live"><a href="/en-us/news/10/wow-forever-hotfixes-december-1-2026">'), 'https://worldofwarcraft.blizzard.com/en-us/news/20');
     bad.length ? fail('notes', 'src/notes.js', bad.join(' | ')) : ok('notes', 'src/notes.js', 'days, areas, names and counts right; a page that looks wrong is refused; a new post keeps the days before it');
+    // a picture for every name (23 Dec, Jun: "can we have icon indicator there as well"): all areas Blizzard used so far have their own, a new one gets the note
+    { const A = ['Quests', 'Items', 'Dungeons', 'Dungeons and Raids', 'Professions', 'Enemies and NPCs', 'Player versus Player', 'Races', 'Camping', 'World', 'User Interface', 'Items and Spells', 'Enemies', 'Stranglethorn Fishing Extravaganza', 'Spells', 'Mounts', 'Holidays', 'Riding', 'Rewards', 'Races and Reputations', 'NPCs', 'Legacy System', 'Customer Support'];
+      const all = A.concat(N.CLASSES), none = N.iconOf('Something new'), gone = all.concat('Something new').filter(a => !fs.existsSync(path.join(ROOT, N.iconOf(a)))), plain = all.filter(a => N.iconOf(a) === none);
+      gone.length || plain.length ? fail('notes', 'src/notes.js', `no picture for ${gone.concat(plain).join(', ')}`) : ok('notes', 'src/notes.js', `${all.length} names have their own icon, a new one gets the note`); }
     const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), kept = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'notes.json'), 'utf8'));
     !/ws-latest|Latest updates/.test(home) && home.includes(kept.html) && kept.html === N.renderNotes(kept.notes) ? ok('notes', '/', 'built with the newest saved notes, no website updates on Home')
       : fail('notes', '/', 'Home does not carry public/data/notes.json as src/notes.js draws it (run scripts/notes_snapshot.mjs, then build_site.py), or our own updates are back');
@@ -2841,8 +2990,8 @@ print(json.dumps([
       const cls = hu.rows[0] === 'Hunter 31 Dec: Fixed: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
       // everything lines up: every name at one edge, every date at one (desktop), every text at one, "Earlier" in the name column; a text cut on a phone ends at a word
       const line = await pg.evaluate(() => { const L = q => [...new Set([...document.querySelectorAll('.ws-pn ' + q)].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().left)))];
-        return { nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
-      const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.h[0] === line.nm[0] && (w < 600 || line.a === line.tx[0]) && !line.cut;
+        return { ic: L('.ws-pnr img'), no: [...document.querySelectorAll('.ws-pnr')].filter(e => !e.querySelector('img')).length, nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
+      const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.ic.length === 1 && !line.no && line.h[0] === line.ic[0] && line.nm[0] === line.ic[0] + 40 && (w < 600 || line.a === line.tx[0]) && !line.cut;
       // not read for days: Home says when it was
       read = '2026-01-05'; await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /last read 5 Jan$/.test(document.querySelector('.ws-pnh span').textContent)), 5000);
       const stale = (await see()).head;
@@ -2897,6 +3046,8 @@ print(json.dumps([
         : fail('rares', '/rares/ zones', `EK: ${ek.slice(0, 80)} | Kalimdor: ${ka.slice(0, 80)} | ${nul.slice(0, 2)}`);
       await pz.close();
     }
+    // a rare's loot is what the item pages say (24 Dec: 70 rares "No loot of its own", Mazzranache drops the Sleek Feathered Tunic)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'rares.py'), '--loot', '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop()); }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,
@@ -3054,6 +3205,11 @@ print(json.dumps([
     const ord = await pg.evaluate(() => [...document.querySelectorAll('.hp-tl')].map(t => [...t.querySelectorAll('.hp-tb')].map(b => b.classList.contains('hi') ? (/too high to tame yet/.test(b.textContent) ? 'H' : 'x') : 'o').join('')));
     const more = await pg.evaluate(() => [...document.querySelectorAll('.hp-more')].map(b => b.textContent));
     ord.every(o => /^o*H*$/.test(o)) && more.every(t => /^and \d+ more$/.test(t)) ? ok('pets', '/hunter-pets/?fam=2', 'teachers you can tame first, too-high ones faded after, "and N more"') : fail('pets', '/hunter-pets/?fam=2', JSON.stringify({ ord, more }));
+    // beasts inside dungeons teach too, after the ones outside, each a link to its dungeon (23 Dec: Bite's best rank said "No beast in our data")
+    await pg.goto(BASE + 'hunter-pets/?l=60', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+    { const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')).d.map(d => d.s), H2 = JSON.parse(fs.readFileSync(path.join(ROOT, 'hunter-pets/data/pets.json'), 'utf8')), lost = (H2.d || []).filter(b => !D.includes(b[6]) || !b[8].length).map(b => b[1]);
+      const bw = await pg.evaluate(() => { const e = document.querySelector('.hp-ab[data-k="bite"] .hp-tb'); return [e && e.querySelector('b').textContent, e && e.getAttribute('href'), e && e.textContent].join(' | '); });
+      /^Bloodaxe Worg \| \/dungeons\/#lower-blackrock-spire \| .*Lower Blackrock Spire/.test(bw) && (H2.d || []).length > 20 && !lost.length ? ok('pets', '/hunter-pets/?l=60', `Bite's best rank: ${bw.split(' | ')[0]} in a dungeon; ${H2.d.length} dungeon beasts, each with its dungeon's page`) : fail('pets', '/hunter-pets/?l=60', JSON.stringify([bw, lost.slice(0, 4)])); }
     // a lower level moves the gold rank down, kept in the address
     await pg.fill('.hp-lv input', '10'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '8'); s = await st();
     s.best.bite === '8' && !s.best.prowl && /[?&]l=10/.test(pg.url()) ? ok('pets', '/hunter-pets/?l=10', 'level 10: Bite best at 8, Prowl not yet') : fail('pets', '/hunter-pets/?l=10', JSON.stringify(s.best));
@@ -3795,7 +3951,7 @@ print(json.dumps([
           const t = [...box(b)].pop(), q = box(p)[0], d = q.top - t.bottom; if (d > 6 || d < -6) o.gap.push(b.textContent.slice(0, 20) + ' ' + d.toFixed(1)); });
         document.querySelectorAll('.stop li > input + span').forEach(s => { if (!seen(s)) return; const tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode()) && !t.data.trim()); if (!t) return; o.ticks++; if (s.querySelector('button')) o.btns++;
           const r = document.createRange(); r.selectNodeContents(t); const c = r.getClientRects()[0], i = s.previousElementSibling.getBoundingClientRect(), d = i.top + i.height / 2 - c.top - c.height / 2; if (Math.abs(d) > 2.5) o.lvl.push(s.textContent.trim().slice(0, 24) + ' ' + d.toFixed(1)); });
-        const n = document.querySelector('#nextCard .nhd'); o.edge = ['#nlab', '.pbar', '#backBtn'].map(q => n.querySelector(q)).filter(seen).map(e => e.getBoundingClientRect()).filter((r, i, l) => i !== 1 || r.top > l[0].bottom).map(r => Math.round(r.left));   // (the bar can stand beside "Next" too)
+        const n = document.querySelector('#nextCard .nhd'); o.edge = ['#nlab', '.pbar', '#backBtn'].map(q => n.querySelector(q)).filter(seen).map(e => e.getBoundingClientRect()).filter((r, i, l) => i !== 1 || r.top > l[0].bottom && ![...box(n.querySelector('#nwhere').firstChild)].some(q => q.top < r.bottom && q.bottom > r.top && q.right <= r.left + 1)).map(r => Math.round(r.left));   // (the bar can stand beside "Next" too, or behind the last word of a long zone name)
         // "Your start"'s buttons are one stack, both fold arrows and "Skip" end on one edge, and "Skip" and "Leave out" look the same, 44 px to tap (lead designer, 23 Dec)
         o.start = [...new Set([...document.querySelectorAll('#gCopyBtn, #startSec .ys-go-btn, #startSec .ys-skip, #startSec .ys-then')].filter(seen).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right); }))];
         o.tap = [...new Set([...document.querySelectorAll('.st-skip, .ys-lt')].filter(seen).map(e => { const c = getComputedStyle(e); return [Math.round(e.offsetHeight), c.fontSize, c.fontWeight, c.borderRadius].join(' '); }))];
@@ -3806,6 +3962,13 @@ print(json.dumps([
       g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 && g.start.length === 1 && g.tap.length === 1 && parseInt(g.tap[0]) >= 44 && g.arrow.length === 3 && Math.max(...g.arrow) - Math.min(...g.arrow) <= 2 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
       await c4.close();
     }
+    // My character keeps the race as the game's number: a Night Elf Hunter opened the route as an Orc (gear thread, 23 Dec)
+    for (const [n, want] of [[4, 'NightElf'], [95, 'SkyborneA']]) {
+      const c6 = await browser.newContext({ viewport: { width: 390, height: 844 } }), p6 = await c6.newPage(); await p6.addInitScript(r => localStorage.setItem('wf-char', JSON.stringify({ race: r, cls: 'HUNTER' })), n);
+      await p6.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p6, () => p6.evaluate(() => !!document.querySelector('#race option')), 15000);
+      const r = await p6.evaluate(() => document.querySelector('#race').value + ' ' + document.querySelector('#cls').value);
+      r === want + ' Hunter' ? ok('routelook', '/level-route/', 'My character with race ' + n + ' opens the ' + r + ' route') : fail('routelook', '/level-route/', 'My character with race ' + n + ' opens the ' + r + ' route');
+      await c6.close(); }
     // zone tiles are all one width: the last of ten over the whole row read as something special (board, 23 Dec)
     for (const w of [390, 820, 1100, 1200, 1440]) {
       const c5 = await browser.newContext({ viewport: { width: w, height: 850 } }), p5 = await c5.newPage(); await p5.addInitScript(() => { localStorage.setItem('lr.race', 'Orc'); localStorage.setItem('lr.cls', 'Warlock'); }); await p5.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p5, () => p5.evaluate(() => document.querySelectorAll('[data-band]').length > 5), 15000);
@@ -3961,12 +4124,12 @@ print(json.dumps([
       /Raptor Mastery/.test(await pg.title()) ? ok('tips', '/quest/195', 'the link opens that quest') : fail('tips', '/quest/195', 'opened ' + await pg.title()); }
     r = await open(783);       // nothing to add: no empty box
     !r.length && !(await pg.$('.hq-tips')) ? ok('tips', '/quest/783', 'no Good to know box when there is nothing to say') : fail('tips', '/quest/783', 'box shown: ' + JSON.stringify(r).slice(0, 200));
-    const bad = [];
-    for (const id of [7903, 1116, 553, 1221, 309, 5321]) { r = await open(id); if (!r.length || r.some(x => /NaN|undefined|null|\[object/.test(x.t) || !/^(From |Checked by hand)/.test(x.src))) bad.push(id + ': ' + JSON.stringify(r).slice(0, 160)); }
+    const bad = [];   // (843, not 1116: Dream Dust in the Swamp names whelps of its own level since 23 Dec, so its "5 above this quest" is gone on purpose)
+    for (const id of [7903, 843, 553, 1221, 309, 5321]) { r = await open(id); if (!r.length || r.some(x => /NaN|undefined|null|\[object/.test(x.t) || !/^(From |Checked by hand)/.test(x.src))) bad.push(id + ': ' + JSON.stringify(r).slice(0, 160)); }
     !bad.length ? ok('tips', '/quest/', 'drop, level, Use and escort lines read cleanly on 6 quests, each says its source on hover') : fail('tips', '/quest/', bad.join(' | '));
-    await pg.setViewportSize({ width: 390, height: 844 }); await open(1116);
+    await pg.setViewportSize({ width: 390, height: 844 }); await open(843);
     const ov = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    ov <= 0 ? ok('tips', '/quest/1116', 'fits a phone') : fail('tips', '/quest/1116', 'page is ' + ov + ' px too wide on a phone');
+    ov <= 0 ? ok('tips', '/quest/843', 'fits a phone') : fail('tips', '/quest/843', 'page is ' + ov + ' px too wide on a phone');
     pg.errs.length ? fail('tips', '/quest/', pg.errs.join(' | ')) : ok('tips', '/quest/', 'no script errors');
     await pg.context().close();
   }
@@ -4034,6 +4197,17 @@ print(json.dumps([
     // starter recipes say so from the game's own data (SkillLineAbility AcquireMethod 1)
     await pg.goto(BASE + 'recipe/3275', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
     { const l = await txt('.hd-learn'); /Comes with Apprentice First Aid/.test(l) ? ok('items', '/recipe/3275', 'Linen Bandage: "Comes with Apprentice First Aid"') : fail('items', '/recipe/3275', l); }
+    // a recipe page says where its recipe item comes from (23 Dec: 243 said nothing of the world drop, 34 of them named no source at all: "Recipe item")
+    for (const [i, line, body, no] of [['16725', /drops from any of \d+ monsters, mostly level 5\d–6[0-3]/, /World drop: any of \d+ monsters, mostly level 5\d–6[0-3]/, /don't know/], ['3500', /any of \d+ monsters/, /World drop[^]*Comes in/, /don't know/],
+      ['11454', /is made with Engineering 200/, /The recipe item is crafted\s*Inlaid Mithril Cylinder Plans/, /don't know/], ['1266943', /we don't know where it comes from yet/, /We don't know where the recipe item comes from yet/, /World drop/]]) {
+      await pg.goto(BASE + 'recipe/' + i, { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn') && !!await txt('#hd-learn + .hd-grid'), 10000);
+      const l = await txt('.hd-learn'), b = await txt('#hd-learn + .hd-grid');
+      line.test(l) && body.test(b) && !no.test(l + b) ? ok('items', '/recipe/' + i, 'where its recipe comes from: ' + l.replace(/^Learn it\s*/, '').trim().slice(0, 90)) : fail('items', '/recipe/' + i, [l, b.slice(0, 200)].join(' | ')); }
+    // a world drop's levels are those of nearly all its monsters (23 Dec, board: one level 10 row made it "level 10-63"; 38 pages said "level 41-9999"); its small print is readable on dark
+    { const far = [], top = x => x[2] > 63 || x[1] > x[2]; for (const k of ['item/data', 'recipe/data']) for (const f of fs.readdirSync(path.join(__dirname, '../public', k)).filter(f => /^[ir]\d\d\.json$/.test(f))) for (const [id, x] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, '../public', k, f), 'utf8')))) { const w = (x.src || x.how || {}).wd; if (w && top(w)) far.push(x.n + ' ' + w.join(',')); }
+      await pg.goto(BASE + 'recipe/1266943', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('.hd-foot'), 10000);
+      const c = await pg.evaluate(() => { const L = s => { const v = s.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }; return (L(getComputedStyle(document.querySelector('.hd-foot')).color) + .05) / (L('17,14,11') + .05); });
+      if (c < 4.5) far.push('the small print under a list is ' + c.toFixed(1) + ':1 on dark'); far.length ? fail('items', '/item/', far.length + ' world drops with a level nobody has: ' + far.slice(0, 5).join('; ')) : ok('items', '/item/', 'world drops name the levels of nearly all their monsters, small print ' + c.toFixed(1) + ':1'); }
     // recipes with no recipe item: a quest or an NPC you talk to, from Classic data (board 5 Dec: Smelt Dark Iron = Gloom'rel)
     await pg.goto(BASE + 'recipe/14891', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
     await until(pg, async () => /Blackrock Depths dungeon/.test(await txt('.hd-mapbox')), 8000);
@@ -4509,7 +4683,7 @@ print(json.dumps([
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'world_drops.py'), '--check'], { encoding: 'utf8' });
       await pg.goto(BASE + 'item/14123/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq.hd .hq-srcs')), 8000);
       const t = await pg.evaluate(() => (document.querySelector('.hd-intro') || { textContent: '' }).textContent);
-      g.status === 0 && /^Which monsters drop it comes from Classic[^.]*\.12 data; on Forever it may differ\. *World drop: any of \d+ monsters, level \d+–\d+, with a small chance each\.$/.test(t) ? ok('search', '/item/14123/', t.slice(0, 70)) : fail('search', '/item/14123/', 'a world drop: ' + g.stdout.trim().split('\n').pop() + ' ' + t); }
+      g.status === 0 && /^Which monsters drop it comes from Classic[^.]*\.12 data; on Forever it may differ\. *World drop: any of \d+ monsters, (?:mostly )?level \d+–\d+, with a small chance each\.$/.test(t) ? ok('search', '/item/14123/', t.slice(0, 70)) : fail('search', '/item/14123/', 'a world drop: ' + g.stdout.trim().split('\n').pop() + ' ' + t); }
     // writs, crates, camping things and conjured food say where they come from (23 Dec: the most listed things without a source)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'made_source.py'), '--check'], { encoding: 'utf8' }), P = {};
       for (const [i, want] of [[279967, /Made from\s*Fishing 20.*Raw Brilliant Smallfish\s*×1.*Camping 101: Fishing/], [279966, /Made from\s*Fishing 300.*Simple Wood\s*×5/], [264132, /Comes in\s*Sealed Artisan's Writ\s*What it's for\s*Starts a quest/], [248713, /Waylaid Crate.*Fill it with one of these.*Thorium Tube\s*×2/], [8078, /Conjured by a mage\s*Conjure Water\s*from mage level 50/], [262890, /^$/]]) {
@@ -4548,12 +4722,43 @@ print(json.dumps([
       const left = await pg.evaluate(() => [...document.querySelectorAll('.hd-la')].map(e => e.textContent)); left.length > 3 && !left.some(n => /Supplies/.test(n)) ? ok('search', '/item/?q=waylaid', left.length + ' crates, no Waylaid Supplies') : fail('search', '/item/?q=waylaid', left.length + ' rows: ' + left.slice(0, 3));
       const officers = JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8')).L).match(/"(Jornah|Rune Broker|Elaine Compton)"/g); if (officers) fail('worldmap', '/world-map/', 'people of Season of Discovery: ' + officers);
       g.status === 0 && good && !seen.length ? ok('search', '/item/221499/', g.stdout.trim()) : fail('search', '/item/221499/', 'runes: ' + (g.stdout + g.stderr).trim().slice(0, 200) + ' ' + seen + ' ' + t.slice(-200)); }
+    // no row of a list says a side: names start at the edge; the dot between "Sources" and "Something wrong?" has the same space on both sides (designer, 24 Dec)
+    { await pg.goto(BASE + 'item/279944', { waitUntil: 'load' }); const was = await pg.evaluate(() => { const w = localStorage.getItem('wf-char'); localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', spec: 'demonology', race: 2, level: 40 })); return w; });
+      await pg.reload({ waitUntil: 'load' }); await pg.waitForSelector('.hd-by'); const d = await pg.evaluate(w => { w ? localStorage.setItem('wf-char', w) : localStorage.removeItem('wf-char'); return [document.querySelector('.hd-tt').innerText.includes('nearby 20 increased Strength'), [...document.querySelectorAll('.hd-by .on')].map(e => e.innerText.replace(/\s+/g, ' ')).join('|')]; }, was);
+      d[0] && d[1] === '38 to 51 +20 Strength' ? ok('search', '/item/279944', 'a camping thing says what it gives at your own level') : fail('search', '/item/279944', JSON.stringify(d)); }
+    { await pg.goto(BASE + 'item/18370', { waitUntil: 'load' }); await pg.waitForSelector('.hd-sell .g'); const c = await pg.evaluate(() => ['.hd-sell .g', '.hd-sell .s', '.hd-tl.g'].map(q => getComputedStyle(document.querySelector(q)).color));
+      c[0] === c[1] && c[2] === 'rgb(30, 255, 0)' ? ok('search', '/item/18370', "the gold of a sell price is not green like a stat line") : fail('search', '/item/18370', 'colours: ' + c.join(' / ')); }
+    { await pg.goto(BASE + 'item/19204', { waitUntil: 'load' }); await pg.waitForSelector('.hd-vend .hd-np'); const d = await pg.evaluate(() => { const L = e => e.getBoundingClientRect(), v = document.querySelector('.hd-vend'), p = document.querySelector('.hq-srcs'), t = document.createTreeWalker(p, 4), r = document.createRange(); let n; while ((n = t.nextNode()) && !n.data.includes('·')); r.setStart(n, n.data.indexOf('·')); r.setEnd(n, n.data.indexOf('·') + 1); const m = r.getBoundingClientRect();
+        return [L(v.querySelector('.hd-np')).left - L(v).left, m.left - L(p.querySelector('a')).right - (L(p.querySelector('button')).left - m.right)]; });
+      Math.abs(d[0]) < 2 && Math.abs(d[1]) < 1 ? ok('search', '/item/19204', 'a list without sides starts at the edge, the dot at the foot stands in the middle') : fail('search', '/item/19204', 'edge and dot are off by ' + d.map(n => n.toFixed(1))); }
     // a row under "Dropped by" and "Found in" says where, and no stand-in level (23 Dec: "Hukku, Elite 9999" twice; "Alliance Strongbox" without a place on 550 pages)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'source_tidy.py'), '--check'], { encoding: 'utf8' }), P = {};
-      for (const [i, want, no] of [['item/280026', /Dungeon boss\s*3\s*Snowtalon.*King Op.*Vitrix/, /Dropped by|9999/], ['item/1076', /Dropped by\s*5/, /Trash|Dungeon boss/], ['item/10788', /Dungeon boss\s*6\s*Gasher\s*51/, /Dropped by|Altar/], ['item/20607', /Dropped by\s*2\s*Hukku.*52.*Sunken Temple.*Mijan.*52/, /9999/], ['item/2589', /Found in/, /Alliance Strongbox|Large Solid Chest/], ['quest/81870', /Alondrius/, /9999/]]) {
+      // the bosses of a dungeon in parts say which part, with its link (228117: plain "Stratholme" next to a linked Scholomance); the list in db.js is the Dungeons page's own
+      { const r = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_parts.py'), '--check'], { encoding: 'utf8' }); if (r.status) P['db.js MOBS: python3 scripts/dungeon_parts.py'] = false; }   // ("Crypt Crawler, Stratholme": which gate?)
+      { const w = JSON.parse(/var WING = (\{.*?\})/.exec(fs.readFileSync(path.join(ROOT, 'assets/db.js'), 'utf8'))[1]), d = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')).d;
+        for (const n in w) { const l = [...new Set((d.find(x => x.n === n) || { b: [] }).b.flatMap(b => b.id || []))].sort((a, b) => a - b); if (l.join() !== w[n].join()) P['db.js WING ' + n] = false; } }
+      for (const [i, want, no] of [['item/249694', /Found in\s*Totem of Ursoc/, /Drop chances/], ['item/19204', /Requires Timbermaw Hold - Revered.*Needs Revered with Timbermaw Hold/, /know a source/], ['item/17567', /Requires Knight-Captain \(PvP rank 8\).*who sells it yet\. It needs PvP rank 8, Knight-Captain\./, /know a source/], ['item/12696', /Requires Blacksmithing \(260\)\s*Requires Armorsmith/, /know a source/], ['item/3605', /12 Slot Quiver/, /\bBag\b/], ['item/18776', /Alliance only.*Requires Horse Riding/, /know a source/], ['item/276939', /who sells it yet\. It needs \w+ with Nightclaw Druids\./, /know a source/], ['item/271955', /Costs.*Bryanna Embreeze.*The Barrens.*Needs Exalted with Theramore Expeditionary Force/, /know/], ['item/260214', /\+19 Spirit\s*\+52 Spell Power.*Quest reward\s*Claws That Rend, Tusks that Gore/, /know/], ['item/280076', /Binds when picked up\s*Head\s*Leather\s*141 Armor\s*\+18 Stamina/, /x{9}/], ['item/13934', /Use: Restores 2,688 health over 30 sec\..*well fed and gain 40 Attack Power for 15 min\./, /x{9}/], ['item/8079', /Use: Restores 5,250 mana over 30 sec/, /x{9}/], ['item/250350', /Lasts for 1 hour/, /Lasts for 30 min/], ['item/279944', /nearby 34 increased Strength.*Requires a Campfire nearby.*What it gives, by level\s*1 to 23\s*\+6 Strength.*52 to 60\s*\+34 Strength/, /x{9}/], ['recipe/6414', /Makes 2\s*Roasted Kodo Meat.*Restores 76 health over 18 sec.*1 Stamina for 15 min/, /x{9}/], ['item/18370', /Dodge by 20% for 20 sec or until you Dodge 3 attacks\. \(6 Min Cooldown\)/, /\$/], ['item/13249', /\+45 Spell Damage\s*\+135 Healing/, /x{9}/], ['quest/92069', /pick 1 of 3.*Great Bear Claw.*Staff of Wild Beasts.*Wild Malleus/, /x{9}/], ['quest/4132', /pick one\s*Conqueror's Medallion.*Conqueror's Pendant/, /You also get/], ['item/228117', /Baron Rivendare.*Stratholme: Undead.*General Drakkisath.*Upper Blackrock Spire/, /Stratholme(?!:)/], ['item/280026', /Dungeon boss\s*3\s*Snowtalon.*King Op.*Vitrix/, /Dropped by|9999/], ['item/1076', /Dropped by\s*5/, /Trash|Dungeon boss/], ['item/10788', /Dungeon boss\s*6\s*Gasher\s*51/, /Dropped by|Altar/], ['item/20607', /Dropped by\s*2\s*Hukku.*52.*Sunken Temple.*Mijan.*52/, /9999/], ['item/2589', /Found in/, /Alliance Strongbox|Large Solid Chest/], ['quest/81870', /Alondrius/, /9999/]]) {
         await pg.goto(BASE + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq .hq-srcs, .hq-obj, .hq h1')), 8000); await pg.waitForTimeout(400);
         const t = await pg.evaluate(() => document.querySelector('.hq').textContent.replace(/\s+/g, ' ')); P[i] = want.test(t) && !no.test(t); }
       g.status === 0 && Object.values(P).every(Boolean) ? ok('search', '/item/', 'who drops it: a place wherever one is known, no stand-in level, no chest that stands nowhere, no chance of 0') : fail('search', '/item/', 'who drops it: ' + (g.stdout + g.stderr).trim().split('\n').pop() + ' ' + JSON.stringify(P)); }
+    // no marks of the game's own in a tooltip (23 Dec: "|cnEPIC_PURPLE_COLOR:Slippers ...|r" on 51 set boxes, "Sell Price: 2|TInterface..." on 55 items)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'tip_marks.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    // what the game asks for before you can buy, learn or use it (24 Dec: "Requires Timbermaw Hold - Revered", a PvP rank, "Requires Armorsmith", a holiday, the time it lasts, a quiver's slots: 1,295 items)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'item_data.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/data/items.json', g.stdout.trim()) : fail('search', '/data/items.json', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'effect_text.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'tip_stats.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'gear_source.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/quest/data/', g.stdout.trim()) : fail('search', '/quest/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'new_recipes.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/recipe/data/', g.stdout.trim()) : fail('search', '/recipe/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    {   // a boss of a dungeon that comes in parts stands in the part the Dungeons page has him in (Mor Grayhoof was in the wrong one)
+      const g = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/g.json'), 'utf8')), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')).d, W = {}, bad = new Set();
+      for (const d of D) if (/^(Scarlet Monastery|Dire Maul|Stratholme|(Lower|Upper) Blackrock Spire)/.test(d.n)) for (const b of d.b || []) if (b.n !== 'Trash Drops') W[b.n] = d.n;
+      for (const x of Object.values(g.i)) for (const w of x[4]) if (w[0] === 'd' && W[w[4]] && g.p[w[5]] !== W[w[4]]) bad.add(w[4] + ': ' + g.p[w[5]] + ', not ' + W[w[4]]);
+      const G = fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8');   // Gear upgrades has its own list of the same bosses
+      for (const m of G.matchAll(/add\(\d+, "([^"]+)", [^\[]*(?:\[[\d, ]+\], )?\[([^\]]+)\]\)/g)) for (const n of JSON.parse('[' + m[2] + ']')) if (W[n] && m[1].replace(/ \(.*/, '') !== W[n]) bad.add('Gear upgrades, ' + n + ': ' + m[1]);
+      for (const n of Object.keys(W)) if (Object.values(g.i).some(x => x[4].some(w => w[0] === 'd' && w[4] === n)) && !G.includes(JSON.stringify(n))) bad.add('Gear upgrades lacks ' + n);
+      Object.keys(W).length > 60 && !bad.size ? ok('search', '/item/?v=best', 'Best gear, Gear upgrades: every boss in his part of the dungeon') : fail('search', '/item/?v=best', 'the part of the dungeon: ' + [...bad].slice(0, 4).join('; '));
+    }
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'item_needs.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
     // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
     { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
       const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });
@@ -4570,6 +4775,24 @@ print(json.dumps([
     const errs = pg.errs.filter(e => !/Transition was aborted/.test(e));   // (Chrome's page-change animation cut short by the navigation itself)
     errs.length ? fail('search', '/gear-upgrades/', errs.join(' | ')) : ok('search', '/gear-upgrades/', 'no script errors');
     await pg.context().close();
+    {   // a phone: whole names in the results, on two lines when they need it (24 Dec: "Formula: Frozen Heart of the M...")
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), p2 = await c.newPage();
+      await p2.goto(BASE + 'about/', { waitUntil: 'load' });
+      await p2.evaluate(() => [...document.querySelectorAll('[data-ws-search]')].find(e => e.offsetParent).click());
+      await p2.waitForSelector('.ws-search input', { state: 'visible', timeout: 8000 }); await p2.fill('.ws-search input', 'heart of the mountain');
+      await p2.waitForFunction(() => document.querySelectorAll('.ws-search .ws-sr').length > 5, null, { timeout: 15000 }).catch(() => {});
+      const r = await p2.evaluate(() => { const l = [...document.querySelectorAll('.ws-search .ws-sr b')]; return { n: l.length, cut: l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent) }; });
+      r.n > 5 && !r.cut.length ? ok('search', '/about/', `phone: ${r.n} results, every name whole`) : fail('search', '/about/', `phone: ${r.n} results, cut: ${r.cut.slice(0, 4).join(', ')}`);
+      // the smallest phones (360 wide): the line under a page's title was cut after two lines on ten pages, a macro's name after one
+      await p2.setViewportSize({ width: 360, height: 780 }); const bad = [];
+      for (const u of ['gear-upgrades/', 'dungeons/', 'quest/', 'item/', 'rares/', 'recipe/', 'enchants/', 'enchant-macros/', 'waylaid-crates/', 'auction-house/', 'mat-timing/', 'sell-spare-mats/', 'vendor-flips/', 'farm-finder/', 'class-spells/', 'hunter-pets/', 'updates/']) {
+        await p2.goto(BASE + u, { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!document.querySelector('.ws-ph .ws-pl')), 6000);
+        const l = await p2.evaluate(() => [...document.querySelectorAll('.ws-ph .ws-pl, .m .nm, .m > div, .trow .slw, .qh .qn')].filter(e => e.offsetParent && (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 1)).map(e => e.textContent.trim().slice(0, 50)));
+        if (l.length) bad.push('/' + u + ': ' + l[0]);
+      }
+      bad.length ? fail('search', '360 px', 'cut: ' + bad.slice(0, 4).join(' | ')) : ok('search', '360 px', 'the line under the title and the macro names are whole on 17 pages');
+      await c.close();
+    }
   }
 
   // ---- mylevel: a newly loaded Gear Snapshot file sets My character's level and class (8 Dec, Jun at level 60) ----
@@ -4628,6 +4851,14 @@ print(json.dumps([
       await C({ cls: 'HUNTER', race, level: lv }); await g.goto(BASE + 'rares/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-zsel select option:checked')));
       const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent); if (off.test(z) || (lv === 11 && !(race === 4 ? /^Teldrassil/ : /^Durotar/).test(z)) || (lv === 16 && !(race === 4 ? /^Darkshore/ : /^The Barrens/).test(z))) bad.push((race === 4 ? 'Night Elf ' : 'Orc ') + lv + ' opens on ' + z);
     }
+    // Hunter pets: beasts on the land you can walk first, the other side's last (a Night Elf of 11 was sent to Durotar for a boar)
+    for (const [race, off, home] of [[4, /Tirisfal|Durotar|Mulgore|Barrens|Silverpine/, /Teldrassil|Darkshore/], [2, /Elwynn|Dun Morogh|Teldrassil|Darkshore|Westfall|Loch Modan/, /Durotar|Mulgore|Barrens/]]) {
+      await C({ cls: 'HUNTER', race, level: 11 }); await g.goto(BASE + 'hunter-pets/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('.hp-tb').length > 8));
+      const l = await g.evaluate(() => [...document.querySelectorAll('.hp-tl')].map(b => [...b.querySelectorAll('.hp-tb:not(.hi) small')].map(x => x.textContent))).then(x => x.filter(y => y.length));
+      const away = l.filter(x => off.test(x[0]) && !x.every(y => off.test(y))), first = l.filter(x => home.test(x[0])).length;
+      await g.goto(BASE + 'hunter-pets/?v=beasts', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-zsel select option:checked')));
+      const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent);
+      if (l.length < 3 || away.length || !first || !home.test(z)) bad.push('Hunter pets, race ' + race + ': ' + JSON.stringify({ away: away.slice(0, 2), first, z })); }
     // whose prices: a page that asks for a house itself said "Horde auction house" above Alliance prices (Waylaid Crates, Recipes, Flips)
     for (const [race, h, want] of [[1, '', /^Alliance auction house/], [2, '', /^Horde auction house/], [1, 'us-116', /^neutral auction house/]]) for (const u of ['waylaid-crates/', 'recipe/16729', 'vendor-flips/']) {
       await C({ cls: 'WARRIOR', race, level: 60 }, { 'ws.house': h, 'ws.houseBy': h ? 'pick' : '', 'ws.site': '' }); await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!window.wsSiteName));
@@ -4795,13 +5026,14 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
         return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
           left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          names: ['.ws-pn', '.ws-now'].map(x => L([...q(x).querySelectorAll('.ws-pnr b, .ws-nr b')].find(e => e.offsetWidth)) - L(q(x))),   // (both lists' names start equally far in, on phones too)
           beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}; for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = (y[k] || 0) + 1; } return new Set(Object.values(y)).size; }),
           cut: [...document.querySelectorAll('.ws-tc b, .ws-tc small, .ws-tc em, .ws-pnr b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), title: q('.ws-h').textContent, chg: !!q('.ws-lead .ws-chg') }; });
       const same = v => v.every(x => Math.abs(x - v[0]) <= 1);
       s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
         ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
       // beside each other: both lists start and end together, on the cards' lines; ten cards are five a row only where the words fit
-      same([a.top, ...a.left]) && same(a.right) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
+      same([a.top, ...a.left]) && same(a.right) && same(a.names) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
         ? ok('alive', '/', `${w}px: title, columns and cards share their edges, both headings one height, full rows, no cut words`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
       if (w === 1280) {
         await pg.click('.ws-lead .ws-chg'); const b = await pg.evaluate(() => [document.querySelector('.ws-h').textContent, (document.querySelector('.ws-pick:not([hidden]) [data-l]') || {}).value, !!document.querySelector('.ws-chg')]);
@@ -4858,6 +5090,64 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     s1.equals(s2) ? ok('alive', '/', 'reduced motion: the page and the character stand still') : fail('alive', '/', 'reduced motion: something still moves');
     pg.errs.length || pg.missing.length ? fail('alive', '/', pg.errs.concat(pg.missing).join(' | ')) : ok('alive', '/', 'no script errors, no missing files');
     await pg.context().close();
+
+    // nothing of the character is ever cut off (23 Dec, Jun: "the model kinda cuts off", a male orc's scythe): every body with the
+    // two longest weapons turned all the way round, and through every emote; read from the drawn picture, on a clock of our own
+    {
+      const run = async (rs, item, moves, [w, h, col]) => { const q = await newPage(); await q.setViewportSize({ width: 700, height: 600 });
+        await q.addInitScript(() => { let T = 1000, k = []; performance.now = () => T; window.requestAnimationFrame = f => k.push(f); window.__step = ms => { T += ms; const x = k; k = []; x.forEach(f => f(T)); }; });
+        await q.route('**/blank-c3', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><script src="/assets/char/char3d.js"></script>' }));
+        await q.goto(BASE + 'blank-c3', { waitUntil: 'load' });
+        const r = await q.evaluate(async ([rs, item, moves, w, h, col]) => {
+          const box = document.createElement('div'), cv = document.createElement('canvas'); box.style.cssText = `width:${col / 2}px;height:${h / 2}px;margin-left:100px`; cv.style.cssText = `display:block;width:${w / 2}px;height:${h / 2}px;margin-left:${(col - w) / 4}px`; box.append(cv); document.body.append(box);
+          const c = window.WFChar3D.mount(cv, '/assets/char/'); if (!c) return { no: 1 };
+          c.set({ race: +rs.split('-')[0], sex: +rs.split('-')[1], gear: [{ item: 9850 }, { item, slot: 'main' }] }); c.live({ head: () => 0.045 });
+          for (let i = 0; i < 400 && !c.ready(); i++) await new Promise(r => setTimeout(r, 25));
+          const t = document.createElement('canvas'), x = t.getContext('2d', { willReadFrequently: true }), out = { cut: {}, col: 0, body: 0 };
+          const look = (tag, side) => { const W = t.width = cv.width, H = t.height = cv.height; x.drawImage(cv, 0, 0); const d = x.getImageData(0, 0, W, H).data; let l = W, r = 0, a = H, b = 0;
+            for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 40) { const X = n % W, Y = (n / W) | 0; if (X < l) l = X; if (X > r) r = X; if (Y < a) a = Y; if (Y > b) b = Y; }
+            if (!l || !a || r >= W - 1 || b >= H - 1 || b < a) out.cut[tag] = (out.cut[tag] || 0) + 1; if (side && (l < (w - col) / 4 - 2 || r > (w + col) / 4 + 2)) out.col++; };
+          __step(16); __step(16); const v = n => parseFloat(cv.style.getPropertyValue(n)); out.body = Math.round(2 * (v('--fy') - v('--by')));
+          for (let i = 0; i < 12; i++) { c.setYaw(i * Math.PI / 6); __step(100); look('turned', true); } c.setYaw(0.25);
+          for (const e of moves) { const p = c.play(e); if (!await p) { out.cut[e + ' did not play'] = 1; continue; } __step(16); for (let i = 0; i < 45; i++) { __step(90); look(e); } }
+          return out;
+        }, [rs, item, moves, w, h, col]).catch(e => ({ err: e.message.slice(0, 80) }));
+        await q.context().close(); return r; };
+      const bodies = fs.readdirSync(path.join(ROOT, 'assets', 'char', 'b')).filter(f => /^\d+-\d\.json$/.test(f)).map(f => f.slice(0, -5)), jobs = [], bad = [], small = [];
+      for (const b of bodies) { jobs.push([b, 20536, [], [597, 522, 397]], [b, 11809, [], [359, 522, 311]]); }   // (a big window, a small one)
+      for (const b of ['2-0', '7-0', '6-0', '4-0']) jobs.push([b, 20536, ['wave', 'cheer', 'flex', 'laugh', 'roar', 'salute', 'dance'], [597, 522, 397]]);
+      jobs.push(['4-1', 20536, ['cheer'], [271, 522, 223]], ['2-0', 11809, ['cheer', 'dance'], [597, 522, 397]], ['2-0', 20536, ['cheer', 'dance'], [390, 350, 390]]);
+      const n = jobs.length;
+      await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const j = jobs.shift(), r = await run(...j); if (r.no || r.err || r.col || Object.keys(r.cut).length) bad.push(j[0] + ' with ' + j[1] + ', ' + j[3][0] + 'px: ' + JSON.stringify(r)); else if (r.body < 35) small.push(j[0] + ' ' + r.body + '%'); } }));
+      !bad.length && !small.length ? ok('alive', 'char3d.js', `${n} looks: the longest weapons stay in the picture on all ${bodies.length} bodies, turned all the way round and through every emote`)
+        : fail('alive', 'char3d.js', 'the character is cut off or too small: ' + bad.slice(0, 4).concat(small).join(' | '));
+      // and the picture itself lies on the page: not above its top edge, not under the side panel, and the character clear of the title
+      const M0 = path.join(TMP, 'alive0', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(M0)); fs.writeFileSync(M0, fs.readFileSync(AL, 'utf8').replace('["sex"] = 3,\n', ''));
+      pg = await open(1905, 1000); await pg.goto(BASE, { waitUntil: 'load' }); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), M0); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape');
+      const off = [];
+      for (const w of [2560, 1905, 1440, 1280, 1001, 1000, 390, 320]) { await pg.setViewportSize({ width: w, height: 900 }); await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForTimeout(200);
+        const g = await pg.evaluate(() => { const R = q => document.querySelector(q).getBoundingClientRect(), c = R('.ws-top-char canvas'), b = R('.ws-top-char'), s = document.querySelector('.ws-side'), side = s && s.getClientRects().length && getComputedStyle(s).visibility !== 'hidden' ? R('.ws-side').right : 0; return { top: c.top, l: c.left - Math.max(0, side), r: innerWidth - c.right, col: b.right - R('.ws-h').left }; });
+        if (g.top < -0.5 || g.l < -0.5 || g.r < -0.5 || (w > 1000 && g.col > 0)) off.push(w + 'px ' + JSON.stringify(g)); }
+      off.length ? fail('alive', '/', 'the character\'s picture is partly off the page: ' + off.join(' | ')) : ok('alive', '/', 'the character\'s picture lies whole on the page, 320 to 2560 px');
+      // a file from before jj Snapshot 1.20 doesn't say which body you have (23 Dec, Jun saw a male orc): the page says so and helps; a newer file takes that away
+      const tag = () => pg.evaluate(() => document.querySelector('.ws-tag').innerText);
+      await until(pg, async () => /^Not how you look/.test(await tag())); const t0 = await tag(); await pg.locator('.ws-tag a').click(); const pop = await pg.evaluate(() => !document.querySelector('#wsPop').hidden);
+      await pg.keyboard.press('Escape'); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), AL);
+      await until(pg, async () => /^Drag to turn/.test(await tag())); const t1 = await tag();
+      /^Not how you look\? Load your game files again$/.test(t0) && pop && /^Drag to turn/.test(t1) ? ok('alive', '/', 'an old file without your body type says so, one click to load again') : fail('alive', '/', 'old file: ' + JSON.stringify({ t0, pop, t1 }));
+      await pg.context().close();
+      // a linked folder with a newer file: the wrong character of the old file is never drawn
+      pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(1000); const drawn = []; pg.on('request', r => { const m = /\/char\/b\/(\d+-\d)\.json/.exec(r.url()); if (m) drawn.push(m[1]); });
+      await pg.evaluate(async ([o, n]) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('WTF', { create: true }); let d = root; for (const x of ['Account', 'TEST', 'Realm', 'Testchar', 'SavedVariables']) d = await d.getDirectoryHandle(x, { create: true });
+        const w = await (await d.getFileHandle('GearSnapshot.lua', { create: true })).createWritable(); await w.write(n); await w.close();
+        await new Promise((res, rej) => { const r = indexedDB.open('ws-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'key' }); r.onsuccess = () => { const u = new TextEncoder().encode(o), t = r.result.transaction('files', 'readwrite'), f = t.objectStore('files');
+          f.put({ key: 'dir', handle: root, name: 'WTF' }); f.put({ key: 'snap', name: 'GearSnapshot.lua', at: 1, mod: 1, size: u.length, data: u.buffer }); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; }; });
+        localStorage.setItem('ws.dir', 'WTF'); localStorage.setItem('ws.files', JSON.stringify({ snap: { name: 'GearSnapshot.lua', at: 1, mod: 1, size: o.length } })); }, [fs.readFileSync(M0, 'utf8'), fs.readFileSync(AL, 'utf8')]);
+      await pg.reload({ waitUntil: 'load' }); await until(pg, async () => drawn.length > 0, 12000); await pg.waitForTimeout(800);
+      drawn.join() === '2-1' ? ok('alive', '/', 'a linked folder with a newer file: only the right character shows') : fail('alive', '/', 'linked folder: bodies drawn ' + (drawn.join() || 'none') + ', not only 2-1');
+      await pg.context().close();
+    }
   }
 
   // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's leveling tiles in one strip (8 Dec, Jun) ----
@@ -6245,7 +6535,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   // with the partner in your bags named; without one the words say "On its own". Same rule as jj Gear (ns.Compare) ----
   {
     console.log('hands: a pair of weapons against a two-hander, the same on every page');
-    const SOUL = [249393, 'Soulstaff'], DAG = [273053, 'Tendonscraper Dagger'], GAZE = [273027, "Raptor's Gaze"], CLAY = [2877, 'Combatant Claymore'], REAV = [6692, 'Pronged Reaver'], FIST = [7687, "Ironspine's Fist"], SWI = [6691, 'Swinetusk Shank'];
+    const SOUL = [9527, 'Spellshifter Rod']   /* (between the dagger alone and dagger with orb, wide of both) */, DAG = [273053, 'Tendonscraper Dagger'], GAZE = [273027, "Raptor's Gaze"], CLAY = [2877, 'Combatant Claymore'], REAV = [6692, 'Pronged Reaver'], FIST = [7687, "Ironspine's Fist"], SWI = [6691, 'Swinetusk Shank'];
     const file = (n, cls, spec, gear, own, rolled) => {
       const f = OWNF('h' + n); let t = `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "${cls}",\n["race"] = "${cls === 'PALADIN' ? 'Human' : 'Orc'}",\n["spec"] = "${spec}",\n["time"] = 1795400000,\n["gear"] = {\n` +
         Object.entries(gear).map(([k, v]) => `[${k}] = {\n["id"] = ${v[0]},\n["name"] = "${v[1]}",\n},\n`).join('') + `},\n}\n`;
@@ -6258,8 +6548,8 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
       DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
     const cases = [
-      ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
-      ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Soulstaff$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Soulstaff$/],
+      ['no partner in the bags', NONE, DAG, /^On its own: worse than Spellshifter Rod \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Spellshifter Rod\.$/],
+      ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Spellshifter Rod$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Spellshifter Rod$/],
       ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
@@ -6364,9 +6654,9 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     // one tick, "The best", the pick is the first of its other choices and says so; a two-hander that beats the pair is one row,
     // a pair that beats a two-hander keeps its two rows; a level behind you shows what was best then
     {
-      const AM = [12109, 'Azure Moon Amice'], BOM = [17045, 'Blood of the Martyr'], WS = [20556, 'Wildstaff'], GF = [281587, 'Greatflank Flayer'], CIC = [279908, 'Crystal-Infused Cleaver'], TR = [273800, "Thomas's Ring"];
+      const PH = [275021, 'Prisoner Handwraps']   /* (a level 44 quest's reward, far over any level 30 pick) */, BOM = [17045, 'Blood of the Martyr'], WS = [20556, 'Wildstaff'], GF = [281587, 'Greatflank Flayer'], CIC = [279908, 'Crystal-Infused Cleaver'], TR = [273800, "Thomas's Ring"];
       const list = () => pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s), t = q('td.you [title]'), a = q('.hd-balt a'); return { slot: q('td.sl').textContent, name: (q('.hd-la span') || {}).textContent || '', you: q('td.you') ? q('td.you').innerText.trim() : '', ticks: r.querySelectorAll('.hq-tick').length, tip: t ? t.title : '', pick: ((/better for you than the list's pick, (.*) \(\d+% as good\)/.exec(t ? t.title : '') || [])[1]) || '', alt: a ? a.getAttribute('aria-label') : '', said: a ? (q('.hd-balt .hq-card small') || {}).textContent : '', lv: +(q('td.lv') || {}).textContent || 0 }; }));
-      for (const [what, f, want, gone] of [['a two-hander, a ring and shoulders', file('k1', 'WARLOCK', 'demonology', { 3: AM, 11: BOM, 16: WS }), [['Shoulder', AM], ['Finger', BOM], ['Two-hand', WS]], /^(Main|Off) hand$/], ['two weapons and a ring', file('k2', 'WARRIOR', 'fury', { 16: GF, 17: CIC, 12: TR }), [['Main hand', GF], ['Off hand', CIC], ['Finger', TR]], /^Two-hand$/]]) {
+      for (const [what, f, want, gone] of [['a two-hander, a ring and gloves', file('k1', 'WARLOCK', 'demonology', { 10: PH, 11: BOM, 16: WS }), [['Hands', PH], ['Finger', BOM], ['Two-hand', WS]], /^(Main|Off) hand$/], ['two weapons and a ring', file('k2', 'WARRIOR', 'fury', { 16: GF, 17: CIC, 12: TR }), [['Main hand', GF], ['Off hand', CIC], ['Finger', TR]], /^Two-hand$/]]) {
         await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let l = [];
         // (with a pick the simulator chose for more than its points the hover and the first choice name it, else the next best stands there: under 100% of yours)
         // (two weapons of yours stand in the hands they do most in)
@@ -6399,7 +6689,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const t = await corp(); re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`);
     }
     const rare = () => pg.evaluate(() => { const l = [...document.querySelectorAll('.rr-r.on .rr-loot a')].find(a => /Kobold Firestarter/.test(a.textContent)), u = l && l.closest('li, .rr-loot > *').querySelector('.rr-up'); return [document.querySelectorAll('.rr-upm').length, l ? (u ? u.textContent + ' | ' + u.title : '') : 'no such loot']; });
-    for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI]), /^▲ (\+\d+%|big upgrade) \| With your Swinetusk Shank: how much better the two are than the two-hander you hold$/]]) {
+    for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: [249393, 'Soulstaff'] }, [SWI]), /^▲ (\+\d+%|big upgrade) \| With your Swinetusk Shank: how much better the two are than the two-hander you hold$/]]) {
       await pg.goto(BASE + 'rares/?z=1441&r=14427', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => { const r = await rare(); return r[0] > 0 && re.test(r[1]); }, 10000);
       const r = await rare(); r[0] > 0 && re.test(r[1]) ? ok('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: "${r[1]}"`) : fail('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: ${JSON.stringify(r)}`);
     }
@@ -6408,7 +6698,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await load(pg, BOTH);
       const card = () => pg.evaluate(() => (/Tendonscraper Dagger \+ Raptor's Gaze.*?\+(\d+)%free/.exec(((document.querySelector('#slot-twohand') || {}).innerText || '').replace(/\s+/g, ' ').replace(/ free/g, 'free')) || [])[1]);
       await until(pg, async () => (await card()) === String(pairGain), 10000); const c = await card();   // (the item page's number, so new scoring numbers change both)
-      pairGain > 0 && c === String(pairGain) ? ok('hands', '/gear-upgrades/', `Tendonscraper Dagger + Raptor's Gaze: one card, +${c}% over Soulstaff, as on the item page`) : fail('hands', '/gear-upgrades/', `pair card gain: ${c}, item page +${pairGain}`);
+      pairGain > 0 && c === String(pairGain) ? ok('hands', '/gear-upgrades/', `Tendonscraper Dagger + Raptor's Gaze: one card, +${c}% over Spellshifter Rod, as on the item page`) : fail('hands', '/gear-upgrades/', `pair card gain: ${c}, item page +${pairGain}`);
     }
     pg.errs.length ? fail('hands', '/item/', pg.errs.join(' | ')) : ok('hands', '/item/', 'no script errors');
     await pg.context().close();

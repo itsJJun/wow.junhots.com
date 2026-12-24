@@ -145,6 +145,7 @@ const HOOK = `
           // counts done, so its other lines may come where they fit again; 22 Dec, Orc Warlock 54, The Annals of Darrowshire)
           var tq = stepsOf(r0).filter(function (s) { return s.t === 'turnin'; }).map(function (s) { return s.q; }), obG = B.filter(function (g) { return g !== g0 && ST(g) && ST(g).rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'do' && tq.indexOf(s.q) >= 0; }); }); }), obQ = {};
           obG.forEach(function (g) { ST(g).rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { obQ[s.q] = 1; }); }); });
+          var left0 = pick && skipStop ? SK(skipStop) : null;
           setTick(r0, true); render(); nt++;
           // (a tick that ends the trip back: stops from later on the route it had put first go back to their place)
           // (a stop behind you left with only its flight path line: the trip back never goes back for one, so it may leave
@@ -157,6 +158,9 @@ const HOOK = `
           // Stormwind, only Goldshire's rogue trainer left behind it)
           var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < (pick && skipStop ? Math.max(hereStop.gi, skipStop.gi) : hereStop.gi) && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t === 'train' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
           var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && !fpLeft(g, A) && (pick && skipStop || hfB.indexOf(g) < 0) && obG.indexOf(g) < 0; }), inB = A.filter(function (g) { return B.indexOf(g) >= 0 && obG.indexOf(g) < 0; });
+          // (ticked at the stop where you left off, shown after the trip back: where you left off moves on, so what is left at the stop
+          // you stand at comes first now. The other stops keep their order. CI 24 Dec, Gnome Warlock 14: As Water Cascades at Auberdine)
+          if (g0 === left0 && A[0] === g0) { var noG0 = function (g) { return g !== g0; }; exp = exp.filter(noG0); inB = inB.filter(noG0); }
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
           if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';

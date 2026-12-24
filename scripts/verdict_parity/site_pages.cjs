@@ -88,12 +88,13 @@ function snap(cs) {
     const it = await pg.evaluate(ids => window.wsVerdictOf(ids), cs.items);
     // the panel's words for one "about the same" and one "worse" item (designer 22 Dec: no bracket on about the same)
     const panel = {};
-    for (const v of ['same', 'down']) {
+    for (const v of ['same', 'down', 'unsure']) {
       const id = cs.items.find(i => (it.v[i] || [])[0] === v); if (!id) continue;
       await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' });
       await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdUp .hd-verdict')));
       panel[v] = await pg.evaluate(() => { const p = document.querySelector('#hdUp .hd-verdict'); return p ? { id: 0, text: p.textContent, title: p.getAttribute('title') || '', bracket: p.querySelector('i') ? p.querySelector('i').textContent : '' } : null; });
       if (panel[v]) panel[v].id = id;
+      if (process.env.SHOTS) await (await pg.$('#hdUp')).screenshot({ path: process.env.SHOTS + '/' + cs.n + '_' + v + '.png' });
     }
     out.push({ n: cs.n, loaded, gu, item: it, errs, kept, worn: cs.worn, panel, got });
     await ctx.close();

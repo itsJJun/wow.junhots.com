@@ -1270,6 +1270,12 @@
     var r = RACES.filter(function (x) { return x[0] === +v || x[1].toLowerCase().replace(/\s/g, '') === k || (x[2] || '').toLowerCase() === k; })[0];
     return r ? { id: r[0], name: r[1], key: r[2] || r[1], fac: ALLIANCE.indexOf(r[0]) >= 0 ? 'A' : 'H' } : +v ? { id: +v, name: '', key: '', fac: ALLIANCE.indexOf(+v) >= 0 ? 'A' : 'H' } : null;
   };
+  // a zone for your character: -1 the other side's own land, 1 on your race's own continent (0 Eastern Kingdoms, 1 Kalimdor), else 0
+  var LANDS = { A: [1429, 1426, 1438, 1439, 1436, 1432], H: [1411, 1412, 1420, 1421, 1413] };
+  window.wsLand = function (zone, cont) {
+    var me = wsRace(); if (!me) return 0;
+    return LANDS[me.fac === 'A' ? 'H' : 'A'].indexOf(+zone) >= 0 ? -1 : cont === ([2, 6, 8, 4].indexOf(me.id) >= 0 ? 1 : [1, 3, 5, 7].indexOf(me.id) >= 0 ? 0 : -1) ? 1 : 0;
+  };
   // the first pick Gear upgrades kept for people who never chose it: out, once
   (function () {
     var c = myChar(); if (+c.race === 2 && c.cls === 'WARRIOR' && c.spec === 'arms' && +c.level === 10 && !+c.tailoring && !+c.enchanting && !ls.get('ws.charsig')) {
@@ -1554,7 +1560,7 @@
       sec.innerHTML = v.html; sec.dataset.sig = v.sig; patchMark();
     }).catch(function () {});
   }
-  var homeSig = null;
+  var homeSig = null, folderDone, folderRead = new Promise(function (r) { folderDone = r; });
   function homeTop() {
     var top = $('.ws-top'), m = meta().snap, sig = m ? String(m.mod || m.at) : '';
     if (!top || !window.TextDecoder || !sig || sig === homeSig) return;
@@ -1581,11 +1587,19 @@
       var s = document.createElement('script'); s.src = '/assets/char/char3d.js';
       var go = function () {
         var box = $('.ws-top-char', top), c = top.c3 || (top.c3 = window.WFChar3D && WFChar3D.mount($('canvas', box), '/assets/char/')); if (!c) return drop();
+        if (homeSig !== sig) return;   // (a newer file came in meanwhile: that one is drawn)
         var gs = {}; try { gs = JSON.parse(ls.get('crafted-upgrades-v1') || '{}') || {}; } catch (e) {}
+        // (23 Dec, Jun saw a male orc in other gear until the files were loaded again) a file from before jj Snapshot 1.20
+        // doesn't say which body you have: say so under the character, with the way to fix it
+        var guess = !v.sex && gs.sex === undefined, tag = $('.ws-tag', box);
+        if (guess && !box.classList.contains('old')) { tag.dataset.was = tag.innerHTML; tag.innerHTML = 'Not how you look? <a href="#"' + (FSA && ls.get('ws.dir') ? '' : ' data-ws-open-files') + '>Load your game files again</a>';
+          if (FSA && ls.get('ws.dir')) $('a', tag).onclick = function (e) { e.preventDefault(); refreshFolder(); }; }   // (a linked folder: one click)
+        if (!guess && tag.dataset.was) { tag.innerHTML = tag.dataset.was; delete tag.dataset.was; }
+        box.classList.toggle('old', guess);
         c.set({ race: race, sex: v.sex ? (v.sex === 3 ? 1 : 0) : (+gs.sex || 0), gear: me.gear });   // (jj Snapshot 1.20) the body type from your save
         var sp = String(v.spec || ''), spn = ({ beastmastery: 'Beast Mastery', survivalmelee: 'Survival', bear: 'Bear' })[sp] || sp.charAt(0).toUpperCase() + sp.slice(1);
         var sc = scene(v['class'], sp);
-        c.live({ rim: sc && sc[2] });
+        c.live({ rim: sc && sc[2], head: function () { return innerWidth > 1000 ? 0.045 : 0.16; } });   // (a computer's picture starts at the page's top edge: less room above the head)
         // hello, once a visit
         var cv = $('canvas', box), hi = null; cv.onready = function () { box.classList.add('on'); }; if (c.ready()) cv.onready();   // (fades in once it is drawn)
         try { hi = sessionStorage.getItem('ws.hi'); } catch (e) {}
@@ -1593,13 +1607,15 @@
         if (ls.get('ws.emote')) box.classList.add('did');
         cv.onemote = function () { box.classList.add('did'); ls.set('ws.emote', '1'); };   // you know now: the hint goes, also next time
         var rn = ({ Scourge: 'Undead' })[v.race] || String(v.race || '').replace(/([a-z])([A-Z])/g, '$1 $2');
-        var when = +v.time ? new Date(v.time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+        var when = +v.time ? new Date(v.time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace(' ', '\u00a0') : '';
         var T = { sig: sig, k: [v['class'], sp], h: (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls,
           lead: [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ') };
         $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn, click or tap for an emote.');
         put(T); ls.set('ws.top', JSON.stringify(T));
       };
-      if (window.WFChar3D) go(); else { s.onload = go; s.onerror = drop; document.head.appendChild(s); }
+      var draw = function () { if (window.WFChar3D) go(); else { s.onload = go; s.onerror = drop; document.head.appendChild(s); } };
+      // an old file and a linked folder: see first if the folder has a newer one, so the wrong character never flashes by
+      if (!v.sex && ls.get('ws.dir')) Promise.race([folderRead, new Promise(function (r) { setTimeout(r, 3000); })]).then(draw); else draw();
     });
   }
 
@@ -1699,7 +1715,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // after the tool has set itself up
-  var start = function () { setTimeout(function () { syncFolder(true).then(autoFeed, autoFeed); }, 250); };
+  var start = function () { setTimeout(function () { syncFolder(true).then(function (got) { folderDone(); return autoFeed(got); }, autoFeed); }, 250); };
   if (document.readyState === 'complete') start(); else addEventListener('load', start);
   // game files loaded in another tab: this page takes the new ones right away (no refresh), once per new file
   var seen = meta();

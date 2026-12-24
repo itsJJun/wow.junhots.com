@@ -252,13 +252,26 @@
   function tooltip(x, extra) {
     var h = '<div class="hd-tt"><b class="hd-tn q' + x.q + 't">' + esc(x.n) + '</b>';
     var me = window.WSLV ? WSLV.me() : 0;
+    var own = me && byAt(x, me), top = own && x.by[x.by.length - 1];   // (what it gives at your level, like the game's tooltip)
     (x.tt || []).forEach(function (l) {
+      if (own && l[0].indexOf(top[1]) > 0) l = [l[0].replace(top[1], own[1]), l[1]];
       var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '', m = /^Requires Level (\d+)$/.exec(l[0] || '');
       if (m && me && +m[1] > me) cls = 'r';   // above your level: red, like the game (16 Dec)
-      h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + '">' + esc(l[0]) + '</div>' : '');
+      h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + (l[3] ? '" title="' + esc(l[3]) : '') + '">' + esc(l[0]) + '</div>' : '');
     });
     if (x.sell) h += '<div class="hd-tl hd-sell">Sell Price: ' + coin(x.sell, 1) + '</div>';
     return h + (extra || '') + '</div>';
+  }
+
+  // a camping thing gives more at a higher level (24 Dec): each step, your own marked
+  function byAt(x, lv) { var o = null; (x.by || []).forEach(function (r) { if (lv >= r[0]) o = r; }); return o; }
+  function byLevel(x) {
+    if (!x.by) return '';
+    var own = byAt(x, window.WSLV ? WSLV.me() : 0);
+    return '<div class="hd-by"><span class="hd-k">What it gives, by level</span><ul>' + x.by.map(function (r, i) {
+      var to = x.by[i + 1] ? x.by[i + 1][0] - 1 : 60;
+      return '<li' + (r === own ? ' class="on" title="Your level"' : '') + '><span>' + (to === r[0] ? r[0] : r[0] + ' to ' + to) + '</span><b>' + esc(r[2]) + '</b></li>';
+    }).join('') + '</ul></div>';
   }
 
   // ------------------------------------------------------------------ price panel with a 14 day line
@@ -302,22 +315,22 @@
   // how every page prints an upgrade: the score gained, "+11.1" (board, 5 Dec); '' = not an upgrade (under 1% more than what
   // you wear: jj Gear's rule), "fills an empty slot" when you wear nothing scored there (WSGEAR.upgradeLabel)
   function upLabel(mine, worn) { return WSGEAR.upgradeLabel(mine, worn); }
-  function score(W, me, st, dps, speed, inv, hand) {
-    return WSGEAR.score(WSGEAR.weights(W.W, me.cls, me.spec, me.lv), { st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
+  function score(W, me, st, dps, speed, inv, hand, id) {
+    return WSGEAR.score(WSGEAR.weights(W.W, me.cls, me.spec, me.lv), { id: id, st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
   }
   window.wsScoreOf = function (id, cls, spec, level, race) {   // (site check: same as Gear upgrades' score for this item)
     return fetch(shard(id)).then(function (r) { return r.json(); }).then(function (d) {
-      var x = d[id]; return weights().then(function (W) { return x && x.st ? WSGEAR.score(WSGEAR.weights(W.W, cls, spec, level), { st: x.st, dps: x.w && x.w[0], speed: x.w && x.w[1], inv: x.inv }, 'main', race) : null; });
+      var x = d[id]; return weights().then(function (W) { return x && x.st ? WSGEAR.score(WSGEAR.weights(W.W, cls, spec, level), { id: +id, st: x.st, dps: x.w && x.w[0], speed: x.w && x.w[1], inv: x.inv }, 'main', race) : null; });
     });
   };
   // what an upgrade verdict needs beside the stat weights (w.json): unique items, the profession or race an item needs
   // (gx.json, scripts/best_gear.py) and the item sets (sets.json, the same file jj Gear's Sets.lua is built from)
-  var VP = null;
+  var VP = null, STP = null, getJ = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return null; }); };
+  function setData() { return STP || (STP = getJ('/item/data/sets.json')); }
   function verdictData() {
-    var get = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return null; }); };
-    return VP || (VP = Promise.all([weights(), get('/item/data/gx.json'), get('/item/data/sets.json')]).then(function (r) {
+    return VP || (VP = Promise.all([weights(), getJ('/item/data/gx.json'), setData()]).then(function (r) {
       if (!r[0]) return null;
-      var W = Object.create(r[0]); W.gx = (r[1] && r[1].i) || {}; W.hands = (r[1] && r[1].h) || []; W.sets = r[2] || null; return W;
+      var W = Object.create(r[0]); W.gx = (r[1] && r[1].i) || {}; W.hands = (r[1] && r[1].h) || []; window.WSGEAR && WSGEAR.setEffects(r[1] && r[1].e); W.sets = r[2] || null; return W;
     }));
   }
   // what you wear, scored from our own item data (the same as Gear upgrades); the file's own stats only when a random
@@ -369,7 +382,7 @@
   // the verdict for one item against what you wear (Items pages and Dungeons use the same; jj Gear's tooltip says the same:
   // the shared WSGEAR.compare and WSGEAR.verdict, board 22 Dec): {no: why} | {nost} | {wear} | {two} | {c, v, lab, mine, vsc, vs}
   function judge(x, W, WORN, me) {
-    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc(x.cmn || 'other classes') + '.' };
+    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc((x.cmn || 'other classes').replace(/, ([^,]*)$/, ' and $1')) + '.' };
     if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
       var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return { no: CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.' };
     }
@@ -386,7 +399,7 @@
     var mine = G.score(G.weights(W.W, me.cls, me.spec, lvl), xi, offh ? 'off' : 'main', me.race);
     if (!WORN) return { mine: mine };
     for (var k in WORN) if (WORN[k] && WORN[k].id === x.id) return { wear: 1, mine: mine };
-    var c = G.compare(xi, { L: me.lv, race: me.race, w: function (lv) { return G.weights(W.W, me.cls, me.spec, lv); }, wear: wear, worn: WORN, sets: W.sets, cls: me.cls, spec: me.spec, bags: GAME && GAME.bagI });
+    var c = G.compare(xi, { L: me.lv, race: me.race, w: function (lv) { return G.weights(W.W, me.cls, me.spec, lv); }, wear: wear, worn: WORN, sets: W.sets, skill: who.skill, cls: me.cls, spec: me.spec, bags: GAME && GAME.bagI });
     if (!c) return offh && WORN[16] && WORN[16].inv === 17 ? { two: 1, mine: mine, vs: { e: WORN[16], s: 16 } } : { wear: 1, mine: mine };
     // (one from your bags carries its name as nm, one you wear as n: every reader of vs gets n)
     var named = function (o) { return o ? (o.n ? o : Object.assign({}, o, { n: o.nm })) : null; }, e = named(c.was[0]), plus = named(c.was[1]);
@@ -442,12 +455,20 @@
     var lab = J.lab, mine0 = ownedHere(x);
     var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + pre +
-      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : lab === 'big upgrade' && vs.e ? '<b class="hd-upl">' + cap('Big upgrade') + '</b> over ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + later + '</p>' + got +
+      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : lab === 'big upgrade' && vs.e ? '<b class="hd-upl">' + cap('Big upgrade') + '</b> over ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + (J.c.fx === 'old' || J.c.fx === 'both' ? ' <span class="hd-lv">(its effect not counted)</span>' : '') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + WSGEAR.scorePair(mine, vs.sc) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
     // (jj Gear's words: "About the same as your X" within 1% either way, "Worse than your X" from 1% under)
     var tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + (mine > vs.sc ? ': under 1% better does not count' : '');
     // a score gap as the site writes a gain: signed, 2 decimals under 0.095 (never a bare "0.0" for a real gap)
     var d = mine - vs.sc, gap = WSGEAR.fmtGap(d);
+    // (an effect no score counts, on it or on yours: no verdict, jj Gear's words)
+    if (J.v === 'unsure') {
+      var p = J.c.real, own = J.c.fx === 'old', off = J.c.fx === 'new' ? '' : ' <span class="hd-lv">(its effect not counted)</span>';
+      var t = p == null ? (own ? 'The effect of ' + name + ' is not counted' : 'Effect not counted')
+        : (own ? pre : 'Effect not counted. ' + pre + cap('By its stats alone, ')) + (p > 0 ? (WSGEAR.fmtGain(p) === 'big upgrade' ? (own && !pre ? 'Far' : 'far') + ' more than ' : Math.round(p) + '% more than ') : Math.min(99, Math.round(-p)) + '% less than ') + name + off;
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">' + t + later + '</p></div>';
+    }
     if (J.v === 'same') {   // (designer 22 Dec: no "(+0.0)" beside "about the same"; the exact gain is in the hover)
       tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + ': ' + (d === 0 ? 'the same score' : (d > 0 ? 'under 1% better does not count' : 'within 1% is about the same') +
         ' · ' + gap + (vs.sc > 0 ? ' (' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d / vs.sc * 100).toFixed(1) + '%)' : ''));
@@ -457,6 +478,7 @@
   }
 
   // ------------------------------------------------------------------ item page
+  function asks(x) { return x.nr ? esc(x.nr[1]) + ' with ' + esc(x.nr[0]) : 'PvP rank ' + x.pr[0] + ', ' + esc(x.pr[1]); }   // what the game asks for first (scripts/item_needs.py)
   function box(title, count, body, more, cls, right, order) {
     return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">best first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
@@ -514,9 +536,9 @@
   }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
-    if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.');
+    if (s.wd) t.push(worldDrop(s));
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
-    var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || (s.ct || []).some(function (r) { return r[4] != null; });
+    var cl = (s.d || []).some(function (r) { return r[8] && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });
     if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
     else if (s.f) t.push('<span class="hd-cln">' + (BY_CLOCK[x.id] ? 'Where it bites comes' : 'Catch chances come') + ' from Classic 1.12 data; on Forever ' + (BY_CLOCK[x.id] ? 'it' : 'they') + ' may differ.</span>');
@@ -538,7 +560,13 @@
   // a dungeon as a place links its page, by the name that page has (a wing we do not know, "Scarlet Monastery", stays plain)
   var DUNG = "|Hall of Thanes|Ragefire Chasm|Ruins of Lordaeron|The Deadmines|Wailing Caverns|Shadowfang Keep|Blackfathom Deeps|The Stockade|Excavation Site: Wetlands|City of Dalaran|Gnomeregan|Razorfen Kraul|The Drowned City|Razorfen Downs|Krol'dok Stronghold|Uldaman|Zul'Farrak|Maraudon|Alcaz Prison|Sunken Temple|Blackrock Depths|Blackmaw Hold|Scholomance|Shaper's Terrace|", DUNAS = { "The Temple of Atal'Hakkar": 'Sunken Temple', 'The Hall of Thanes': 'Hall of Thanes' };
   function dunLink(n) { return '<a href="/dungeons/#' + n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-') + '">' + esc(n) + '</a>'; }
-  function at(z) { z = DUNAS[z] || z || ''; return '<span class="hd-rt">' + (DUNG.indexOf('|' + z + '|') >= 0 && z ? dunLink(z) : esc(z)) + '</span>'; }
+  // the bosses of the dungeons that come in parts: which part each one is in (check-site.cjs compares it with the Dungeons page)
+  var WING = {"Scarlet Monastery: Graveyard":[3983,4543,6488,6489,6490],"Scarlet Monastery: Library":[3974,6487],"Scarlet Monastery: Armory":[3975],"Scarlet Monastery: Cathedral":[3976,3977,4542],"Lower Blackrock Spire":[9196,9217,9218,9219,9236,9237,9568,9596,9718,9736,10220,10263,10268,10376,10584,10596,16080],"Upper Blackrock Spire":[9816,10264,10339,10363,10429,10430,10509,10899,16042],"Dire Maul: East":[11490,11492,13280,14327,14354,16097],"Dire Maul: West":[11467,11486,11487,11488,11489,11496,14506],"Dire Maul: North":[11501,14321,14322,14323,14324,14325,14326],"Stratholme: Living":[10393,10516,10558,10808,10811,10813,10997,11032,11058,11143,16101,16102],"Stratholme: Undead":[10435,10436,10437,10438,10439,10440,10809]}, INWING = {};
+  // the ordinary monsters of the same dungeons (scripts/dungeon_parts.py)
+  var MOBS = {"Dire Maul: East":[11451,11452,11453,11454,11455,11456,11457,11461,11462,11464,11465,13021,13022,13196,13197,13276,13285,14349],"Dire Maul: North":[11441,11444,11445,11448,11450,13036,13160,14338],"Dire Maul: West":[11458,11459,11469,11470,11471,11472,11473,11475,11476,11477,11480,11483,11484,14303,14308,14371,14398,14399,14400,14690],"Lower Blackrock Spire":[9045,9097,9098,9197,9198,9199,9200,9201,9216,9239,9240,9241,9257,9258,9259,9260,9261,9262,9263,9264,9265,9266,9267,9268,9269,9416,9583,9692,9693,9696,9701,9716,9717,10177,10221,10374,10375],"Scarlet Monastery: Armory":[4286,4289,4290,4292,4297],"Scarlet Monastery: Cathedral":[4294,4300,4301,4302,4303],"Scarlet Monastery: Graveyard":[4293,4306,4308,6426,6427],"Scarlet Monastery: Library":[4287,4288,4291,4296,4304],"Stratholme: Living":[10381,10382,10384,10385,10387,10390,10391,10414,10418,10419,10420,10421,10422,10423,10424,10425,10426,10812,11043,11082,11120,14684],"Stratholme: Undead":[10398,10399,10400,10406,10407,10408,10409,10412,10413,10416,10417,10463,10464,11121],"Upper Blackrock Spire":[10083,10316,10317,10319,10366,10762,10814]};
+  [WING, MOBS].forEach(function (w) { Object.keys(w).forEach(function (n) { w[n].forEach(function (i) { INWING[i] = n; }); }); });
+  function zoneOf(z, id) { return INWING[id] && /^(Scarlet Monastery|Dire Maul|Stratholme|Blackrock Spire)$/.test(z) ? INWING[id] : DUNAS[z] || z || ''; }
+  function at(z, id) { if (INWING[id] && zoneOf(z, id) === INWING[id]) return '<span class="hd-rt">' + dunLink(INWING[id]) + '</span>'; z = zoneOf(z, id); return '<span class="hd-rt">' + (DUNG.indexOf('|' + z + '|') >= 0 && z ? dunLink(z) : esc(z)) + '</span>'; }
   // the bosses that drop it, each with the row it has in the drop list (level, chance); what is left of that list is everybody else
   // (23 Dec: King Op, Snowtalon and Vitrix stood in "Dungeon boss" and again in "Dropped by" next to it: 1,300 items)
   function bosses(list, drops, found) {   // -> {l: [[dungeon, name, npc, row or null]], left: rows}
@@ -562,25 +590,26 @@
   }
   function sources(x) {
     var s = x.src || {}, out = [];
-    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + dash(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
+    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, craftedRow)));
     if (s.b) { var bd = bosses(s.b, s.d, s.o); if (bd.l.length) out.push(bossBox(bd.l)); if (s.d) { s = Object.assign({}, s, { d: bd.left, dn: (s.dn || s.d.length) - s.d.length + bd.left.length }); if (!bd.left.length) delete s.d; } }
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
+    if (s.gq) { var gq = sortFac(oneQ(s.gq), 5); out.push(box('Comes with a quest', gq.length > 1 ? gq.length : '', rowsOf(gq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">when you take it · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
         return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
-      }), shown(vl, s.vn), 'hd-vend', x.buy ? costs(x.buy, x.bs) : ''));
+      }), shown(vl, s.vn) + (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : ''), 'hd-vend', x.buy ? costs(x.buy, x.bs) : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
-      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + chance(s.d, r, 7); }, s.wd ? 3 : 6);
+      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4], r[0]) + chance(s.d, r, 7); }, s.wd ? 3 : 6);
       // (why the chances do not fall from row to row, where they don't: the order of scripts/db_pages.py `rank`)
       var why = !s.d.some(function (r, i) { return i && r[7] > s.d[i - 1][7]; }) ? '' :
         (s.d.some(function (r) { return r[3]; }) ? 'Elites count half: they take longer or need a group. ' : '') +
         (s.d.some(function (r) { return r[4] && r[5]; }) ? 'A town\'s own people come after the rest. ' : '') + (s.d.some(function (r) { return !r[4]; }) ? 'Monsters without a known place come last.' : '');
       out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop', '', why.trim()));
     }
-    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + chance(s.sk, r, 7); }), shown(s.sk, s.skn)));
+    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4], r[0]) + chance(s.sk, r, 7); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
     if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span>' + at(r[2]) + chance(s.o, r, 3); })));
     if (s.f) out.push(fished(x.id, s.f));
@@ -596,6 +625,7 @@
     }
     if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/?c=mage&amp;s=' + slugify(s.cj[0]) + '">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
     if (s.pt) out.push(box('Made from', '', rowsOf(s.pt, function (r) { return ilink(r) + (r[4] > 1 ? '<span class="hd-rt">×' + r[4] + '</span>' : ''); }, 8), '<p class="hd-foot">' + (s.pt.length > 1 ? 'Carry ' + (['', '', 'both', 'all three', 'all four', 'all five', 'all six', 'all seven', 'all eight'][s.pt.length] || 'all') + ', then right-click ' + esc(s.pt[0][1]) : s.pt[0][4] > 1 ? 'Carry ' + s.pt[0][4] + ', then right-click one' : 'Right-click it') + '</p>'));
+    if (s.bg) out.push(box('Battleground', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.bg[0]) + '</span><span class="hd-rt">' + ({ f: 'for fighting there', w: 'for winning a battle', l: 'for a battle your side lost' })[s.bg[1]] + '</span></li></ul>', '<p class="hd-foot">From the item\'s own text</p>'));
     if (s.st) out.push(box('New characters start with it', '', s.st === 1 ? '<ul class="hd-rows"><li><span class="hd-np0">Everyone</span></li></ul>' : rowsOf(s.st, function (r) { return '<span class="hd-np0">' + r[0] + '</span><span class="hd-rt">' + (r[1] ? r[1].join(', ') : 'every race') + '</span>'; }, 9)));
     if (s.wc) out.push(box('Comes from', '', '<ul class="hd-rows"><li><span class="hd-np0">A Waylaid Crate</span><span class="hd-rt">read its label and it turns into one of these</span></li></ul>'));
     return out;
@@ -629,8 +659,9 @@
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
       '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + esc(x.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + iurl(x.id, x.sl)) + findBox() + '</span></header>' +
-      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
-      (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : 'We don\'t know a source for this item yet.') + '</p>') +
+      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + byLevel(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
+      (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : x.nr || x.pr ? 'We don\'t know who sells it yet. It needs ' + asks(x) + '.'
+        : 'We don\'t know a source for this item yet.') + '</p>') +
       (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
       '<p class="hq-srcs"><a href="/about/" title="Item data: the game\'s own files and Blizzard\'s Forever item data. Who drops or sells it: QuestieDB (Forever) and the Forever Dungeon Journal. Drop chances marked C, vendor stock and trainer prices: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
@@ -666,9 +697,11 @@
     add(s.mk ? 1 : 0, 'Made with ' + (s.mk || [''])[0], '/assets/ui/profession.png', 'hd-get');
     add(s.pt ? 1 : 0, 'You put it together', '/assets/ui/profession.png', 'hd-get');
     add(s.st ? 1 : 0, 'New characters start with it', '/assets/ui/hl-quest.png', 'hd-get');
+    add(s.bg ? 1 : 0, 'From a battleground', ICON + 'inv_bannerpvp_02.jpg', 'hd-get');
     add(s.cj ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
+    add(s.gq && !s.q ? 1 : 0, 'Comes with a quest', '/assets/ui/hl-quest.png', 'hd-get');
     add(u.rn || 0, (u.rn || 0) > 1 ? 'recipes use it' : 'A recipe uses it', '/assets/ui/profession.png', 'hd-use');
     add(u.q ? oneQ(u.q).length : 0, u.q && oneQ(u.q).length > 1 ? 'quests need it' : 'A quest needs it', '/assets/ui/hl-turnin.png', 'hd-use');
     return c.length ? '<div class="hd-gls">' + c.join('') + '</div>' : '';
@@ -738,14 +771,15 @@
         alt = '<span class="hd-calt">instead of ' + (ah ? coin(ah * a[4]) + ' on the auction house' : 'buying it: none listed') + '</span>'; }
       rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none" title="Nobody has counted this one yet">—</span>') + '</span>' + alt + '</li>';
     });
-    var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
+    var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>·\u00a0' + esc(houseName()) + ', ' + ago(P.raw.asOf).replace(/ /g, '\u00a0') + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
     // a total of 0 only because nothing has a price is no total (board 5 Dec)
     if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Today\'s prices can\'t be reached right now.') + '</p>';
     else out += '<div class="hd-ctot"><span>' + (known || P === null ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '<span class="ws-load">…</span>' : coin(total)) + '</b></div>';
     var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, at = r.it && P && !r.ibop ? sellAt(P, r.it[0]) : null, sell = at && at.c, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
-    if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
-    else if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
+    // (nobody makes it to sell: no vendor price and no loss, designer 24 Dec)
+    if (r.ibop) return out + '<p class="hd-none">Binds when picked up, so you make it for yourself.</p></div>';
+    if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
     if (back) out += '<div class="hd-ctot"><span>Auction house' + made + ' <i title="The auction house keeps 5% of the sale">after the 5% cut</i></span><b>' + coin(back) + '</b></div>' +
       (sell < at.now ? '<p class="hd-none">Counted at its usual price, ' + coin(sell) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
     if (ven) out += '<div class="hd-ctot"><span>A vendor pays' + made + '</span><b>' + coin(ven) + '</b></div>';
@@ -757,6 +791,11 @@
     }
     return out + '</div>';
   }
+  // where the recipe item itself comes from (its own page's data, scripts/recipe_source.py `from_item`)
+  function wdLv(w) { return (w[2] > w[1] + 1 ? 'mostly level ' : 'level ') + (w[1] === w[2] ? w[1] : w[1] + '–' + w[2]); }   // (the levels of nine in ten of them: world_drops.py near())
+  function worldDrop(s) { return '<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, ' + wdLv(s.wd) + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.'; }
+  function noSource(h) { return !(h.v || h.d || h.dn || h.b || h.q || h.o || h.ct || h.c || h.rep); }
+  function craftedRow(r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + dash(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; }
   function learnPanel(r) {
     var h = r.how || {}, out = [];
     if (h.t === 'start') {
@@ -779,11 +818,14 @@
       return out;
     }
     if (h.it) {
-      out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
+      out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : '') +
+        (h.wd ? '<p class="hd-foot hd-wd">' + worldDrop(h) + (h.wd[3] ? ' Which monsters: Classic data, on Forever it may differ.' : '') + '</p>' : '') +
+        (noSource(h) ? '<p class="hd-foot">We don\'t know where the recipe item comes from yet.</p>' : ''), '', 'hd-wide'));
+      if (h.c) out.push(box('The recipe item is crafted', '', rowsOf(h.c, craftedRow)));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), shown(h.v, h.vn), 'hd-vend', h.buy ? costs(h.buy) : ''));
       var hb = bosses(h.b, h.d, h.o), hd = hb.left, hn = (h.dn || 0) - (h.d || []).length + hd.length;
       if (hb.l.length) out.push(bossBox(hb.l));
-      if (hd.length) out.push(box('Dropped by', hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
+      if (hd.length) out.push(box(h.wd ? 'Drops' : 'Dropped by', !h.wd && hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4], r[0]) + (r[7] != null ? pct(r[7], r[8]) : ''); }), h.wd ? '' : shown(hd, hn), 'hd-drop'));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
       if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span>' + at(r[2]) + chance(h.o, r, 3); })));
       if (h.ct) out.push(box('Comes in', '', rowsOf(h.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
@@ -798,7 +840,7 @@
   }
   function learnLine(r) {
     var h = r.how || {}, txt = '', tag = '';
-    var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
+    var zones = function (l) { var o = []; (l || []).forEach(function (x) { var z = zoneOf(x[4], x[0]); if (z && o.indexOf(z) < 0) o.push(z); }); return o; };
     var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
     if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
     else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
@@ -807,12 +849,14 @@
     else if (h.it) {
       var bits = [];
       if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
-      if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
-      if (h.b && !h.d) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
+      if (h.wd) bits.push('drops from any of ' + nf(h.wd[0]) + ' monsters, ' + wdLv(h.wd));
+      else if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
+      if (h.b && (h.wd || !h.d)) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
       if (h.q) bits.push('is a quest reward');
       if (h.o) bits.push('is found in ' + esc(h.o[0][1]));
-      if (h.ct) bits.push('comes in ' + esc(h.ct[0][1]));
-      txt = 'Recipe ' + (bits.length ? bits.join(', or ') : 'item');
+      if (h.ct && !bits.length) bits.push('comes in ' + esc(h.ct[0][1]));
+      if (h.c) bits.push('is made with ' + esc(PROF[h.c[0][2]] || '') + ' ' + h.c[0][3]);
+      txt = bits.length ? 'Recipe ' + bits.join(', or ') : h.rep ? 'Recipe item, needs ' + esc(h.rep) : 'Recipe item, we don\'t know where it comes from yet';
       tag = h.bop ? '<span class="hd-trd bop" title="The recipe item binds when picked up: you have to get it yourself">Binds when picked up</span>' : '<span class="hd-trd" title="You can buy and sell the recipe item on the auction house">Tradeable</span>';
     }
     return txt ? '<div class="hd-learn"><span class="hd-k">Learn it</span><a href="#hd-learn" class="hd-lgo">' + txt + '</a>&#8194;' + tag + '</div>' : '';
@@ -826,7 +870,7 @@
   function recipePage(r) {
     var meta = [pic(r.p) + esc(PROF[r.p] || ''), SIDE[r.id] ? SIDE[r.id] + ' only' : '', r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill\u00a0' + r.l + ' <i class="hd-lc">(Classic\u00a0' + r.lc + ')</i></span>' : 'Skill\u00a0' + about(r.l, r.le, (r.how || {}).t === 'trainer'), r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
-    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
+    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0, by: r.by }) + byLevel(r) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
     var h = '<div class="hq hd hd-rec"' + (ART[r.p] ? ' style="--art:url(/assets/prof-art/' + r.p + '.webp)"' : '') + '>' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '</div>' +
@@ -1203,7 +1247,7 @@
     root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
       '<div class="ws-pl">The best piece for every slot, at any level. <a class="hd-xl" href="/gear-upgrades/">Or start from your gear</a></div></div></header>' +
       '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
-    var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, VW = null, hl = '', touched = false, allSrc = false;
+    var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, VW = null, SETS = null, hl = '', touched = false, allSrc = false;
     var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 55 };
     function save() {
       var o = new URLSearchParams({ v: 'best' }), me = mySpec(W.W) || {};
@@ -1237,7 +1281,7 @@
     }
     // the list: the best score in every slot among what is open to you or yours already (jj Gear's Best gear does the same:
     // ns.ScoreRow). Shared with Gear upgrades: /assets/best-pick.js
-    function pick() { return WSBEST.pick({ B: B, W: W, G: G, IBY: IBY, GAME: GAME, R: RL, listed: listed, has: function (id) { var o = GAME && GAME.cls === B.cl && own(id); return o === 'w' || o === 'b'; } }); }
+    function pick() { return WSBEST.pick({ B: B, W: W, G: G, IBY: IBY, GAME: GAME, R: RL, SETS: SETS, listed: listed, has: function (id) { var o = GAME && GAME.cls === B.cl && B.lv >= (myLv() || 0) && own(id); return o === 'w' || o === 'b'; } }); }
     // what one costs on the auction house right now (0: none for sale); with a name, that very roll ("of the Boar")
     function listed(id, roll) { var raw = PRI && PRI.raw, x = raw && raw.sfx[id]; return !raw ? 0 : roll ? x && x[roll] || 0 : !x && raw.items[id] ? raw.items[id][0] : 0; }
     function own(id) { if (!GAME) return ''; for (var k in GAME.gear) if (GAME.gear[k] && +GAME.gear[k].id === id) return 'w'; return GAME.have[id] ? 'b' : GAME.alts[id] ? 'a' : ''; }
@@ -1262,7 +1306,19 @@
     function bestWord(r) { return r.more ? FROMW : r.beside ? WEARW : BESTW; }
     // (your set's bonus counts once, so another piece of it can be better alone and not with the other rows: WSBEST.beside)
     function aloneTip(r) { return r.alone ? '. ' + esc(r.alone.c.x.n) + ' is better' + (r.alone.pct != null ? ' (' + WSGEAR.fmtGain(r.alone.pct) + ')' : '') + ' alone, not with the other picks' : ''; }
+    // (your set stands for its bonus; the list's picks for its rows beat it once you have them all: WSBEST.beside)
+    function allTip(r) { var l = r.all ? r.all.c.map(function (c) { return esc(c.x.n); }) : [], e = l.pop(); return r.all ? '. ' + l.join(', ') + ' and ' + e + ' together are better (' + WSGEAR.fmtGain(r.all.pct) + ')' : ''; }
     function moreTip(r) { return r.more ? '. ' + esc(r.more.c.x.n) + (r.more.mate ? ' and ' + esc(r.more.mate.x.n) + ' are better' : ' is better') + (r.more.pct != null ? ' (' + WSGEAR.fmtGain(r.more.pct) + ')' : '') + ([r.more.c, r.more.mate].some(function (c) { return c && c.roll && !c.ah; }) ? ' with luck' : '') + (r.more.one ? ', one of them' : ',') + ' from a source you switched off' : aloneTip(r); }
+    // a piece of a set the list takes whole that you don't wear yet: the set's number once, on the piece you get first, and what it
+    // takes; "" for one that is an upgrade by itself and in your bags already (its own number then). jj Gear: ns.PaintStep
+    function stepHtml(r, up) {
+      var s = r.whole, c = r.c, n = s.left.length, all = n === 2 ? 'both' : 'all ' + n;
+      var g = s.pct != null ? WSGEAR.fmtGain(s.pct) : 'empty slots', t = ' title="' + esc(s.name) + ', all ' + s.n + ' pieces on: ' + (s.pct != null ? WSGEAR.fmtGain(s.pct) + ' over what you wear' : 'nothing worn there now') + '"';
+      if (s.all) return '<span class="hd-yw hd-yset"' + t + '><b class="up">▲ ' + (c === s.left[0] ? g + ', ' : '') + 'equip ' + all + '</b></span>';
+      if (s.have[c.x.id]) return up ? '' : '<span class="hd-yq"' + t + '>in your bags</span>';
+      if (c !== s.left[0]) return '<span class="hd-yq"' + t + '>same set</span>';
+      return '<span class="hd-yw"' + t + '><b class="up">' + g + '</b></span>' + (n > 1 ? '<small class="hd-yq hd-ystep">with ' + (s.n === 2 ? 'both' : 'all ' + s.n) + '</small>' : '');
+    }
     var OWN = { w: 'You wear it', b: 'In your bags', a: 'On another character' };
     // owned upgrades you can use (another character's soulbound item isn't yours): id -> { w, alt, who } | null, checked once
     var OWNC = {};
@@ -1293,7 +1349,7 @@
       var me = { cls: B.cl, spec: B.sp, lv: B.lv, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
       // what you wear now, scored the same way (only with your game files, for your own class)
       var wornSc = {};
-      if (WORN && GAME && GAME.cls === B.cl) Object.keys(WORN).forEach(function (k) { var w = WORN[k]; wornSc[k] = { w: w, sc: score(W, me, w.st, w.dps, w.sp, w.inv, +k === 17 ? 'off' : 'main') }; });
+      if (WORN && GAME && GAME.cls === B.cl) Object.keys(WORN).forEach(function (k) { var w = WORN[k]; wornSc[k] = { w: w, sc: score(W, me, w.st, w.dps, w.sp, w.inv, +k === 17 ? 'off' : 'main', w.id) }; });
       var showYou = !!(WORN && GAME && GAME.cls === B.cl);
       var gaps = {};
       rows.forEach(function (r) {   // two ring and trinket rows: the better one you wear sits against the better pick
@@ -1303,24 +1359,27 @@
         else if (r.pair != null) r.you = null;   // (below: the two rows together)
         else r.you = ws[0] || null;
       });
+      // (a set the list takes whole is one step: all of it against what you wear in its slots: WSBEST.steps)
+      var skill = vWho({ cid: cid, race: me.race }).skill;
+      var setw = function (ids) { return WSGEAR.setWorth(ids, B.lv, { race: me.race, sets: SETS, skill: skill, w: function (lv) { return WSGEAR.weights(W.W, B.cl, B.sp, lv); } }); };
+      if (SETS) WSBEST.steps(rows, showYou ? wornSc : {}, { set: setw, sets: WSGEAR.sets(SETS), has: function (id) { var o = showYou && own(id); return o === 'w' || o === 'b'; } }, showYou && B.lv >= (myLv() || 0));
       if (showYou) WSBEST.two(rows, wornSc);
       // you hold a two-hander and the list picks a pair: the two together against it, the gain on the main hand's row (one
       // number for the two), each row says it goes with the other (board 22 Dec: it read "Best" and "Empty")
       var mR = rows.filter(function (r) { return r.name === 'Main hand' && r.c; })[0], oR = rows.filter(function (r) { return r.name === 'Off hand' && r.c; })[0];
-      if (showYou && mR && oR && WORN[16] && WORN[16].inv === 17 && wornSc[16]) {
+      if (showYou && mR && oR && !mR.whole && !oR.whole && WORN[16] && WORN[16].inv === 17 && wornSc[16]) {
         mR.sum = mR.c.sc + (oR.off && oR.c.off != null ? oR.c.off : oR.c.sc); mR.you = oR.you = wornSc[16]; oR.sum = mR.sum;
         mR.mate = oR.c.x; oR.mate = mR.c.x;
       }
       // (each pick's number is WSGEAR.compare's, as on its own page and in jj Gear: set bonuses, a weapon for either hand)
-      var cx = showYou && VW && { L: myLv() || B.lv, race: me.race, w: function (lv) { return WSGEAR.weights(W.W, B.cl, B.sp, lv); }, worn: WORN, sets: VW.sets, cls: B.cl, spec: B.sp, bags: GAME.bagI,
+      var cx = showYou && VW && { L: myLv() || B.lv, race: me.race, w: function (lv) { return WSGEAR.weights(W.W, B.cl, B.sp, lv); }, worn: WORN, sets: VW.sets, skill: skill, cls: B.cl, spec: B.sp, bags: GAME.bagI,
         wear: function (it, L) { return WSGEAR.wearLevel(it, L, vWho({ cid: cid, race: me.race }), VW); } };
       var kinds = window.WSGEAR && WSGEAR.pairKinds(B.cl, B.sp, B.lv);
-      var setw = VW && function (ids) { return WSGEAR.setWorth(ids, B.lv, cx || { race: me.race, sets: VW.sets, w: function (lv) { return WSGEAR.weights(W.W, B.cl, B.sp, lv); } }); };
       if (cx && B.lv >= (myLv() || 0)) rows = WSBEST.keep(rows, wornSc, IBY, { dual: !!(kinds && kinds[13]),
         cmp: function (c) { return WSGEAR.compare(vItem(Object.assign({}, c.x, { st: c.e[0], w: [c.e[1], c.e[2]], cm: c.e[3] }), VW), cx); },
-        set: setw, sets: WSGEAR.sets(VW.sets),
-        S: function (w, hand) { return score(W, me, w.st, w.dps, w.sp, w.inv, hand); } });   // (levels behind you: what was best then)
-      WSBEST.beside(rows, { dual: !!(kinds && kinds[13]) || !!(wornSc[17] && wornSc[17].w.c === 2), worn: function (id) { return showYou && own(id) === 'w'; }, set: setw, kinds: kinds, wornSc: wornSc,
+        set: setw, sets: SETS && WSGEAR.sets(SETS),
+        S: function (w, hand) { return score(W, me, w.st, w.dps, w.sp, w.inv, hand, w.id); } });   // (levels behind you: what was best then)
+      WSBEST.beside(rows, { dual: !!(kinds && kinds[13]) || !!(wornSc[17] && wornSc[17].w.c === 2), worn: function (id) { return showYou && own(id) === 'w'; }, set: setw, sets: SETS && WSGEAR.sets(SETS), kinds: kinds, wornSc: wornSc,
         cmp: cx && B.lv >= (myLv() || 0) ? function (c) { return WSGEAR.compare(Object.assign(vItem(Object.assign({}, c.x, { st: c.e[0], w: [c.e[1], c.e[2]], cm: c.e[3] }), VW), { rs: null }), cx); } : null });   // (a profession you have still grows: weighed as if you could wear it, as the picks are)
       var hasPr = !!PRI;
       if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
@@ -1329,39 +1388,43 @@
         if (!c) return '<tr class="none"><td class="sl">' + r.name + '</td><td class="nm" colspan="' + (3 + (showYou ? 1 : 0) + (hasPr ? 1 : 0)) + '"><span class="hq-q">Nothing yet at this level</span></td></tr>';
         var o = own(c.x.id), pv = c.ah || nowPrice(PRI, c.x.id), sc = r.off && c.off != null ? c.off : c.sc;
         var you = '';
-        if (showYou) {
+        var step = showYou && r.whole ? o === 'w' ? '<span class="hd-yok" title="You wear it' + moreTip(r) + '">' + bestWord(r) + '</span>' : stepHtml(r, r.you ? !!upLabel(sc, r.you.sc) : true) : '';
+        if (step) you = step;
+        else if (showYou) {
           if (!r.you) you = o !== 'w' && OWNC[c.x.id] ? '<span class="hd-yw hd-yown" title="Your slot is empty, and you already have this: ' + esc(OWNC[c.x.id].w) + '"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(OWNC[c.x.id])) + '</b></span>'
             : '<span class="hd-yn" title="Nothing in this slot in your game file">empty slot</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
             var lab = r.you.sc > 0 ? upLabel(r.sum || sc, r.you.sc) : (r.sum || sc) > 0 ? 'big upgrade' : '';   // (worn, but worth nothing to you: jj Gear's words)
             var ow = lab && o !== 'w' && OWNC[c.x.id], mine = r.you.w.id === c.x.id || !!(r.you.plus && r.you.plus.id === c.x.id);
-            if (r.keep !== undefined) you = '<span class="hd-yok" title="You wear ' + wn + (r.keep ? ': better for you than the list\'s pick, ' + esc(r.keep.x.n) + (r.pct ? ' (' + r.pct + '% as good)' : '') : '') + moreTip(r) + '">' + bestWord(r) + '</span>';
+            if (r.keep !== undefined) you = '<span class="hd-yok" title="You wear ' + wn + (r.keep ? ': better for you than the list\'s pick, ' + esc(r.keep.x.n) + (r.pct ? ' (' + r.pct + '% as good)' : '') : '') + moreTip(r) + allTip(r) + '">' + bestWord(r) + '</span>';
             else if (r.mate && lab && !(ow && OWNC[r.mate.id])) {
               var goes = '<small class="hd-yn hd-ywith">' + (r === mR ? 'with the off hand' : 'with the main hand') + '</small>';
               you = r === mR ? '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="With ' + esc(r.mate.n) + ': score ' + WSGEAR.scorePair(r.sum, r.you.sc) + ' for ' + wn + ', what you wear">' +
                 (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') + '<b class="up">' + lab + '</b></a>' + goes : goes;
             } else if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + WSGEAR.scorePair(r.sum || sc, r.you.sc) + ' for ' + wn + ')"><b class="up">▲ ' + esc(r.mate && ow.w === 'in your bags' && OWNC[r.mate.id].w === ow.w ? 'equip both' : WSGEAR.ownedLabel(ow)) + '</b></span>';
-            else if (mine || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (mine ? '' : ': as good as this pick, or within 1% of it') + moreTip(r) + '">' + (mine ? bestWord(r) : TICK + '<span class="hd-yd">As good</span><span class="hd-yp">Yours is as good</span>') + '</span>';
+            else if (mine || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (mine ? '' : ': as good as this pick, or within 1% of it') + moreTip(r) + allTip(r) + '">' + (mine ? bestWord(r) : TICK + '<span class="hd-yd">As good</span><span class="hd-yp">Yours is as good</span>') + '</span>';
             else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + WSGEAR.scorePair(sc, r.you.sc) + ' for ' + wn + ', what you wear' + aloneTip(r) + '">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
               '<b class="up">' + lab + '</b></a>';
           }
         }
         if (you.indexOf(bestWord(r)) > 0) o = '';   // (one tick for one fact: the last column says it in words)
         var alts = r.alt && r.alt.length ? '<span class="hd-balt"><i>or</i>' + r.alt.map(function (a) {
-          return tip('<a href="' + iurl(a.x.id, a.x.sl) + '" aria-label="' + esc(a.x.n) + '">' + ic(a.x.ic, 'hd-ic xs', a.x.q) + '</a>', '<span class="q' + a.x.q + 't hd-btn">' + esc(a.x.n) + '</span><small>Level ' + a.lv + ' · ' + (a.pct != null ? a.pct : Math.round((r.off && a.off != null ? a.off : a.sc) / sc * 100)) + '% as good' + (a.ah ? ', on the auction house' : '') + (a.both ? ', main hand and off hand together' : '') + (a.pick ? ' · the list\'s pick' : '') + '</small>');
+          return tip('<a href="' + iurl(a.x.id, a.x.sl) + '" aria-label="' + esc(a.x.n) + '">' + ic(a.x.ic, 'hd-ic xs', a.x.q) + '</a>', '<span class="q' + a.x.q + 't hd-btn">' + esc(a.x.n) + '</span><small>Level ' + a.lv + ' · ' + (a.alone ? 'Best on its own' : (a.pct != null ? a.pct : Math.round((r.off && a.off != null ? a.off : a.sc) / sc * 100)) + '% as good') + (a.ah ? ', on the auction house' : '') + (a.both ? ', main hand and off hand together' : '') + (a.pick ? ' · the list\'s pick' : '') + '</small>');
         }).join('') + '</span>' : '';
         return '<tr data-pl="' + esc(pk[0]) + '"' + (hl && hl !== pk[0] ? ' class="dim"' : hl ? ' class="hl"' : '') + '><td class="sl">' + r.name + '</td>' +
           '<td class="nm"><span class="hd-bnm"><a class="hd-la q' + c.x.q + 't" href="' + iurl(c.x.id, c.x.sl) + '">' + ic(c.x.ic, 'hd-ic s', c.x.q) + '<span>' + dash(c.x.n) + '</span></a>' +
             (o ? '<span class="hd-own ' + o + '" title="' + OWN[o] + '">' + TICK + '</span>' : '') + alts + '</span>' + (r.beside ? besideHtml(r.beside, r) : '') + '</td>' +
-          '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + '</span>' + (r.beside ? besidePlace(r.beside.c, c) + besideHtml(r.beside, r) : '') + '</td>' +
+          '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + (r.whole ? '<i class="hd-bset">' + esc(r.whole.name) + '</i>' : '') + '</span>' + (r.beside ? besidePlace(r.beside.c, c) + besideHtml(r.beside, r) : '') + '</td>' +
           (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '<span class="hd-nop" title="Not on the auction house now (most dungeon and quest gear is soulbound)">—</span>') + '</td>' : '') + '</tr>';
       }).join('');
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
       var est = BT && BT.est && BT.est[B.cl + ':' + B.sp];   // (healers and tanks: their picks are estimates until real fights are measured; jj Gear says the same)
       box.innerHTML = '<div class="hq-cnt"><b>' + esc(who) + '</b>' + (est ? '<i class="hd-est" title="These picks are estimates until we measure real fights."> · estimated for ' + esc(est) + '</i>' : '') + (GAME && GAME.cls === B.cl ? '<i> · ticks and "you wear" from your game files</i>' : GAME ? '' : '<i> · <button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to tick what you own</i>') + '</div>' + (window.wsRem ? wsRem(B.cl) : '') +
         (body.indexOf(FROMW) > 0 ? '<p class="hd-off">' + offSay() + ', a better piece may be there.</p>' : '') +
-        '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="How much better it is than what you wear, the same number as Gear upgrades and jj Gear in game">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
+        '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="How much better it is than what you wear, the same number as Gear upgrades and jj Gear in game">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>' +
+        (rows.sets || []).filter(function (s) { return s.up; }).map(function (s) { var all = s.n === 2 ? 'both' : 'all ' + s.n;
+          return '<p class="hd-off hd-setsay">' + (showYou && s.left.length > 1 && s.pct != null ? (WSGEAR.fmtGain(s.pct) + ' is for ' + all + ' pieces of ' + esc(s.name) + ', against what you wear now.').replace(/^b/, 'B') : esc(s.name) + ' counts with ' + all + ' pieces on.') + '</p>'; }).join('');
       // Gear by source: the places that give the most of these pieces
       var pl = {};
       rows.forEach(function (r) { if (!r.c || !r.c.s || r.keep !== undefined) return; var k = placeOf(r.c); (pl[k[0]] = pl[k[0]] || { k: k, l: [] }).l.push(r.c); });
@@ -1394,9 +1457,9 @@
       if (e.target.closest('[data-more]')) { allSrc = !allSrc; draw(); return; }
       var b = e.target.closest('[data-pl]'); if (!b) return; hl = hl === b.dataset.pl ? '' : b.dataset.pl; draw();
     });
-    Promise.all([loadIndex(), weights(), gearData(), bestData(), rollData()]).then(function (r) {
+    Promise.all([loadIndex(), weights(), gearData(), bestData(), rollData(), setData()]).then(function (r) {
       if (VIEW !== my) return;
-      W = r[1]; G = r[2]; BT = r[3]; RL = r[4];
+      W = r[1]; G = r[2]; BT = r[3]; RL = r[4]; SETS = r[5];
       if (!IBY) { IBY = {}; INDEX.forEach(function (x) { IBY[x.id] = x; }); }
       loaded(); fill(); controls(); draw();
       if (GAME) again();   // (the game files came before the item data)

@@ -85,6 +85,10 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
     for _, w in pairs(worn or {}) do if w == id then c = nil end end
     if c and not c.empty then out[i].up = { c.new, c.old } end
   end
+  -- (a set the list takes whole: its pieces stand for what they do together, better than the best single ones by st.over)
+  for _, st in ipairs(worn and ns.SetSteps(Lv, row) or {}) do for i, k in ipairs(slots) do
+    if st.ids[k] and (st.up or st.done) then out[i].step = { st.sid, st.done and 1 or 0, not st.done and st.pct or -1e9, table.concat(st.left, " ") } end end end
+  for _, st in ipairs(ns.SetSteps(Lv, row)) do if (st.over or 0) > 0 then for i, k in ipairs(slots) do if st.ids[k] and out[i].id == st.ids[k] then out[i].whole = true end end end end
   -- (what no row can count on: a random roll from your sources, anything better from one switched off: ns.Beside)
   local bs = ns.Beside(Lv, row, worn and keeps or nil)
   for i, k in ipairs(slots) do
@@ -92,6 +96,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
     if b and b.roll then out[i].roll = { b.roll.id, b.roll.x.sfx or "", b.roll.pct or -1e9, b.roll.mate and b.roll.mate.id or 0, b.roll.second and 1 or 0 } end
     if b and b.more then out[i].more = { b.more.id, b.more.x.sfx or "", b.more.pct or -1e9, b.more.mate and b.more.mate.id or 0, b.more.second and 1 or 0 } end
     if b and b.alone then out[i].alone = { b.alone.id, "", b.alone.pct or -1e9, 0, 0 } end   -- (a set's piece better alone, its bonus counted once: ns.SetAlone)
+    if b and b.all then out[i].all = { b.all.ids[1], table.concat(b.all.ids, " "), b.all.pct, 0, 0 } end   -- (the picks for all your set's rows together: ns.SetOut)
   end
   -- (the check behind the words: no slot says best while something you can get beats it. Every item there is, one by one,
   --  its best roll too, against what the row shows: what beats a row with nothing beside it is named)
@@ -122,7 +127,9 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
       local e = k and out[at[k]]
       local o = JunhotsGearBest.O and JunhotsGearBest.O[id]
       if k == "offhand" and kinds and not kinds[x.v] then e = nil end   -- (a shield is no choice for a spec that holds two weapons)
-      if e and e.id ~= 0 and e.id ~= id and (not o or o == "roll") and (x.r or 0) <= Lv and ns.EquipOK(x, Lv) and ns.SourceRow(id, Lv, "np") then
+      -- (a weapon that stands in the other hand's row already is no better one left out; which hand does more: "hands" below)
+      local there = e and (k == "mainhand" and out[at.offhand] and out[at.offhand].id == id or k == "offhand" and out[at.mainhand] and out[at.mainhand].id == id)
+      if e and not there and e.id ~= 0 and e.id ~= id and (not o or o == "roll") and (x.r or 0) <= Lv and ns.EquipOK(x, Lv) and ns.SourceRow(id, Lv, "np") then
         local sure = not o and ns.SourceRow(id, Lv) and true or false   -- (one to count on must be the row itself)
         local r = o and ns.Rolls(x, Lv)
         if r then local v = {}; for f, val in pairs(x) do v[f] = val end; v.st = {}; for f, val in pairs(x.st) do v.st[f] = val end
@@ -138,7 +145,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
         local better = hb
         if hb == nil then better = base and ns.IsUpPct((c and c.pct or 0) - base) end
         if hb and k == "mainhand" and out[at.offhand] and (out[at.offhand].roll or out[at.offhand].more) then e = { id = e.id, roll = e.roll, more = e.more or out[at.offhand].more } end   -- (said in the other hand's row)
-        if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not said(e, c.new) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
+        if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not e.whole and not said(e, c.new) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
       end
     end
     -- (the two hands together: every one-hander with every off hand, best rolls too, the bonus of a set they complete)

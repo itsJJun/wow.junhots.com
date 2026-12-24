@@ -44,6 +44,8 @@ def lua(v):
     if v is None: return 'nil'
     return '"%s"' % str(v).replace('\\', '\\\\').replace('"', '\\"')
 
+sys.path.insert(0, os.path.join(REPO, 'scripts'))
+from best_gear import EVENT   # (sellers who come with an event: nobody to walk to)
 def spot(p): return list(p) if p else [0, 0, 0]
 
 def ways(i, e):
@@ -58,7 +60,7 @@ def ways(i, e):
             rows.append([k, s[4] if k == 'd' else '', s[5] + 1, 0, 0, sd, lv, 0, 0, WY['z'].get(str(s[6]), 0), 0, 0])
         elif k == 'v':
             rp = s[6] or [0, 0, 0]
-            rows.append(['v', s[4], s[5] + 1, rp[2], rp[1], sd, lv, 0, 0] + spot(WY['n'].get('%s|%s' % (s[4], SIDE[sd])) or WY['n'].get(s[4] + '|N')))
+            rows.append(['v', s[4], s[5] + 1, rp[2], rp[1], sd, lv, 0, 0] + spot(None if s[4] in EVENT else WY['n'].get('%s|%s' % (s[4], SIDE[sd])) or WY['n'].get(s[4] + '|N')))
         elif k == 'c':
             rows.append(['c', s[4], 0, s[5], s[6], 0, lv, 0, 0])
         elif k == 'r':
@@ -87,16 +89,19 @@ L.append('Z = %s,' % lua(Z))
 # (named only: no list picks them, as the site's g.json leaves them out; Best.lua's choices skip them, and a list's own
 #  pick of one says why: "roll" a random roll adds to its stats, "use" only a use effect (its item page's tooltip has a
 #  "Use:" line), else true: nothing to count)
-TT = {}
+TT, BUY = {}, {}
 import glob
 for f in glob.glob(os.path.join(REPO, 'public/item/data/i[0-9][0-9].json')):
     for k, v in json.load(open(f)).items():
         if isinstance(v, dict) and v.get('tt'): TT[int(k)] = v['tt']
+        if isinstance(v, dict) and v.get('buy') and v.get('c') in (2, 4): BUY[int(k)] = v['buy']
 def why(i):
     if (BY.get(i) or {}).get('x'): return 'roll'
     if any(isinstance(l, list) and l and str(l[0]).startswith('Use:') for l in TT.get(i, [])): return 'use'
     return True
 L.append('O = {' + ','.join('[%d]=%s' % (i, lua(why(i))) for i in sorted(WO) if str(i) not in G['i']) + '},')
+# what a vendor asks in copper, before a discount (JunhotsGearAPI.GetToWear, for jj Guide's plan at 60; 0.2.66)
+L.append('buy = {' + ','.join('[%d]=%d' % (i, BUY[i]) for i, (_, rows) in sorted(S.items()) if i in BUY and any(r[0] == 'v' for r in rows)) + '},')
 L.append('fac = %s,' % lua({f: D.get('fac', {}).get(str(f), '') for f in sorted(facs)}))
 L.append('}')
 open(out, 'w').write('\n'.join(L) + '\n')

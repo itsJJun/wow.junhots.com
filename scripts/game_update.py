@@ -69,7 +69,7 @@ def compare(a, b):
     say('Recipes: cooldowns', changed('SpellCooldowns', a, b, 'SpellID', R), S['recipes'], 'recipe_cd.py --table SpellCooldowns.csv')
     say('Recipes: skill colors', changed('SkillLineAbility', a, b, 'Spell', R, ['MinSkillLineRank', 'TrivialSkillLineRankHigh', 'TrivialSkillLineRankLow']), S['recipes'], 'recipe_skill.py')
     I = set(S['items'])
-    say('Items: what vendors pay or ask', changed('ItemSparse', a, b, 'ID', I, ['SellPrice', 'BuyPrice', 'VendorStackCount']), S['items'], 'vendor_changes.py and vendor_buy.py')
+    say('Items: what vendors pay or ask', changed('ItemSparse', a, b, 'ID', I, ['SellPrice', 'BuyPrice', 'VendorStackCount']), S['items'], 'vendor_changes.py (--table and --diff) and vendor_buy.py')
     x = table('ItemSparse', b); cols = [c for c in next(iter(x.values())) if c not in ('SellPrice', 'BuyPrice', 'VendorStackCount')]
     say('Items: numbers, level, binding', changed('ItemSparse', a, b, 'ID', I, cols), S['items'], 'item_changes.py --table (and own-items/)')
     new = set(x) - set(table('ItemSparse', a)) - I

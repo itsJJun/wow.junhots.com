@@ -78,7 +78,6 @@ html.ws-site .tg.leg { padding: 0; text-decoration: underline dotted; text-under
 /* better than what you wear: green now, light when you can wear it later (as Gear upgrades and jj Gear, designer 22 Dec) */
 .tg.wu { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); font-variant-numeric: tabular-nums; }
 #dans i.wu { font-style: normal; color: var(--good); font-weight: 600; font-variant-numeric: tabular-nums; }
-#dans i.we { font-style: normal; color: var(--good); }
 .tg.wu.later, #dans i.later { color: var(--ink); }
 :root[data-theme="light"] .tg.in { color: #7a4fc9; } :root[data-theme="light"] .tg.opt { color: #1f8aa0; }
 .go { font: inherit; font-size: 13px; padding: 4px 11px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--good) 50%, var(--line)); background: none; color: var(--good); text-decoration: none; cursor: pointer; white-space: nowrap; }
@@ -281,6 +280,7 @@ footer { font-size: 12px; color: var(--muted); }
   .qh .ql { grid-column: 2; grid-row: 1; }
   .qh { grid-template-columns: minmax(0, 1fr) auto 14px; row-gap: 0; }
   .qh .qr, .qh .qtags, .qn .qo1 { display: none; }
+  .qn { white-space: normal; padding-left: 19px; text-indent: -19px; }   /* (360 wide: "Into The Scarlet Monaste…"; the second line under the first letter) */
   /* phone: what your game file says (done, in your log) goes on a small line under the name */
   .qh .qtags:has(.done, .log), .qrow.open .qh .qtags:not(:empty) { display: flex; grid-column: 1; grid-row: 2; justify-content: flex-start; padding-left: 22px; font-size: 12px; }
   .qh .qtags .tg:not(.done):not(.log) { display: none; }
@@ -1200,7 +1200,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     l.sort(function (x, y) { return gain(y) - gain(x); });
     var nm = function (id, n, q) { return '<b class="q' + q + '" data-item="' + id + '" tabindex="0">' + esc(n) + '</b>'; };
     var list = function (xs, f) { var t = xs.slice(0, 4).map(f); if (xs.length > 4) t.push(xs.length - 4 + ' more'); return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
-    var now = list(l, function (x) { var it = IT[x[0]] || ['Item ' + x[0], 1]; return nm(x[0], it[0], it[1]) + (!x[1].emp ? ' <i class="wu' + (x[1].rl > level() ? ' later' : '') + '">' + esc(x[1].lab) + '</i>' : ' <i class="we' + (x[1].rl > level() ? ' later' : '') + '">(empty slot)</i>'); });
+    var now = list(l, function (x) { var it = IT[x[0]] || ['Item ' + x[0], 1]; return nm(x[0], it[0], it[1]) + ' <i class="wu' + (x[1].rl > level() ? ' later' : '') + '">' + (x[1].emp ? 'empty slot' : esc(x[1].lab)) + '</i>'; });
     var said = l.slice(0, 4).map(function (x) { return +x[0]; }), more = ANS.ups.filter(function (x) { return said.indexOf(+x[0]) < 0; });   // (one name, once)
     var later = ANS.ups.length && ANS.lv ? !more.length ? '' : ' By level ' + ANS.lv + ', ' + list(more, function (x) { return nm(x[0], x[1], x[5]); }) + (more.length === 1 ? ' still beats' : ' still beat') + ' your route\'s gear.' :
       ANS.lv ? ' By level ' + ANS.lv + ' your route\'s gear is better.' : '';
@@ -1562,10 +1562,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var lead = q.after && byId[q.after] && !inCh ? '<p>Starts with <b>' + esc(byId[q.after].n) + '</b> (' + esc(byId[q.after].p) + ').</p>' : '';
       return '<div class="qrow" data-q="' + q.id + '"><button type="button" class="qh" aria-expanded="false"><span class="qn"><i class="wf-i wf-i-quest" aria-hidden="true"></i>' + esc(q.n) + '<span class="qo1">' + esc(q.o) + '</span></span>' +
         '<span class="ql">' + (q.lv ? 'level ' + q.lv : '') + (q.rq ? '<span class="muted" title="You can pick it up from level ' + q.rq + '"> · from ' + q.rq + '</span>' : '') + '</span>' +
-        '<span class="qr">' + (rw || (q.m ? '<span class="muted">' + esc(q.m) + '</span>' : '')) + (q.pick && rw ? '<span class="muted"> pick one</span>' : '') + '</span>' +
+        '<span class="qr">' + (rw || (q.m ? '<span class="muted">' + esc(q.m) + '</span>' : '')) + (q.pick && rw ? '<span class="muted"> pick one' + (q.rl ? ', later' : '') + '</span>' : q.rl && rw ? '<span class="muted"> later</span>' : '') + '</span>' +
         '<span class="qtags">' + t.join('') + '</span><span class="bcar">▶</span></button>' +
         '<div class="qb"><p>' + esc(q.o) + '</p><p>From <b>' + giver(q.p) + '</b>' + (q.rq ? ', from level ' + q.rq : '') + '.</p>' + lead +
-        (rwTxt ? '<p class="qrw">Reward' + (q.pick ? ' (pick one)' : '') + ': ' + rwTxt + (q.m ? ' · ' + esc(q.m) : '') + '.</p>' : q.m ? '<p class="qrw">Reward: ' + esc(q.m) + '.</p>' : '') +
+        (rwTxt ? '<p class="qrw">' + (q.rl ? 'Reward later in the chain, for ' + (q.rl[1] === q.n ? 'the last part' : '<a href="/quest/' + q.rl[0] + '/' + q.rl[2] + '">' + esc(q.rl[1]) + '</a>') : 'Reward') + (q.pick ? ' (pick one)' : '') + ': ' + rwTxt + (q.m ? ' · ' + esc(q.m) : '') + '.</p>' : q.m ? '<p class="qrw">Reward: ' + esc(q.m) + '.</p>' : '') +
         (chr ? chainHtml(q, d, chr) : '') + (t.length ? '<div class="qtags">' + t.join('') + '</div>' : '') + '</div></div>';
     }).join('');
   }

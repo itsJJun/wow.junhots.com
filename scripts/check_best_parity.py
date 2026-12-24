@@ -53,7 +53,11 @@ def check_items(tmp):
     with contextlib.redirect_stdout(io.StringIO()): best_gear.write(GDB, d)
     old = [n for n in ('g', 'roll', 'gx', 'best') if open(os.path.join(d, 'item/data/%s.json' % n)).read() != open(os.path.join(PUB, 'item/data/%s.json' % n)).read()]
     if old: fails.append('data: the picks\' items are older than the item list (public/item/data/%s.json): run python3 scripts/best_gear.py' % '.json, '.join(old))
-    else: print("data: the picks are made from today's item list (%d items)" % len(GDB['items']))
+    # (ranks you hand in for the next: only the last is a pick, two of them stood in the two trinket slots, 23 Dec)
+    ids, name = json.load(open(os.path.join(PUB, 'item/data/g.json')))['i'], {str(g['i']): g['n'] for g in GDB['items']}
+    ranks = sorted(name[i] for i in ids if 'Insignia Rank' in name.get(i, ''))
+    if ranks != ['Frostwolf Insignia Rank 6', 'Stormpike Insignia Rank 6']: fails.append('data: ranks of the Insignia in the picks: %s' % ranks)
+    if not old: print("data: the picks are made from today's item list (%d items)" % len(GDB['items']))
 
 def check_data(tmp):
     files, want = zip_files(), build(tmp)
@@ -152,10 +156,17 @@ def worn_cases(W, quick):
     c = {2: 12059, 3: 22241, 6: 16713, 7: 15065, 8: 12553, 9: 22204, 10: 16712, 11: 18302, 12: 22255, 13: 280060, 14: 19120, 15: 11626, 16: 11684, 17: 18310, 18: 12653}
     out.append(['ROGUE', 'combat', 2, 60, DEFAULT_SRC, '', c, 'two of a set'])
     out.append(['ROGUE', 'combat', 2, 60, DEFAULT_SRC, '', dict(c, **{'1': 16707, '5': 287020}), 'three of a set'])
+    # (a set the list takes whole, Rotmender's Raiment for a healer of 20: none of it worn, one, two and all three of its pieces, nothing on: 24 Dec)
+    one = {5: 252493, 8: 252444, 10: 252499}   # (the best single pieces there)
+    for t, w in (('none of it on', one), ('one on', dict(one, **{'5': 286978})), ('two on', {5: 286978, 10: 286979, 8: 252444}),
+                 ('all on', {5: 286978, 10: 286979, 6: 286980}), ('nothing on', {16: 2020})):
+        out.append(['SHAMAN', 'restoration', 2, 20, DEFAULT_SRC, '', {int(k): v for k, v in w.items()}, t])
+    # (Ironfeather Armor for a Balance druid of 55, both pieces on: the set stays, though another chest does more by itself)
+    out.append(['DRUID', 'balance', 2, 55, DEFAULT_SRC, '', {3: 15067, 5: 15066}, 'both on'])
     return out
 
 def compare_worn(site, addon):
-    bad, n, up, kept = [], 0, 0, collections.Counter()
+    bad, n, up, kept, steps = [], 0, 0, collections.Counter(), [0, 0]
     def show(rows, group):
         got = collections.defaultdict(list)
         for r in rows:
@@ -167,6 +178,11 @@ def compare_worn(site, addon):
         for g in sorted(set(GROUP.values())):
             n += 1; kept[g] += sum(1 for r in a.get(g, []) if r[1])
             if [r[0] for r in a.get(g, [])] != [r[0] for r in b.get(g, [])]: bad.append((k, g, 'site', a.get(g, []), 'jj Gear', b.get(g, [])))
+        # a set the list takes whole: which pieces are missing, the soonest first, and what all of it does against what you wear
+        P, Q = {r['id']: r['step'] for r in rows if r.get('step')}, {r['id']: r['step'] for r in addon[k] if r.get('step')}
+        for i in sorted(set(P) | set(Q)):
+            u, v = P.get(i), Q.get(i); steps[1 if u and u[1] else 0] += 1
+            if not u or not v or u[:2] != v[:2] or u[3] != v[3] or not u[1] and abs(u[2] - v[2]) > 0.01: bad.append((k, 'whole set', i, 'site', u, 'jj Gear', v))
         # the number beside a pick: the same two scores (rings and trinkets, and a pair against a two-hander, have their own rule)
         num = {r['id']: r['up'] for r in addon[k] if r.get('up') and GROUP[r['slot']] not in ('finger', 'trinket')}
         for r in rows:
@@ -175,6 +191,8 @@ def compare_worn(site, addon):
             up += 1
             if any(abs(p - q) > 0.002 + 1e-4 * abs(q) for p, q in zip(u, v)): bad.append((k, r['name'], r['id'], 'the gain: site', u, 'jj Gear', v))
     if up < n / 10: bad.append(('only %d gains compared' % up,))
+    print('whole sets: %d pieces to get and %d worn, their gains and order compared' % tuple(steps))
+    if not all(steps): bad.append(('no set to get or none worn whole in any case: this step no longer tests them', steps))
     return bad, n, kept
 
 def compare_beside(site, addon):
@@ -183,10 +201,10 @@ def compare_beside(site, addon):
     for k, rows in site.items():
         A, B = collections.defaultdict(list), collections.defaultdict(list)
         for r in rows:
-            for w, f in (('roll', 'sure'), ('more', 'more'), ('alone', 'alone')):
+            for w, f in (('roll', 'sure'), ('more', 'more'), ('alone', 'alone'), ('all', 'all')):
                 if r[f]: A[NAME[r['name']]].append((w, r[f][0], r[f][1], -1e9 if r[f][2] is None else r[f][2], r[f][3], r[f][4]))
         for r in addon.get(k) or []:
-            for w in ('roll', 'more', 'alone'):
+            for w in ('roll', 'more', 'alone', 'all'):
                 if r.get(w): B[GROUP[r['slot']]].append((w,) + tuple(r[w]))
         for g in sorted(set(A) | set(B)):
             a, b = sorted(A[g]), sorted(B[g]); n += 1
@@ -265,9 +283,9 @@ def check_picks(W, tmp):
     print('your own gear: %d outfits, %d slots, %d of them yours (%s): %d differ' % (len(own), n, sum(kept.values()), ', '.join('%s %d' % x for x in sorted(kept.items()) if x[1]), len(diff)))
     for d in diff[:12]: print('  ', *d)
     if diff: fails.append('your own gear: %d slots differ between the site and jj Gear' % len(diff))
-    if not all(kept[g] for g in (('finger', 'chest') if quick else ('finger', 'hands2', 'chest'))): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
+    if not all(kept[g] for g in (('chest',) if quick else ('finger', 'hands2', 'chest'))): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
     diff, n, seen = compare_beside(beside, ag)
-    print('beside the rows: %d slots with a roll (%d) or better from a source switched off (%d), two together in %d, a set\'s piece better alone in %d: %d differ' % (n, seen['roll'], seen['more'], seen['pair'], seen['alone'], len(diff)))
+    print('beside the rows: %d slots with a roll (%d) or better from a source switched off (%d), two together in %d, a set\'s piece better alone in %d, a whole set of yours beaten together in %d: %d differ' % (n, seen['roll'], seen['more'], seen['pair'], seen['alone'], seen['all'], len(diff)))
     for d in diff[:12]: print('  ', *d)
     if diff: fails.append('beside the rows: %d slots differ between the site and jj Gear' % len(diff))
     # no slot says best while something you can get beats it: every item there is, one by one (addon_best.py)
@@ -277,6 +295,7 @@ def check_picks(W, tmp):
     if beaten: fails.append('nothing better unsaid: %d rows (slot, shown, its gain, better item, its gain)' % len(beaten))
     if not seen['pair']: fails.append('beside the rows: no one-hander and off hand beats a row together in any case: this step no longer tests them')
     if not seen['alone']: fails.append("beside the rows: no set's piece better alone in any case: this step no longer tests them")
+    if not seen['all'] and not quick: fails.append('beside the rows: no worn set beaten by all the picks together in any case: this step no longer tests them')
     if not (seen['roll'] and seen['more']): fails.append('beside the rows: no roll or no switched-off source in any case: this step no longer tests them')
     stats, ex = compare(got, ag, places)
     bad = stats['different item'] + stats['different score'] + stats['different source'] + stats['no list in jj Gear']

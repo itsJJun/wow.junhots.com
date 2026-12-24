@@ -173,6 +173,42 @@ for s in W['HUNTER']:
             ok(0 < st.get('dps', 0) <= 0.02 * st['rangedDps'], 'HUNTER %s up to %d: melee weapon damage %.2f vs ranged %.2f (a hunter with a pet stays at range)' % (s, up, st.get('dps', 0), st['rangedDps']))
             ok(not st.get('speed'), 'HUNTER %s up to %d: a melee weapon at range has no swing speed that counts' % (s, up))
 
+# 14. item effects (23 Dec): a Use, a proc or a chance on hit had no worth at all, so Combat at 52 passed over Dragon's Call (4% faster
+#     there). Every damage spec has measured ones (effects.py), and the sword counts for a rogue in its best levels. A dagger's
+#     effect is measured with Backstab in both runs: with Sinister Strike in the twin's, Black Amnesty was 6% better than itself.
+E = json.load(open(os.path.join(HERE, 'effects.json')))
+for c, specs in W.items():
+    for s, v in specs.items():
+        if (c, s) in ROLE:
+            ok(not any('fx' in st for _, st in v['b']), '%s %s: effects are measured for damage specs only' % (c, s)); continue
+        ok(any(st.get('fx') for up, st in v['b'] if up >= 44), '%s %s: no item effect has a measured worth (effects.py)' % (c, s))
+        for up, st in v['b']:
+            for h in ('fx', 'fo'):
+                ok(all(x >= 0 for x in st.get(h, {}).values()), '%s %s up to %d: an item effect with a worth below 0' % (c, s, up))
+for up, st in W['ROGUE']['combat']['b']:
+    if up == 54: ok(st.get('fx', {}).get('10847', 0) > 50, "ROGUE combat up to 54: Dragon's Call's whelp counts %s" % st.get('fx', {}).get('10847'))
+    ok(st.get('fx', {}).get("19166", 0) <= 5, 'ROGUE combat up to %d: Black Amnesty counts %s (Backstab in one run only?)' % (up, st.get('fx', {}).get("19166")))
+ok(18321 in E['guess'], "effects.json: Energetic Rod says \"chance\" and the game's files state 100%: its worth is an estimate")
+
+# (reviewer 0.2.66: "counted, worth nothing" for all 20 specs = its Use was never pressed; Force of Will: +8% speed for some, nothing for a rogue)
+FXV = {}
+for c in W:
+    for s, v in W[c].items():
+        for up, st in v['b']:
+            for h in ('fx', 'fo'):
+                for i, x in st.get(h, {}).items(): FXV[i] = max(FXV.get(i, 0), x)
+ok(FXV and all(x > 0 for x in FXV.values()), 'item effects counted as nothing for everyone: %s' % [i for i, x in FXV.items() if x <= 0])
+ok('11810' not in FXV and '13382' not in FXV, 'Force of Will or Cannonball Runner has a worth again: see effects_in.py OUT')
+
+# 15. pets count once (23 Dec): the engine's damage a second of a player has the pets' in it, and the sims added the pets' once more:
+#     hunters and warlocks looked faster than they are, and their own damage worth less beside Stamina and mana
+from boss import own_and_pet
+ok(own_and_pet({'dps': {'avg': 125.2}, 'pets': [{'dps': {'avg': 56.8}}, {}]}) == (125.2 - 56.8, 56.8), 'boss.own_and_pet: a pet counts twice')
+ok(own_and_pet({'dps': {'avg': 90.0}}) == (90.0, 0), 'boss.own_and_pet: no pet')
+for f in ('gen.py', 'lvl.py'):
+    t = open(os.path.join(HERE, f)).read()
+    ok("['dps']['avg']" not in t and "get('dps')" not in t and 'own_and_pet(p)' in t, '%s reads a player\'s damage without own_and_pet' % f)
+
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))
 sys.exit(1 if bad else 0)

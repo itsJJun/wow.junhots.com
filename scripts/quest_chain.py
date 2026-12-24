@@ -4,7 +4,9 @@
 add_chains(recs) gives each quest that is part of a chain r['ch']: every quest of its chain in order,
 one row per quest: [id, name, slug, level, step, where, dungeon name or '', needs, faction, classes]
   step   1, 2, 3 ... (two quests with the same step can be done side by side)
-  needs  [[id, name, slug], ...] other quests this one needs that are not part of the chain (at most 2)
+  needs  [[id, name, slug], ...] other quests this one needs that are not part of the chain (at most 2); a last 1 = any one of these.
+         Never the other side's or another class's, nor a second way in when the chain already has one (24 Dec: Gettin' Buzzed, a Horde
+         quest, "Also needs Home on the Range", the Alliance's; 1,500 rows asked for quests you don't need or can't take)
   faction 'A', 'H' or ''; classes 'Warlock,...' or '' (the page hides rows for another faction or class when it knows yours)
 and r['cj'] = 1 when this quest's way in is "any one of" several quests.
 
@@ -15,7 +17,7 @@ and everything after it (the quest it leads to, and quests that need it, as long
 Run on its own to add chains to the data files already built: python3 scripts/quest_chain.py
 (quest_pages.py calls add_chains() before it writes them.)
 """
-import collections, glob, json, os
+import collections, glob, json, os, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, 'public', 'quest', 'data')
@@ -46,6 +48,17 @@ def add_chains(recs):
                 if y not in seen and y != q: seen.add(y); todo.append(y)
         return seen
 
+    def asks(x, nodes, f0, c0):
+        f, c = recs[x].get('f') or f0, set(recs[x].get('c') or []) or c0
+        def mine(p): g, k = recs[p].get('f'), set(recs[p].get('c') or []); return not (f and g and g != f) and not (c and k and not c & k)
+        al, one = ([p[0] for p in recs[x].get(k) or [] if p[0] in recs and p[0] != x] for k in ('pa', 'po'))
+        out = [p for p in sorted(set(al)) if p not in nodes and mine(p)][:2]
+        one = [] if set(one) & nodes else [p for p in sorted(set(one) - set(al)) if mine(p)]
+        nm = {}
+        for p in one: nm.setdefault(recs[p]['n'], p)
+        row = lambda p, *a: [p, recs[p]['n'], recs[p]['sl'], *a]
+        return [row(p) for p in out] + ([row(p, 1) for p in nm.values()] if len(nm) > 1 else [row(p) for p in nm.values()])
+
     n_ch = 0
     for q, r in recs.items():
         r.pop('ch', None); r.pop('cj', None)
@@ -70,7 +83,7 @@ def add_chains(recs):
             rx = recs[x]
             where = (rx.get('s') or {}).get('z') or ''
             dn = (rx.get('dn') or {}).get('n') or ''
-            out = [[p, recs[p]['n'], recs[p]['sl']] for p in sorted(need[x]) if p not in nodes][:2]
+            out = asks(x, nodes, f0, c0)
             rows.append([x, rx['n'], rx['sl'], rx['lv'], steps[depth[x]], where, dn, out, rx.get('f') or '', ','.join(rx.get('c') or [])])
         r['ch'] = rows
         if len(r.get('po') or []) > 1: r['cj'] = 1
@@ -78,17 +91,21 @@ def add_chains(recs):
     return n_ch
 
 
-def main():
+def main(check=False):
     files = sorted(glob.glob(os.path.join(OUT, 'q[0-9][0-9].json')))
     data = {f: json.load(open(f, encoding='utf-8')) for f in files}
     recs = {}
     for d in data.values():
         for k, v in d.items(): recs[int(k)] = v
+    was = {q: json.dumps(r.get('ch')) for q, r in recs.items()}
     n = add_chains(recs)
+    if check:
+        bad = [r['n'] for q, r in recs.items() if json.dumps(r.get('ch')) != was[q]]
+        print(', '.join(bad[:8])); print(len(bad), 'quests have another chain than their data says (run quest_chain.py)'); sys.exit(1 if bad else 0)
     for f, d in data.items():
         json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     print('Quest chains: %d of %d quests are part of a chain' % (n, len(recs)))
 
 
 if __name__ == '__main__':
-    main()
+    main('--check' in sys.argv)

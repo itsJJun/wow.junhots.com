@@ -1295,20 +1295,25 @@ def busy_cases(root):
                            + 'f:RegisterEvent("TRAINER_CLOSED"); f:SetScript("OnEvent", f.Hide)')
     side = lambda y: (at('JunhotsBmA', 'TRADE_SKILL_SHOW', f'f:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", 0, {y})\n' + words('To')
                          + 'f:RegisterEvent("TRADE_SKILL_CLOSE"); f:SetScript("OnEvent", f.Hide)').replace('SetSize(200, 100)', 'SetSize(44, 48)'))
+    big = lambda x: ('JunhotsKit = { size = 1, SetSize = function(v) JunhotsKit.size = v end }\n' + trainer(0).replace(
+        '"TOPLEFT", ClassTrainerFrame, "TOPRIGHT", 0', f'"TOPRIGHT", ClassTrainerFrame, "TOPRIGHT", {x} / JunhotsKit.size').replace('f:SetPoint', 'f:SetScale(JunhotsKit.size); f:SetPoint', 1))
     over = 'over ClassTrainerFrame JunhotsBmAWin'
     sys.path.insert(0, os.path.dirname(HERE))
     from busy import judge as BJ
-    from busy.check import SCREENS
+    from busy.check import LABELS
     # (name, the addon under test, its partner, known faults, want in errors or None)
     cases = [
         ('bm_over', trainer(-60), '', '', '[' + over + ']'),
         ('bm_beside', trainer(6), '', '', None),
+        # every jj window at 130% (24 Dec, kit 21's slider): beside the trainer as made, on it when it grows to the left
+        ('bm_big', big(206), '', '', '; 1080p/1440p with windows at 130%: '),
+        ('bm_big_room', big(270), '', '', None),
         ('bm_known', trainer(-60), '', over + ' | JunhotsBmA | 1.1\n', None),
         ('bm_known_open', trainer(-60), '', over + ' | JunhotsBmA | ?\n', None),
         ('bm_known_due', trainer(-60), '', over + ' | JunhotsBmA | 1\n', 'it was to be gone by JunhotsBmA 1'),
         ('bm_faded', trainer(-60).replace('f:RegisterEvent', 'f:SetAlpha(0.05); f:RegisterEvent'), '', '', None),   # (faded to nothing = not there)
         # agreed on some screens only (23 Dec: a new place's name over jj Guide where the screen has no other free spot)
-        ('bm_stays_on', trainer(-60), '', over + ' | JunhotsBmA | stays on ' + ', '.join(SCREENS.values()) + '\n', None),
+        ('bm_stays_on', trainer(-60), '', over + ' | JunhotsBmA | stays on ' + ', '.join(LABELS.values()) + '\n', None),
         ('bm_stays_on_other', trainer(-60), '', over + ' | JunhotsBmA | stays on 4:3, 4:3 at 115%\n', 'agreed only on 4:3, 4:3 at 115%'),
         ('bm_off', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello'))
          .replace('SetSize(200, 100)', 'SetSize(100, 60)'), '', '', '[off JunhotsBmAWin]'),
@@ -1377,6 +1382,9 @@ def busy_cases(root):
             # (at the auction house: jj Market's window is named like the Guide's stop, 23 Dec)
             ('bm_title_window', pair('Orgrimmar | 7 | Auction House | Sell 3 items', 'Auction House | Buy', ('JunhotsGuide',), 'JunhotsMarketWindow', 'JunhotsMarket'), []),
             ('bm_line_window', pair('Orgrimmar | 7 | Orgrimmar | Auction House', 'Auction House | Buy', ('JunhotsGuide',), 'JunhotsMarketWindow', 'JunhotsMarket'), [('twice', 'Auction House')]),
+            # (jj Travel's hunt box is called after the quest the Guide's step names, 24 Dec; its lines are not)
+            ('bm_hunt_name', pair("Barrens | 104 | Crossroads | Harpy Raiders | Witchwing Talon | 3/8", '|cffffffffHarpy Raiders|r | Witchwing Harpy | 90 yd', other='JunhotsTravelHuntCard'), []),
+            ('bm_hunt_line', pair("Barrens | 104 | Crossroads | Harpy Raiders | Witchwing Talon | 3/8", 'Harpy Raiders | Witchwing Talon | 90 yd', other='JunhotsTravelHuntCard'), [('twice', 'Witchwing Talon')]),
             ('bm_lost', pair(g % 120, ''), [('lost', 'the Guide says 120 yd, no arrow')]),
             ('bm_lost_near', pair(g % 20, ''), []),
             ('bm_lost_alone', pair(g % 120, '', ('JunhotsGuide',)), [])]:

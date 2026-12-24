@@ -44,18 +44,22 @@ def samples(cls, C, pools, lv, seed, full, part):
     return out
 
 
+FX = ('fx', 'fo')   # item effects (effects.py): not weights, they stay as they are and count in every pick
+def split(w): return {k: v for k, v in w.items() if k not in FX}, {k: w[k] for k in FX if k in w}
+
 class Judge:
-    def __init__(self, C): self.C, self.seen, self.n = C, {}, [0]
+    def __init__(self, C, fx={}): self.C, self.seen, self.n, self.fx = C, {}, [0], fx
+    def picks(self, p, w, L): return T.picks(p, dict(w, **self.fx), at(self.C, L))
     def kph(self, L, a):
         k = (L, tuple(sorted((str(s), x['i']) for s, x, _ in a)))
         if k not in self.seen: self.seen[k] = BT.judge(self.C, L, a, self.n)
         return self.seen[k]
-    def f(self, S, w): return sum(math.log(max(1e-6, self.kph(L, T.picks(p, w, at(self.C, L))))) for L, p in S) / len(S)
+    def f(self, S, w): return sum(math.log(max(1e-6, self.kph(L, self.picks(p, w, L)))) for L, p in S) / len(S)
 
 
-def measure(C, L, pool, w, n):
+def measure(C, L, pool, w, n, fx={}):
     """What one more point of each stat is worth on the set these weights pick, on w's scale (its main stats' values)."""
-    a = T.picks(pool, w, at(C, L)); by = {}
+    a = T.picks(pool, dict(w, **fx), at(C, L)); by = {}
     for x in pool: by.setdefault(x['v'], []).append(x)
     amt = {k: 2 * v for k, v in PO.stat_keys(by, C.get('lock')).items() if k in w and k not in SAME}
     it = lvl.ITERS; lvl.ITERS = 2000
@@ -75,7 +79,7 @@ def tune(C, J, S, w):
     n = J.n; cand = {'typical gear': w}; mid = w
     mix = lambda a, b: {k: round((a[k] + b[k]) / 2, 3) for k in a}
     for i in range(2):
-        L, pool = S[i]; m = measure(C, L, pool, mid, n)
+        L, pool = S[i]; m = measure(C, L, pool, mid, n, J.fx)
         if not m: break
         m0 = mix(m, m0) if i else m
         mid = mix(w, m0); cand['both %d' % (i + 1)] = mid
@@ -94,7 +98,7 @@ def run(cls, spec):
     for up, w in T.W[cls][spec]['b']:
         lo0, lo = lo, up + 1
         if up < 10 or str(up) in res: continue
-        t = time.time(); J = Judge(C); a, b = max(10, lo0), min(60, up)
+        t = time.time(); w, fx = split(w); J = Judge(C, fx); a, b = max(10, lo0), min(60, up)
         lv = sorted({a, (a + b) // 2, b}); held = [L for L in range(a, b + 1) if L not in lv] or lv
         S = samples(cls, C, pools, lv, 1, 4, 5)
         name, w2, f = tune(C, J, S, w)

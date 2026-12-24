@@ -13,11 +13,15 @@
   whose place was known already stood there or in the zone around it. The older dungeons are left alone (their drops are shared too much)
 - a chance of 0 is none: Classic's list of that boss adds up to 100% without it, so "<0.1%" was wrong (Band of Unnatural Forces, Mind Quickening Gem)
 - LEVELS: a level range the quest data has wrong (Rabid Longtooth "8-48": Classic has it at 47-48), on every list that shows it
-- a monster with no place goes when one with the same name has a place; a Classic chest that stands nowhere goes when anything else is left"""
+- a monster with no place goes when one with the same name has a place; a Classic chest that stands nowhere goes when anything else is left
+- a recipe page names the same sources as the page of its recipe item (recipe_source.py `from_item`)"""
 import collections, glob, gzip, json, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, 'scripts')); import recipe_source
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/places.json')
 # summoned or put there by a script (a quest, a lure, a boss that dies), so Classic's table has no spot for them: they are real
+ONE_OF = {1837: 33}   # Classic's table says 100% for each of these 33 (Scarlet Judge); it is one of them
+DEV = re.compile(r'\bDNT\b|^TEST\b|\bTEST NPC\b')   # the makers' own test monsters ("[DNT] TEST NPC", "TEST WOLF (ALPHA FIRST)"): nobody meets them
 LEVELS = {5288: (47, 48)}   # checked by hand against wowclassicdb.com
 SCRIPTED = {181083, 177681, 181068, 181069, 180346, 179832, 180671, 103574, 35591}
 
@@ -100,9 +104,13 @@ def tidy(s, P):
             if r[2] == '9999': r[2] = ''
             if r[0] in LEVELS: r[2] = '%d-%d' % LEVELS[r[0]]
             if r[7] == 0: r[7] = None
+            if k == 'd' and r[7] == 100 and r[0] in ONE_OF: r[7] = round(100 / ONE_OF[r[0]], 2)
             if not r[4]: r[4] = P['n'].get(str(r[0]), '')
             if str(r[0]) in P['f']: r[4] = P['f'][str(r[0])]
-        there = {r[1] for r in s[k] if r[4]}; left = [r for r in s[k] if r[4] or r[1] not in there]
+        there = {r[1] for r in s[k] if r[4]}; left = []; seen = set()   # (one monster under two numbers, same level, place and chance: one row)
+        for r in s[k]:
+            same = json.dumps(r[1:])
+            if (r[4] or r[1] not in there) and not DEV.search(r[1]) and same not in seen: left.append(r); seen.add(same)
         if len(left) < len(s[k]): s[n] = max(len(left), s.get(n, len(s[k])) - len(s[k]) + len(left)); s[k] = left
     if s.get('o'):
         for r in s['o']:
@@ -119,17 +127,19 @@ def tidy(s, P):
 
 
 def main(write):
-    P = json.load(open(DATA, encoding='utf-8')); bad = []
+    P = json.load(open(DATA, encoding='utf-8')); bad = []; src = {}
     def save(f, d):
         if write: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     for kind, key in (('item', 'src'), ('recipe', 'how')):
         ip = os.path.join(PUB, kind, 'data/index.json'); idx = json.load(open(ip, encoding='utf-8')); m = 0
         for f in shards(kind):
             d = json.load(open(f, encoding='utf-8')); n = [i for i, x in d.items() if x.get(key) and tidy(x[key], P)]
+            if kind == 'item': src.update((int(i), x['src']) for i, x in d.items() if x.get('src'))
+            else: n += [i for i, x in d.items() if (x.get('how') or {}).get('it') and x['how']['it'][0] in src and recipe_source.from_item(x['how'], src[x['how']['it'][0]]) and i not in n]
             if n: bad += n; save(f, d)
             for i, x in d.items() if kind == 'item' else ():   # the list's "found in a chest" mark
                 r = idx['i'].get(i)
-                if r and r[8] & 64 and not {'o', 'f', 'cj', 'st'} & set(x.get('src') or {}): r[8] -= 64; m += 1; bad.append('index ' + i)
+                if r and r[8] & 64 and not {'o', 'f', 'cj', 'st', 'bg'} & set(x.get('src') or {}): r[8] -= 64; m += 1; bad.append('index ' + i)
         if m: save(ip, idx)
     for f in shards('quest'):
         d = json.load(open(f, encoding='utf-8')); n = 0

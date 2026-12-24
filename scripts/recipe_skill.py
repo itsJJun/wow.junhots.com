@@ -173,8 +173,8 @@ def site(write):
     G = json.loads(gzip.decompress(open(os.path.join(PUB, 'data', name), 'rb').read())); ch = False
     for x in G['items']:
         for s in x['src']:
-            k = s.get('t') == 'c' and byid.get(s.get('sp'))
-            if k and s['sk'] != k['l']: note('Gear upgrades', x['n'], s['sk'], k['l']); s['sk'] = k['l']; ch = True
+            k = s.get('t') == 'c' and ((byid.get(s.get('sp')) or {}).get('l') or skill.get(s.get('sp')))   # (a recipe Profession leveling doesn't list: its own page's)
+            if k and s['sk'] != k: note('Gear upgrades', x['n'], s['sk'], k); s['sk'] = k; ch = True
     if ch: out['gear'] = (gp, gpage, name, G)
     tp = os.path.join(PUB, 'data/items.json'); T = open(tp, encoding='utf-8').read(); tips = json.loads(T); ch = False
     now = {str(x['i']): {(s['p'], s['sk']) for s in x['src'] if s.get('t') == 'c'} for x in G['items']}

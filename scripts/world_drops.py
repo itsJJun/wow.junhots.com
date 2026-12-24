@@ -6,11 +6,18 @@ said "We don't know a source for this item yet").
   python3 scripts/world_drops.py --table <cdb.sql.gz>      # makes scripts/data/world-drops.json anew
 
 Classic's own table (CMaNGOS): one list of green gear for every monster level, more than 40 things long, which db_cdb.py leaves out of the
-drop lists (a chance of 0.02% each). scripts/data/world-drops.json = {item: [monsters, their lowest level, highest]}
+drop lists (a chance of 0.02% each). scripts/data/world-drops.json = {item: [monsters, lowest level, highest: near()]}
 src.wd = [monsters, lowest level, highest, 1 = Classic's data], only where nothing else is known"""
 import collections, glob, gzip, json, os, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/world-drops.json')
+
+
+def near(l):
+    """The levels of nearly all the monsters that drop it: [[lowest, highest], ...] -> the middle 90%. (23 Dec, board: one odd level 10 row made
+    Plans: Radiant Leggings "level 10-63"; 454 of its 455 monsters are 55 or higher. Level 9999 is Classic's word for "as high as you")"""
+    v = sorted(n for r in l for n in r if 0 < n < 100); k = len(v) // 20
+    return [v[k], v[-1 - k]] if v else [0, 0]
 
 
 def table(sqlgz):
@@ -28,7 +35,7 @@ def table(sqlgz):
             for w in own.get(e, []):
                 if w[0] in stand:
                     for it in ref[-m]: who[it].add(w)
-    return {i: [len(l), min(w[1] for w in l), max(w[2] for w in l)] for i, l in sorted(who.items()) if len(l) >= 30}
+    return {i: [len(l), *near([w[1:3] for w in l])] for i, l in sorted(who.items()) if len(l) >= 30}
 
 
 def rows(): return {int(i): [*r, 1] for i, r in json.load(open(DATA, encoding='utf-8')).items()}

@@ -597,6 +597,8 @@ def main():
         for k in ('pa', 'po', 'nx', 'pv'): r[k] = [p for p in r.get(k) or [] if p[0] in recs]
     import quest_official   # name, XP, rewards and classes as Blizzard's Forever data has them (23 Dec)
     for q in quest_official.fix(recs, BS, item_card, quest_official.classic(SRC)): index[q] = index_row(recs[q], index[q][2])
+    import gear_source   # rewards the Dungeons page knows and Blizzard's list leaves out (24 Dec)
+    for q in gear_source.rewards(recs, item_card): index[q] = index_row(recs[q], index[q][2])
     quest_official.names(recs)
     import quest_sides   # Blizzard's side, and the right one of a giver's places (23 Dec)
     for q in quest_sides.fix(recs, BS, QN, QO, TR, NPCS):
@@ -612,7 +614,13 @@ def main():
     import quest_mine; quest_mine.write_mine(recs)      # Your quests: whole chains for the Quests page (12 Dec)
     import quest_from; quest_from.main()               # a quest in a chain needs what the quests before it need (23 Dec)
     import season_items; season_items.quests(True)     # no rune of Season of Discovery as a reward (23 Dec)
+    import quest_starter; quest_starter.main(True)     # the item that starts a quest nobody gives (23 Dec)
+    import quest_given; quest_given.main(True)         # what the quest gives you is no hunt (24 Dec)
+    import quest_drops; quest_drops.main(True)         # a step names monsters of the quest's level and zone (23 Dec)
+    import quest_words; quest_words.main(True)         # steps that are no kill (23 Dec)
+    import quest_inside; quest_inside.main(True)       # a step in another dungeon or raid says which (23 Dec)
     import quest_twins; quest_twins.main()             # quests that share a name: what sets them apart (23 Dec)
+    import quest_flight; quest_flight.main()           # "Fly to X": the nearest flight point on foot (24 Dec)
     dropped_report('quests', DROPPED)
     print('Quest pages: %d quests, %d data files' % (len(recs), len(shards)))
     return recs

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The busy moments with all jj addons on (board, 23 Dec; built by the jj Pets thread): play.py SET_DIR WxH OUT.json
+"""The busy moments with all jj addons on (board, 23 Dec; built by the jj Pets thread): play.py SET_DIR WxH[@1.3] OUT.json
 
 WALK=busy (default)     level 20 orc warlock, five quests, nothing saved, tailoring and enchanting (moments.py)
 WALK=orc, human         the first ten minutes of a new character (ten.py, ten.lua)
@@ -8,7 +8,7 @@ WxH = the screen in the game's own units (height 768 / UI scale). Opens each mom
 sizes from Forever's own files: blizzard.lua) and writes every jj window with its place, layer and words, and what was said;
 judge.py reads that. The stand-in is the gate's, not the game: a place marked approx in blizzard.lua is a guess.
 SHOT=folder paints each moment (only where the project's picture files are, see paint.py), MOMENT="1 3b" only those."""
-import importlib, json, os, subprocess, sys, tempfile
+import importlib, json, os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'first_login')]; sys.dont_write_bytecode = True
 import stage as ST
@@ -49,7 +49,8 @@ def day_before(argv):
 
 
 def main():
-    set_dir, (w, h), out_file = os.path.abspath(sys.argv[1]), map(int, sys.argv[2].split('x')), sys.argv[3]
+    size, _, big = sys.argv[2].partition('@')   # 1365x768@1.3 = with every jj window at 130% (kit 21's slider)
+    set_dir, (w, h), out_file = os.path.abspath(sys.argv[1]), map(int, size.split('x')), sys.argv[3]
     walk, save_to = os.environ.get('WALK', 'busy'), os.environ.get('YESTERDAY')
     who, level, module, more = WALKS[walk]
     pics, want = os.environ.get('SHOT'), os.environ.get('MOMENT', '').split()
@@ -75,6 +76,8 @@ def main():
     s.enter('SPELLS_CHANGED', 'SKILL_LINES_CHANGED', 'QUEST_LOG_UPDATE', 'BAG_UPDATE_DELAYED', 'ZONE_CHANGED_NEW_AREA', 'UPDATE_FACTION', 'PLAYER_TARGET_CHANGED')
     for a in ('Blizzard_PlayerSpells', 'Blizzard_Professions', 'Blizzard_ProfessionsBook', 'Blizzard_TrainerUI', 'Blizzard_AuctionHouseUI'):
         s.fire('ADDON_LOADED', a)
+    if big:
+        do(f'local K = GAME.G.JunhotsKit; if K and K.SetSize then K.SetSize({float(big)}) end')
     listed = s.lua.eval('function(GAME) return GAME.LIST() end')
     moments, told = [], [0]
 
@@ -107,7 +110,10 @@ def main():
     MO.run(s, play, look, walk)
     errors = [[str(a), str(k)] for a, k, _ in ST.TG.errors_of(game)] + [['fight', t] for _, t in FI.blocked_of(game)]
     with open(out_file, 'w') as f:
-        json.dump({'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
+        gd = next((os.path.join(x, 'Data.lua') for x in dirs if os.path.basename(x) == 'JunhotsGear' and os.path.exists(os.path.join(x, 'Data.lua'))), None)
+        # (from jj Gear 0.2.66 a Warrior's scores hold what Hand of Justice's extra attacks are worth: its "29%" is then a real one)
+        counted = bool(gd and re.search(r'\bWARRIOR=\{.*?\[11815\]=[1-9]', open(gd, encoding='utf-8').read()))
+        json.dump({'effects_counted': counted, 'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
     print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors')
     for e in errors[:12]:
         print('  LUA', *e)

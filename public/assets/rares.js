@@ -25,14 +25,13 @@
   var lvc = function (r) { return window.WSLV && ME ? WSLV.span(r[3], lv(r), ME) : lv(r); };
   // no zone in the link: the one with the most rares for your level (it was always the Barrens, so at 40 every row was a faded one)
   // the other side's own lands are never the pick (23 Dec: a level 11 Night Elf opened on Tirisfal Glades)
-  var AUTO = false, LANDS = { A: [1429, 1426, 1438, 1439, 1436, 1432], H: [1411, 1412, 1420, 1421, 1413] };
+  var AUTO = false;
   function myZone() {
-    var me = window.wsRace && wsRace(), off = me ? LANDS[me.fac === 'A' ? 'H' : 'A'] : [];
-    var c = [], home = me ? [2, 6, 8, 4].indexOf(me.id) >= 0 ? 1 : [1, 3, 5, 7].indexOf(me.id) >= 0 ? 0 : -1 : -1; if (!ME) return '1413';
+    var me = window.wsRace && wsRace(), c = []; if (!ME) return '1413';
     for (var z in BYZ) {
-      if (!hasMap(z) || off.indexOf(+z) >= 0) continue;
+      var at = D.z[z] ? wsLand(z, D.z[z][1]) : 0; if (!hasMap(z) || at < 0) continue;
       var k = BYZ[z].filter(function (r) { return r[3] > grey(ME) && r[2] <= ME + 2; }).length, d = D.z[z];
-      if (k) c.push([z, k + (d[1] === home ? 2 : 0), d[2] <= ME && ME <= d[3] && k > 1, ME < 13 && d[1] === home]);
+      if (k) c.push([z, k + (at > 0 ? 2 : 0), d[2] <= ME && ME <= d[3] && k > 1, ME < 13 && at > 0]);
     }
     // below 13 you stay on your race's own continent; a zone your level is in comes before one you have outgrown (once two of its rares are near your level); then the most rares, about equal: your own continent
     c.sort(function (a, b) { return b[3] - a[3] || b[2] - a[2] || b[1] - a[1] || (b[0] === '1413') - (a[0] === '1413'); });
@@ -54,7 +53,7 @@
     return plain ? 'By the ' + esc(d[0]) + ' entrance' : '<a class="rr-dg" href="/dungeons/#' + esc(r[9]) + '">' + ic(d[1], 'rr-dic') + 'By the ' + esc(d[0]) + ' entrance</a>';
   }
   function loot(r, big) {
-    if (!r[8].length) return big ? '<p class="rr-none">No loot of its own: the usual drops for its level.</p>' : '';
+    if (!r[8].length) return big ? '<p class="rr-none">We know no loot of its own: the usual drops for its level.</p>' : '';
     return big ? '<ul class="rr-loot">' + r[8].map(function (i) {
       var it = D.i[i], u = UPS[i];
       return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span>' +
@@ -349,7 +348,7 @@
     var sh = {}; Object.keys(YOU.gear).forEach(function (k) { var e = YOU.gear[k]; if (e && e.id) sh[e.id % 100] = 1; });
     var opt = function (u) { return json(u).catch(function () { return null; }); };
     Promise.all([json('/item/data/w.json'), opt('/item/data/gx.json'), opt('/item/data/sets.json')].concat(Object.keys(sh).map(function (n) { return json('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').catch(function () { return {}; }); }))).then(function (r) {
-      var W = r[0], GX = (r[1] && r[1].i) || {}, all = {}; r.slice(3).forEach(function (d) { for (var k in d) all[k] = d[k]; });
+      var W = r[0], GX = (r[1] && r[1].i) || {}, all = {}; G.setEffects(r[1] && r[1].e); r.slice(3).forEach(function (d) { for (var k in d) all[k] = d[k]; });
       if (!W.W[YOU.cls]) return;
       // your spec: the file's spec, else the talent tree with the most points (as the item pages do)
       var specs = Object.keys(W.W[YOU.cls]), sp = specs[0], nm = function (t) { return String(t).toLowerCase().replace(/[^a-z]/g, ''); };
