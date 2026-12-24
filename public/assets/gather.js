@@ -86,7 +86,7 @@
         '<span class="gm-nm">' + esc(n[1]) + '</span></button>' +
         '<span class="gm-sk ' + t + '" title="' + esc(t ? TIER[t] : 'Skill needed') + '">' + (n[3] == null ? 'New' : n[3]) + '</span>' +
         '<span class="gm-n" title="' + (S.z ? 'Spots in ' + esc(z[0]) : 'Spots on both continents') + '">' + (c ? nf(c) : '–') + '</span>' +
-        '<span class="gm-pr" title="Cheapest on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
+        '<span class="gm-pr" title="What one costs on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
     }).join('');
     var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : LOADED ? 'Your character has no ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to color skills for you';
     if (sk != null) {   // the next herb or ore your skill opens (from the ranked list: "the next herb to aim for")
@@ -105,7 +105,7 @@
       '<div class="ws-prow"><div class="gm-tabs" role="tablist">' + [['herb', 'Herbalism', 'trade_herbalism'], ['ore', 'Mining', 'trade_mining']].map(function (t) {
         return '<button type="button" role="tab" aria-selected="' + (S.p === t[0]) + '" data-p="' + t[0] + '">' + ic(t[2]) + t[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="gm-body"><aside class="gm-side' + (Object.keys(PRICE).length ? ' has-pr' : '') + '"><div class="gm-you">' + who + '</div>' +
-      '<div class="gm-lh" aria-hidden="true"><span>' + (S.p === 'herb' ? 'Herb' : 'Ore') + '</span><span title="Skill needed">Skill</span>' + (S.z ? '<span title="Spots in this zone">Here</span>' : '<span title="Spots on both continents">All</span>') + '<span title="Cheapest on your auction house now">' + (Object.keys(PRICE).length ? 'AH' : '') + '</span></div>' +
+      '<div class="gm-lh" aria-hidden="true"><span>' + (S.p === 'herb' ? 'Herb' : 'Ore') + '</span><span title="Skill needed">Skill</span>' + (S.z ? '<span title="Spots in this zone">Here</span>' : '<span title="Spots on both continents">All</span>') + '<span title="What one costs on your auction house now">' + (Object.keys(PRICE).length ? 'AH' : '') + '</span></div>' +
       '<ul class="gm-list" aria-label="' + (S.p === 'herb' ? 'Herbs' : 'Ores') + '">' + rows + '</ul>' +
       (bySkill() ? '<p class="gm-key">Dots and skills in the game\'s colors: <i style="--k:' + TCOL.or + '"></i>always a point <i style="--k:' + TCOL.ye + '"></i>usually <i style="--k:' + TCOL.gr + '"></i>sometimes <i style="--k:' + TCOL.gy + '"></i>none</p>' : '') + '</aside>' +
       '<div class="gm-main"><div class="gm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>'
@@ -114,7 +114,7 @@
       MB.lookSwitch() +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       '<div class="gm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move</p></figure>' +
-      '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><ol>' + zl + '</ol></section></div></div>';
+      '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + (zs.some(function (x) { return x.gold; }) ? ': spots and worth' : '') + '</span></h2><ol>' + zl + '</ol></section></div></div>';
     var sig = S.p + ':' + S.z; POP = sig !== lastSig; lastSig = sig; WSIG = '';   // a new zone or tab: the dots pop in once (not on every zoom or drag)
     var mv = root.querySelector('.gm-mv'); if (keep && keep.firstChild && mv) { mv.dataset.sig = keep.dataset.sig; mv.appendChild(keep.firstChild); }   // the map itself stays (made again it flashed: Jun 5 Dec)
     draw(); save();
@@ -330,11 +330,12 @@
       SKILL = { herb: h, ore: o }; if (D) { if (!S.picked) S.on = []; render(); }
     }).catch(function () {});
   }
+  // (a few cheap ones are not the price: the same number as on the item's page and in the Auction house, 24 Dec)
   function prices() {
-    if (!window.wsRaw) return;
+    if (!window.wsRaw || !window.wsLevel) return;
     wsRaw().then(function (r) {
       if (!r || !r.items) return;
-      D.n.forEach(function (n) { var x = r.items[n[4]]; if (x && x[0]) PRICE[n[4]] = x[0]; });
+      D.n.forEach(function (n) { var x = r.items[n[4]]; if (x && x[0]) PRICE[n[4]] = wsLevel(n[4], r) || x[0]; });
       if (D) { var keepV = V; render(); V = keepV; draw(); }
     }).catch(function () {});
   }
