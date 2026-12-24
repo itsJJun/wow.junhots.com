@@ -42,6 +42,14 @@
   {
     "date": "2026-12-24",
     "kind": "new",
+    "title": "Level route: shorter routes for every race and class",
+    "text": "All 56 routes were worked out again with the XP the game lists for each quest. By our own estimate they now take about 95 hours to level 60, 11 hours less than before; the time and XP per kill in it are assumed. Skyborne now start with the quests of their own isle. A dungeon run without quests waits until you have the dungeon's level, and quests that only told you their goal in words now have a step for it. If you are halfway through a route, you keep your place. Download jj Guide again to get the new routes in game.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
     "title": "Best gear counts set bonuses",
     "text": "A set's bonus needs enough of its pieces on, so a list that looks at one slot at a time never found it. Now it takes the whole set where that is at least 1% better: healers at 20 get three pieces of Rotmender's Raiment for 10 Intellect, Shadow priests at 60 six of the Vestments of the Virtuous. With your game files one number says what all of it does for you, and the best single piece stands among the slot's other choices. jj Gear 0.2.70 does the same in the game, and Equip best puts the whole set on once you have it.",
     "link": "/item/?v=best&cl=priest&sp=holy&lv=20",
@@ -222,6 +230,14 @@
     "text": "44 quests named the wrong place for the person who gives or takes them: Lokhtos Darkbargainer was \"in Molten Core\" instead of Blackrock Depths, and Bodley was in whatever zone the quest was about. A giver inside a dungeon now has the dungeon's door on the map too. Item pages no longer list the makers' test monsters, or the same monster twice.",
     "link": "/quest/6645/",
     "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Level route: less running back for quests you skipped",
+    "text": "When quests behind you are still open, the page now compares whole trips and takes the shorter one. Each stop on that trip says Catch-up 1, 2, 3, in the order you go. The parts of a route show as equal tiles, and Coming up lists only stops where you still have something to do. If a new version of your route drops early quests, one line tells you which.",
+    "link": "/level-route/",
+    "linkText": "See your route"
   },
   {
     "date": "2026-12-23",
