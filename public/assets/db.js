@@ -465,6 +465,8 @@
       });
     });
   };
+  // Classic's Dungeon Set 2 pieces: Forever sells its own copies under other ids, so no line sends you after these
+  function oldSet2(c) { return c.x.id > 21993 && c.x.id < 22114; }
   // the sets your Best gear takes whole at your level (WSBEST.steps), by the pieces you don't wear yet: { item id: the set }. Such a piece can
   // lose on its own and win with the rest of its set, and jj Gear's tooltip says both (ns.SetCompare). Worked out once per game file, and only
   // when one of these items is a piece of a set whose bonus counts for you: the list needs every item's row
@@ -480,7 +482,7 @@
       Object.keys(WORN).forEach(function (k) { var w = WORN[k]; sc[k] = { w: w, sc: score(W, me, w.st, w.dps, w.sp, w.inv, +k === 17 ? 'off' : 'main', w.id) }; });
       var rows = WSBEST.pick({ B: { cl: me.cls, sp: me.spec, lv: me.lv, fa: myFac() || 'H', src: 55 }, W: W, G: r[0], IBY: r[1], GAME: file, SETS: W.sets, has: has });
       WSBEST.steps(rows, sc, { set: setw, sets: S, has: has });
-      (rows.sets || []).forEach(function (s) { s.places = r[0].p; if (s.up && s.left.length > 1) s.left.forEach(function (c) { out[c.x.id] = s; }); });
+      (rows.sets || []).forEach(function (s) { s.places = r[0].p; if (s.up && s.left.length > 1 && !s.left.some(oldSet2)) s.left.forEach(function (c) { out[c.x.id] = s; }); });
       return out;
     }).catch(function () { return {}; }));
   }
