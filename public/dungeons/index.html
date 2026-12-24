@@ -1143,6 +1143,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   $('dsel').onchange = function () { setDun(bySlug(this.value)); };
 
   // ---- one dungeon
+  // (the line is written again when your gear's upgrades are in: the click is the line's, not the button's, and "Worth a run now" keeps the words)
+  var NORT = 'Your route did not load. <button type="button" class="ws-lk" id="rtAgain">Try again</button>';
+  $('dans').addEventListener('click', function (e) { if (e.target.id === 'rtAgain') loadRoute(); });
   function draw() {
     if (!cur) return;
     drawPick();
@@ -1162,7 +1165,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var a = $('dans');
     if (ups.length) { a.className = 'wf-answer good'; a.innerHTML = '<span>' + ups.length + (ups.length === 1 ? ' upgrade' : ' upgrades') + ' for ' + esc(spec) + ': ' + ups.map(function (x) { return '<b class="q' + x[5] + '" data-item="' + x[0] + '" tabindex="0">' + esc(x[1]) + '</b>'; }).join(', ') + '.</span>'; }
     else if (r) { a.className = 'wf-answer'; a.innerHTML = '<span>No drop here beats the gear your route gives you by level ' + Math.floor(r.lv) + ' (' + esc(spec) + ').</span>'; }
-    else if (noRoute) { a.className = 'wf-answer'; a.innerHTML = '<span class="ws-none">Your route did not load. <button type="button" class="ws-lk" id="rtAgain">Try again</button></span>'; $('rtAgain').onclick = loadRoute; }
+    else if (noRoute) { a.className = 'wf-answer'; a.innerHTML = '<span class="ws-none">' + NORT + '</span>'; }
     else { a.className = 'wf-answer'; a.innerHTML = '<span>Not on your route' + (R && d.lv[0] >= 50 ? ': you reach level 60 before it' : '') + '. Drops that suit ' + esc(spec) + ' are not marked.</span>'; }
     ANS = { s: d.s, cls: a.className, html: a.innerHTML, ups: ups, lv: r ? Math.floor(r.lv) : 0 };
     // map + bosses
@@ -1214,7 +1217,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var later = ANS.ups.length && ANS.lv ? !more.length ? '' : ' By level ' + ANS.lv + ', ' + list(more, function (x) { return nm(x[0], x[1], x[5]); }) + (more.length === 1 ? ' still beats' : ' still beat') + ' your route\'s gear.' :
       ANS.lv ? ' By level ' + ANS.lv + ' your route\'s gear is better.' : '';
     a.className = 'wf-answer good';
-    a.innerHTML = '<span>Worth a run now: ' + now + '.' + later + '</span>';
+    a.innerHTML = '<span>Worth a run now: ' + now + '.' + later + '</span>' + (noRoute ? ' <span class="ws-none">' + NORT + '</span>' : '');
   }
   addEventListener('load', function () { wornUps(); });
   function hotRow(i) { var r = $('bosses').querySelectorAll('.boss'); for (var k = 0; k < r.length; k++) r[k].classList.toggle('hot', +r[k].dataset.b === i); }
