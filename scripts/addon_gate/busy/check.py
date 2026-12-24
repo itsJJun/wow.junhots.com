@@ -9,7 +9,8 @@ jj window at 130% (the kit's own slider, BIG):
   warrior, priest  the second evening of a level 60 with every quest done
 Each walk is played once more with the mouse put on everything that shows a tip (play.py's HOVER), for Lua errors only.
 Every window that a chat command or a button opens is opened once more on small screens in German and Russian (OPENED; the
-board, 24 Dec): "big" = higher or wider than the screen, so its title, its X or its lowest buttons can't be reached.
+board, 24 Dec): "big" = higher or wider than the screen, so its title, its X or its lowest buttons can't be reached;
+"wanders" = opened again before it stands still, it comes to rest somewhere else (kit 21).
 Fails when a jj window lies over another window or a piece of the game's screen, stands off the screen, cuts its words, two
 addons say the same words at once, or (new character, level 60) the addons send the player two ways; judge.py says what counts.
 
@@ -37,7 +38,7 @@ OPENED = [(size, loc) for size in ('1187x668', '1187x668@1.3', '1024x768@1.3') f
 WALKS = ('busy', 'orc', 'human', 'warrior', 'priest')
 GUIDES = ('JunhotsGuide', 'JunhotsTravel', 'JunhotsGear')
 WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut': 'words do not fit', 'twice': 'both say the same words at once',
-         'big': 'is bigger than the screen', 'lost': 'is gone while the Guide sends you somewhere'}
+         'big': 'is bigger than the screen', 'wanders': 'does not come back to its place (JunhotsKit under 22 does that)', 'lost': 'is gone while the Guide sends you somewhere'}
 
 
 # What was played once with the very same addons, gate and quest file is not played again: rel.sh starts the gate of three or four
@@ -137,6 +138,8 @@ class Played:
                 if o['off'] > 4:   # (under that only its thin edge)
                     self.found.setdefault(('big ' if max(wide, high) > 0 else 'off ') + win, {}).setdefault(LABELS[size], []).append(
                         ('opened', '%d x %d, %d off the screen' % (o['w'], o['h'], o['off'])))
+            for win, o in (d.get('wander') or {}).items():
+                self.found.setdefault('wanders ' + win, {}).setdefault(LABELS[size], []).append(('opened', '%s: %.0f px away' % (o['how'], o['off'])))
             faults = judge.faults(d) if d['moments'] else []
             always = {(k, n) for moment, k, n, _ in faults if moment.startswith('0 ')}
             dirty |= {tag + moment for moment, k, n, _ in faults if (k, n) not in always}

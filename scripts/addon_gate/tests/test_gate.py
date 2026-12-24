@@ -1322,6 +1322,8 @@ def busy_cases(root):
         '"TOPLEFT", ClassTrainerFrame, "TOPRIGHT", 0', f'"TOPRIGHT", ClassTrainerFrame, "TOPRIGHT", {x} / JunhotsKit.size').replace('f:SetPoint', 'f:SetScale(JunhotsKit.size); f:SetPoint', 1))
     opens = lambda w, h: (f'SLASH_JUNHOTSBMA1 = "/bma"\nSlashCmdList.JUNHOTSBMA = function(m) if m ~= "settings" then return end\n'
                           f'local f = CreateFrame("Frame", "JunhotsBmAWin", UIParent); f:SetSize({w}, {h}); f:SetClampedToScreen(true); f:SetPoint("CENTER")\n' + words('Hello') + 'end\n')
+    wander = lambda by: ('local f = CreateFrame("Frame", "JunhotsBmAWin", UIParent); f:SetSize(200, 100); f:SetPoint("CENTER"); f:Hide()\n' + words('Hello')
+                         + f'JunhotsKit = {{ sizedFrames = {{ f }} }}; f.Open = function(s) s:Show(); local _, _, _, x, y = s:GetPoint(1); s:SetPoint("CENTER", UIParent, "CENTER", x, y - {by}) end; f.Close = f.Hide\n')
     over = 'over ClassTrainerFrame JunhotsBmAWin'
     sys.path.insert(0, os.path.dirname(HERE))
     from busy import judge as BJ
@@ -1356,6 +1358,9 @@ def busy_cases(root):
         ('bm_tall_fits', opens(400, 640), '', '', None),
         ('bm_tall_130', 'JunhotsKit = { size = 1, SetSize = function(v) JunhotsKit.size = v end }\n' + opens(400, 560).replace('f:SetPoint', 'f:SetScale(JunhotsKit.size); f:SetPoint'),
          '', '', '1080p at 115% with windows at 130%: opened (520 x 728, 60 off the screen)'),
+        # (kit 21: opened again while it still opens, a window came to rest a little lower each time)
+        ('bm_wanders', wander(1), '', '', '[wanders JunhotsBmAWin]'),
+        ('bm_wanders_not', wander(0), '', '', None),
         ('bm_error', 'local e = CreateFrame("Frame"); e:RegisterEvent("MAIL_SHOW"); e:SetScript("OnEvent", function() if GetNumGuildMembersNo.x then end end)\n', '', '', 'busy moments: LUA MAIL_SHOW JunhotsBmA'),
         # what the game paints only at 35% health or less (24 Dec, jj Guide 0.3.168: a curve turns the hidden health into its alpha)
         ('bm_low_health', at('JunhotsBmA', 'PLAYER_REGEN_DISABLED', 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90); f:SetAlpha(0)\n' + words('Drink')
