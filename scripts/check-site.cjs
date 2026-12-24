@@ -6135,6 +6135,13 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   {
     const p = 'talent-planner/', pg = await newPage();
     await pg.goto(BASE + p + '#warlock-0-60-0', { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    // every talent of every class can be taken: enough points above it, and what it needs can be taken before it (24 Dec: two pairs waited for each other)
+    const shut = await pg.evaluate(() => { const bad = []; let n = 0; for (const c of DATA.classes) { const all = c.tabs.flatMap(t => t.nodes), got = new Set(); let more = true;
+      while (more) { more = false; for (const t of c.tabs) for (const x of t.nodes) if (!got.has(x.id) && t.nodes.reduce((a, y) => a + (y.r < x.r && got.has(y.id) ? y.max : 0), 0) >= x.need && x.pre.every(q => got.has(q) || !all.some(y => y.id === q))) { got.add(x.id); more = true; } }
+      n += all.length; all.forEach(x => got.has(x.id) || bad.push(c.name + ' ' + x.n)); } return { n, bad }; });
+    shut.n > 400 && !shut.bad.length ? ok('talents', '/' + p, 'all ' + shut.n + ' talents can be taken') : fail('talents', '/' + p, 'can never be taken: ' + shut.bad.join(', '));
+    { const p3 = await newPage(); await p3.goto(BASE + p + '#druid-50002-60-0-o0000044', { waitUntil: 'load' }); await p3.waitForTimeout(800); const l = await p3.evaluate(() => document.getElementById('order').innerText.replace(/\s+/g, ' '));
+      /Starlight Wrath 1.5\/5/.test(l) && /Nature's Majesty 1.2\/2/.test(l) ? ok('talents', '/' + p, 'a link with a talent that waited for one below it keeps its points') : fail('talents', '/' + p, 'the link lost points: ' + l.slice(0, 200)); await p3.context().close(); }
     const can = () => pg.$$eval('.t.can', a => a.map(x => x.dataset.n));
     const c1 = await can(); for (const id of [c1[1], c1[0], c1[1]]) if (id) await pg.click(`.t[data-n="${id}"]`);
     const ord = () => pg.evaluate(() => [...document.querySelectorAll('#order li')].map(li => li.querySelector('.lv').textContent + ' ' + li.querySelector('b').textContent));
