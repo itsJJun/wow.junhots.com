@@ -684,6 +684,7 @@ html.ws-site:has(#minibar.show) .wf-top { display: none !important; }   /* one T
 /* too long for its card: the source is cut first, then the slot; "From level 37" and the marks always stay (designer 22 Dec) */
 html.ws-site .trow .sub { display: flex !important; flex-wrap: nowrap; gap: 0; white-space: nowrap; overflow: hidden; }
 html.ws-site .trow .sub > * { flex: none; } html.ws-site .trow .sub > .slw { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 1px; }
+@media (max-width: 380px) { html.ws-site .trow .sub.two:has(.wn) > .slw, html.ws-site .trow .sub.two:has(.wn) > .srw { display: none; } }   /* (two weapons on the smallest phones: "We…") */
 html.ws-site .trow .sub > .srw { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
 html.ws-site .trow .sub > .srw.gone { display: none; }   /* (no room for all of it: its icon says the source; fitSrc on the page) */
 html.ws-site .trow .sub .tg { font-size: 0 !important; padding: 0 !important; width: 13px; height: 13px; line-height: 13px !important; display: inline-block !important; text-align: center; vertical-align: -2px; margin-left: 4px; border-radius: 50%; }

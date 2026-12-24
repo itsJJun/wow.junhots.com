@@ -2,6 +2,18 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Quests in Stratholme, Dire Maul, Blackrock Spire and Scarlet Monastery name the right part and door",
+    "text": "Proof of Life sent you to the main gate of Stratholme, but Ysida Harmon stands behind the other one. Every person, monster and thing of a quest in these four dungeons now says which part it is in, and the door shown is the one to take. Where a quest needs both gates of Stratholme, such as The Medallion of Faith, each step says its own."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Small phones show whole names",
+    "text": "The search, the line under a page's title, the macro names and the quests of a dungeon were cut off on a phone. They go on to a second line now."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Three new trinkets show how to make them; bosses in the right part of a dungeon",
     "text": "Frozen, Molten and Dormant Heart of the Mountain are new in Forever, and nothing here said how to get them. Each has its recipe page now: Enchanting 265, what it takes and which boss of Blackrock Spire drops the formula. Best gear and Gear upgrades put Mor Grayhoof in Lower Blackrock Spire, not Upper, and name the part of the dungeon for ten more bosses, such as Balnazzar in Stratholme: Living."
   },
