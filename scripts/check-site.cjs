@@ -4,6 +4,7 @@
 //   node scripts/check-site.cjs            serves public/ itself and checks it
 //   BASE=https://wow.junhots.com/ node scripts/check-site.cjs   checks a running site instead
 // Checks (each one is a bug Jun hit):
+//   address  the site's address is set once, in site.json: jobs, the Worker's route and every built page agree (23 Dec)
 //   errors   every page opens with no script errors and no missing file (pictures in its styles too)
 //   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec x2):
 //            on EVERY page with the menu: close it, reopen it with the button, Pick WTF folder (3 times, newer files each
@@ -150,13 +151,13 @@ const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.d
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
 // a level 15 Orc with Ragefire Chasm quests: one done, one in the log, one ready to hand in (Dungeons "Ready?", 5 Dec)
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
-// wearing Robe of Evocation and Subterranean Cape (Ragefire Chasm drops), nothing on the wrists or in the hands
-fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
+// wearing a plain Aboriginal Robe and Subterranean Cape (a Ragefire Chasm drop), nothing on the wrists or in the hands
+fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14120,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n` +
   // your loot log (Gear Snapshot 1.9+): Bazzalan looted 4 times, Satyrskin Cloak seen twice, Linen Cloth (white) and a cape off another boss's list
-  // bags (Gear Snapshot 1.7+): Satyrskin Cloak (an upgrade) already in this character's bags, Chasm Walkers and Crystalline
+  // bags (Gear Snapshot 1.7+): Robe of Evocation (an upgrade whatever the scores: every stat of a robe with none) and Satyrskin Cloak already in this character's bags, Chasm Walkers and Crystalline
   // Cuffs (soulbound: an upgrade an alt can't pass over, so it stays "for you") in an alt's bank
-  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[273005] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[273007] = 1,\n[14148] = 1,\n},\n},\n},\n},\n` +
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[273005] = 1,\n[14150] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[273007] = 1,\n[14148] = 1,\n},\n},\n},\n},\n` +
   `["loot"] = {\n["m"] = {\n[11519] = {\n["n"] = 4,\n["c"] = 120,\n["i"] = {\n[273005] = 2,\n[2589] = 3,\n[14149] = 1,\n},\n},\n},\n},\n}\n`);
 // a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
@@ -354,6 +355,30 @@ print(json.dumps([
     const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
     JSON.stringify(JSON.parse(got)) === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
+  }
+
+  // ---- address: the site's address is set once, in site.json (23 Dec), so a move to another address is a small change ----
+  // Scripts and jobs read it there; the Worker's route and every address in the built pages must be the same one.
+  {
+    console.log('address: set once, in site.json');
+    const REPO = path.join(ROOT, '..'), read = f => fs.readFileSync(path.join(REPO, f), 'utf8'), bad = [];
+    const site = JSON.parse(read('site.json')).url, host = new URL(site).host;
+    if (site !== 'https://' + host) bad.push('site.json: want https://<host> and nothing after it, got ' + site);
+    if (!read('wrangler.jsonc').includes('{ "pattern": "' + host + '", "custom_domain": true }')) bad.push('wrangler.jsonc: no route for ' + host);
+    // code and jobs: no address of ours typed in (whole-line comments may name it)
+    const walkA = d => fs.readdirSync(path.join(REPO, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkA(d + '/' + e.name) : /\.(js|cjs|mjs|py|yml)$/.test(e.name) ? [d + '/' + e.name] : []);
+    const typed = new RegExp('https?://' + host.replace(/\./g, '\\.') + '(?![\\w.-])');
+    for (const f of [...walkA('src'), ...walkA('scripts'), ...walkA('.github/workflows')])
+      read(f).split('\n').forEach((l, i) => { if (typed.test(l) && !/^\s*(#|\/\/|\*)/.test(l)) bad.push(f + ':' + (i + 1) + ': the address is typed in, read site.json instead'); });
+    // the built pages: canonical and link preview addresses, the page list, robots.txt
+    let n = 0;
+    const own = (f, got) => { n++; if (got !== site && !got.startsWith(site + '/')) bad.push(f + ': ' + got + ' is not on ' + site); };
+    const pages = fs.readdirSync(ROOT, { withFileTypes: true }).filter(e => e.isDirectory() && fs.existsSync(path.join(ROOT, e.name, 'index.html'))).map(e => e.name + '/index.html').concat('index.html');
+    for (const f of pages) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/<link rel="canonical" href="([^"]*)"|<meta property="og:(?:url|image)" content="([^"]*)"/g)) own('public/' + f, m[1] || m[2]);
+    for (const m of read('public/sitemap.xml').matchAll(/<loc>([^<]*)</g)) own('public/sitemap.xml', m[1]);
+    const sm = /^Sitemap: (.*)$/m.exec(read('public/robots.txt')); own('public/robots.txt', sm ? sm[1] : '(no Sitemap line)');
+    if (n < 1000) bad.push('only ' + n + ' addresses found in the pages and the page list');
+    bad.length ? fail('address', 'whole site', bad.length + ' wrong: ' + bad.slice(0, 8).join('; ')) : ok('address', 'whole site', n + ' addresses in the pages, all on ' + site);
   }
 
   // ---- brand: the site is jjWoW and the addons are "jj X" (Jun 21 Dec: "jjWoW", to match jjPoE2 and jjTrader) ----
@@ -1748,8 +1773,8 @@ print(json.dumps([
     const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance (Dungeon Journal)'));
     console.log('    worn marks: ' + JSON.stringify(wu));
     // the file wears a two-hand staff: one-handers are scored against it (weapons are one slot), never as an "empty slot" (board, 5 Dec)
-    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Satyrskin Cloak'] === '▲ equip it' && cls === 'Warlock' && pc &&
-      /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
+    !wu['Subterranean Cape'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Robe of Evocation'] === '▲ equip it' && cls === 'Warlock' && pc &&
+      /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+(?: your route's gear is better|, Robe of Evocation still beats your route's gear)\.$/.test(line) && !/wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
     // one count tag per boss head and per drop (board 5 Dec): never the route's green "upgrade" beside the gold "▲ for you"
     {
@@ -1767,7 +1792,7 @@ print(json.dumps([
       : fail('dungeon', '/dungeons/#ragefire-chasm', 'your kills: ' + JSON.stringify(yo).slice(0, 500));
     // what you already have, one quiet word on the slot line (FDJ "you have it", board 5 Dec): worn, your bags, an alt
     const hv = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.sl .hv') || {}).textContent || ''])));
-    hv['Robe of Evocation'] === '✓ you wear it' && hv['Subterranean Cape'] === '✓ you wear it' && hv['Satyrskin Cloak'] === '✓ in your bags' && hv['Chasm Walkers'] === '✓ on Altchar' && hv['Crystalline Cuffs'] === '✓ on Altchar' &&
+    hv['Robe of Evocation'] === '✓ in your bags' && hv['Subterranean Cape'] === '✓ you wear it' && hv['Satyrskin Cloak'] === '✓ in your bags' && hv['Chasm Walkers'] === '✓ on Altchar' && hv['Crystalline Cuffs'] === '✓ on Altchar' &&
       Object.entries(hv).filter(([, v]) => v).length === 5
       && !yo.find(b => b.n === 'Bazzalan').up && yo.find(b => b.n === 'Taragaman the Hungerer').up === '▲ 1 for you'
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'loot you have: worn, in your bags, on an alt; an upgrade in your bags says "equip it" and isn\'t counted on the boss') : fail('dungeon', '/dungeons/#ragefire-chasm', 'you have it: ' + JSON.stringify(hv));
@@ -2818,6 +2843,10 @@ print(json.dumps([
     eq('new post', [v.days.map(x => x.d), v.cls.Hunter[0], v.cls.Warlock[0]], [['2027-01-02', '2026-12-31'], '2026-12-31', '2027-01-02']);
     eq('news list', N.findPost('<a href="/news/30/hotfixes-january-2-2027"><a href="/news/20/wow-forever-hotfixes-january-2-2027"><a href="/news/40/wow-forever-raids-now-live"><a href="/en-us/news/10/wow-forever-hotfixes-december-1-2026">'), 'https://worldofwarcraft.blizzard.com/en-us/news/20');
     bad.length ? fail('notes', 'src/notes.js', bad.join(' | ')) : ok('notes', 'src/notes.js', 'days, areas, names and counts right; a page that looks wrong is refused; a new post keeps the days before it');
+    // a picture for every name (23 Dec, Jun: "can we have icon indicator there as well"): all areas Blizzard used so far have their own, a new one gets the note
+    { const A = ['Quests', 'Items', 'Dungeons', 'Dungeons and Raids', 'Professions', 'Enemies and NPCs', 'Player versus Player', 'Races', 'Camping', 'World', 'User Interface', 'Items and Spells', 'Enemies', 'Stranglethorn Fishing Extravaganza', 'Spells', 'Mounts', 'Holidays', 'Riding', 'Rewards', 'Races and Reputations', 'NPCs', 'Legacy System', 'Customer Support'];
+      const all = A.concat(N.CLASSES), none = N.iconOf('Something new'), gone = all.concat('Something new').filter(a => !fs.existsSync(path.join(ROOT, N.iconOf(a)))), plain = all.filter(a => N.iconOf(a) === none);
+      gone.length || plain.length ? fail('notes', 'src/notes.js', `no picture for ${gone.concat(plain).join(', ')}`) : ok('notes', 'src/notes.js', `${all.length} names have their own icon, a new one gets the note`); }
     const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), kept = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'notes.json'), 'utf8'));
     !/ws-latest|Latest updates/.test(home) && home.includes(kept.html) && kept.html === N.renderNotes(kept.notes) ? ok('notes', '/', 'built with the newest saved notes, no website updates on Home')
       : fail('notes', '/', 'Home does not carry public/data/notes.json as src/notes.js draws it (run scripts/notes_snapshot.mjs, then build_site.py), or our own updates are back');
@@ -2841,8 +2870,8 @@ print(json.dumps([
       const cls = hu.rows[0] === 'Hunter 31 Dec: Fixed: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
       // everything lines up: every name at one edge, every date at one (desktop), every text at one, "Earlier" in the name column; a text cut on a phone ends at a word
       const line = await pg.evaluate(() => { const L = q => [...new Set([...document.querySelectorAll('.ws-pn ' + q)].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().left)))];
-        return { nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
-      const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.h[0] === line.nm[0] && (w < 600 || line.a === line.tx[0]) && !line.cut;
+        return { ic: L('.ws-pnr img'), no: [...document.querySelectorAll('.ws-pnr')].filter(e => !e.querySelector('img')).length, nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
+      const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.ic.length === 1 && !line.no && line.h[0] === line.ic[0] && line.nm[0] === line.ic[0] + 40 && (w < 600 || line.a === line.tx[0]) && !line.cut;
       // not read for days: Home says when it was
       read = '2026-01-05'; await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /last read 5 Jan$/.test(document.querySelector('.ws-pnh span').textContent)), 5000);
       const stale = (await see()).head;
@@ -4802,13 +4831,14 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
         return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
           left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          names: ['.ws-pn', '.ws-now'].map(x => L([...q(x).querySelectorAll('.ws-pnr b, .ws-nr b')].find(e => e.offsetWidth)) - L(q(x))),   // (both lists' names start equally far in, on phones too)
           beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}; for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = (y[k] || 0) + 1; } return new Set(Object.values(y)).size; }),
           cut: [...document.querySelectorAll('.ws-tc b, .ws-tc small, .ws-tc em, .ws-pnr b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), title: q('.ws-h').textContent, chg: !!q('.ws-lead .ws-chg') }; });
       const same = v => v.every(x => Math.abs(x - v[0]) <= 1);
       s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
         ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
       // beside each other: both lists start and end together, on the cards' lines; ten cards are five a row only where the words fit
-      same([a.top, ...a.left]) && same(a.right) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
+      same([a.top, ...a.left]) && same(a.right) && same(a.names) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
         ? ok('alive', '/', `${w}px: title, columns and cards share their edges, both headings one height, full rows, no cut words`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
       if (w === 1280) {
         await pg.click('.ws-lead .ws-chg'); const b = await pg.evaluate(() => [document.querySelector('.ws-h').textContent, (document.querySelector('.ws-pick:not([hidden]) [data-l]') || {}).value, !!document.querySelector('.ws-chg')]);
@@ -4865,6 +4895,64 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     s1.equals(s2) ? ok('alive', '/', 'reduced motion: the page and the character stand still') : fail('alive', '/', 'reduced motion: something still moves');
     pg.errs.length || pg.missing.length ? fail('alive', '/', pg.errs.concat(pg.missing).join(' | ')) : ok('alive', '/', 'no script errors, no missing files');
     await pg.context().close();
+
+    // nothing of the character is ever cut off (23 Dec, Jun: "the model kinda cuts off", a male orc's scythe): every body with the
+    // two longest weapons turned all the way round, and through every emote; read from the drawn picture, on a clock of our own
+    {
+      const run = async (rs, item, moves, [w, h, col]) => { const q = await newPage(); await q.setViewportSize({ width: 700, height: 600 });
+        await q.addInitScript(() => { let T = 1000, k = []; performance.now = () => T; window.requestAnimationFrame = f => k.push(f); window.__step = ms => { T += ms; const x = k; k = []; x.forEach(f => f(T)); }; });
+        await q.route('**/blank-c3', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><script src="/assets/char/char3d.js"></script>' }));
+        await q.goto(BASE + 'blank-c3', { waitUntil: 'load' });
+        const r = await q.evaluate(async ([rs, item, moves, w, h, col]) => {
+          const box = document.createElement('div'), cv = document.createElement('canvas'); box.style.cssText = `width:${col / 2}px;height:${h / 2}px;margin-left:100px`; cv.style.cssText = `display:block;width:${w / 2}px;height:${h / 2}px;margin-left:${(col - w) / 4}px`; box.append(cv); document.body.append(box);
+          const c = window.WFChar3D.mount(cv, '/assets/char/'); if (!c) return { no: 1 };
+          c.set({ race: +rs.split('-')[0], sex: +rs.split('-')[1], gear: [{ item: 9850 }, { item, slot: 'main' }] }); c.live({ head: () => 0.045 });
+          for (let i = 0; i < 400 && !c.ready(); i++) await new Promise(r => setTimeout(r, 25));
+          const t = document.createElement('canvas'), x = t.getContext('2d', { willReadFrequently: true }), out = { cut: {}, col: 0, body: 0 };
+          const look = (tag, side) => { const W = t.width = cv.width, H = t.height = cv.height; x.drawImage(cv, 0, 0); const d = x.getImageData(0, 0, W, H).data; let l = W, r = 0, a = H, b = 0;
+            for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 40) { const X = n % W, Y = (n / W) | 0; if (X < l) l = X; if (X > r) r = X; if (Y < a) a = Y; if (Y > b) b = Y; }
+            if (!l || !a || r >= W - 1 || b >= H - 1 || b < a) out.cut[tag] = (out.cut[tag] || 0) + 1; if (side && (l < (w - col) / 4 - 2 || r > (w + col) / 4 + 2)) out.col++; };
+          __step(16); __step(16); const v = n => parseFloat(cv.style.getPropertyValue(n)); out.body = Math.round(2 * (v('--fy') - v('--by')));
+          for (let i = 0; i < 12; i++) { c.setYaw(i * Math.PI / 6); __step(100); look('turned', true); } c.setYaw(0.25);
+          for (const e of moves) { const p = c.play(e); if (!await p) { out.cut[e + ' did not play'] = 1; continue; } __step(16); for (let i = 0; i < 45; i++) { __step(90); look(e); } }
+          return out;
+        }, [rs, item, moves, w, h, col]).catch(e => ({ err: e.message.slice(0, 80) }));
+        await q.context().close(); return r; };
+      const bodies = fs.readdirSync(path.join(ROOT, 'assets', 'char', 'b')).filter(f => /^\d+-\d\.json$/.test(f)).map(f => f.slice(0, -5)), jobs = [], bad = [], small = [];
+      for (const b of bodies) { jobs.push([b, 20536, [], [597, 522, 397]], [b, 11809, [], [359, 522, 311]]); }   // (a big window, a small one)
+      for (const b of ['2-0', '7-0', '6-0', '4-0']) jobs.push([b, 20536, ['wave', 'cheer', 'flex', 'laugh', 'roar', 'salute', 'dance'], [597, 522, 397]]);
+      jobs.push(['4-1', 20536, ['cheer'], [271, 522, 223]], ['2-0', 11809, ['cheer', 'dance'], [597, 522, 397]], ['2-0', 20536, ['cheer', 'dance'], [390, 350, 390]]);
+      const n = jobs.length;
+      await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const j = jobs.shift(), r = await run(...j); if (r.no || r.err || r.col || Object.keys(r.cut).length) bad.push(j[0] + ' with ' + j[1] + ', ' + j[3][0] + 'px: ' + JSON.stringify(r)); else if (r.body < 35) small.push(j[0] + ' ' + r.body + '%'); } }));
+      !bad.length && !small.length ? ok('alive', 'char3d.js', `${n} looks: the longest weapons stay in the picture on all ${bodies.length} bodies, turned all the way round and through every emote`)
+        : fail('alive', 'char3d.js', 'the character is cut off or too small: ' + bad.slice(0, 4).concat(small).join(' | '));
+      // and the picture itself lies on the page: not above its top edge, not under the side panel, and the character clear of the title
+      const M0 = path.join(TMP, 'alive0', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(M0)); fs.writeFileSync(M0, fs.readFileSync(AL, 'utf8').replace('["sex"] = 3,\n', ''));
+      pg = await open(1905, 1000); await pg.goto(BASE, { waitUntil: 'load' }); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), M0); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape');
+      const off = [];
+      for (const w of [2560, 1905, 1440, 1280, 1001, 1000, 390, 320]) { await pg.setViewportSize({ width: w, height: 900 }); await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForTimeout(200);
+        const g = await pg.evaluate(() => { const R = q => document.querySelector(q).getBoundingClientRect(), c = R('.ws-top-char canvas'), b = R('.ws-top-char'), s = document.querySelector('.ws-side'), side = s && s.getClientRects().length && getComputedStyle(s).visibility !== 'hidden' ? R('.ws-side').right : 0; return { top: c.top, l: c.left - Math.max(0, side), r: innerWidth - c.right, col: b.right - R('.ws-h').left }; });
+        if (g.top < -0.5 || g.l < -0.5 || g.r < -0.5 || (w > 1000 && g.col > 0)) off.push(w + 'px ' + JSON.stringify(g)); }
+      off.length ? fail('alive', '/', 'the character\'s picture is partly off the page: ' + off.join(' | ')) : ok('alive', '/', 'the character\'s picture lies whole on the page, 320 to 2560 px');
+      // a file from before jj Snapshot 1.20 doesn't say which body you have (23 Dec, Jun saw a male orc): the page says so and helps; a newer file takes that away
+      const tag = () => pg.evaluate(() => document.querySelector('.ws-tag').innerText);
+      await until(pg, async () => /^Not how you look/.test(await tag())); const t0 = await tag(); await pg.locator('.ws-tag a').click(); const pop = await pg.evaluate(() => !document.querySelector('#wsPop').hidden);
+      await pg.keyboard.press('Escape'); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), AL);
+      await until(pg, async () => /^Drag to turn/.test(await tag())); const t1 = await tag();
+      /^Not how you look\? Load your game files again$/.test(t0) && pop && /^Drag to turn/.test(t1) ? ok('alive', '/', 'an old file without your body type says so, one click to load again') : fail('alive', '/', 'old file: ' + JSON.stringify({ t0, pop, t1 }));
+      await pg.context().close();
+      // a linked folder with a newer file: the wrong character of the old file is never drawn
+      pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(1000); const drawn = []; pg.on('request', r => { const m = /\/char\/b\/(\d+-\d)\.json/.exec(r.url()); if (m) drawn.push(m[1]); });
+      await pg.evaluate(async ([o, n]) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('WTF', { create: true }); let d = root; for (const x of ['Account', 'TEST', 'Realm', 'Testchar', 'SavedVariables']) d = await d.getDirectoryHandle(x, { create: true });
+        const w = await (await d.getFileHandle('GearSnapshot.lua', { create: true })).createWritable(); await w.write(n); await w.close();
+        await new Promise((res, rej) => { const r = indexedDB.open('ws-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'key' }); r.onsuccess = () => { const u = new TextEncoder().encode(o), t = r.result.transaction('files', 'readwrite'), f = t.objectStore('files');
+          f.put({ key: 'dir', handle: root, name: 'WTF' }); f.put({ key: 'snap', name: 'GearSnapshot.lua', at: 1, mod: 1, size: u.length, data: u.buffer }); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; }; });
+        localStorage.setItem('ws.dir', 'WTF'); localStorage.setItem('ws.files', JSON.stringify({ snap: { name: 'GearSnapshot.lua', at: 1, mod: 1, size: o.length } })); }, [fs.readFileSync(M0, 'utf8'), fs.readFileSync(AL, 'utf8')]);
+      await pg.reload({ waitUntil: 'load' }); await until(pg, async () => drawn.length > 0, 12000); await pg.waitForTimeout(800);
+      drawn.join() === '2-1' ? ok('alive', '/', 'a linked folder with a newer file: only the right character shows') : fail('alive', '/', 'linked folder: bodies drawn ' + (drawn.join() || 'none') + ', not only 2-1');
+      await pg.context().close();
+    }
   }
 
   // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's leveling tiles in one strip (8 Dec, Jun) ----
@@ -6252,7 +6340,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   // with the partner in your bags named; without one the words say "On its own". Same rule as jj Gear (ns.Compare) ----
   {
     console.log('hands: a pair of weapons against a two-hander, the same on every page');
-    const SOUL = [249393, 'Soulstaff'], DAG = [273053, 'Tendonscraper Dagger'], GAZE = [273027, "Raptor's Gaze"], CLAY = [2877, 'Combatant Claymore'], REAV = [6692, 'Pronged Reaver'], FIST = [7687, "Ironspine's Fist"], SWI = [6691, 'Swinetusk Shank'];
+    const SOUL = [9527, 'Spellshifter Rod']   /* (between the dagger alone and dagger with orb, wide of both) */, DAG = [273053, 'Tendonscraper Dagger'], GAZE = [273027, "Raptor's Gaze"], CLAY = [2877, 'Combatant Claymore'], REAV = [6692, 'Pronged Reaver'], FIST = [7687, "Ironspine's Fist"], SWI = [6691, 'Swinetusk Shank'];
     const file = (n, cls, spec, gear, own, rolled) => {
       const f = OWNF('h' + n); let t = `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "${cls}",\n["race"] = "${cls === 'PALADIN' ? 'Human' : 'Orc'}",\n["spec"] = "${spec}",\n["time"] = 1795400000,\n["gear"] = {\n` +
         Object.entries(gear).map(([k, v]) => `[${k}] = {\n["id"] = ${v[0]},\n["name"] = "${v[1]}",\n},\n`).join('') + `},\n}\n`;
@@ -6265,8 +6353,8 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
       DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
     const cases = [
-      ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
-      ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Soulstaff$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Soulstaff$/],
+      ['no partner in the bags', NONE, DAG, /^On its own: worse than Spellshifter Rod \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Spellshifter Rod\.$/],
+      ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Spellshifter Rod$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Spellshifter Rod$/],
       ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
@@ -6371,9 +6459,9 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     // one tick, "The best", the pick is the first of its other choices and says so; a two-hander that beats the pair is one row,
     // a pair that beats a two-hander keeps its two rows; a level behind you shows what was best then
     {
-      const AM = [12109, 'Azure Moon Amice'], BOM = [17045, 'Blood of the Martyr'], WS = [20556, 'Wildstaff'], GF = [281587, 'Greatflank Flayer'], CIC = [279908, 'Crystal-Infused Cleaver'], TR = [273800, "Thomas's Ring"];
+      const PH = [275021, 'Prisoner Handwraps']   /* (a level 44 quest's reward, far over any level 30 pick) */, BOM = [17045, 'Blood of the Martyr'], WS = [20556, 'Wildstaff'], GF = [281587, 'Greatflank Flayer'], CIC = [279908, 'Crystal-Infused Cleaver'], TR = [273800, "Thomas's Ring"];
       const list = () => pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s), t = q('td.you [title]'), a = q('.hd-balt a'); return { slot: q('td.sl').textContent, name: (q('.hd-la span') || {}).textContent || '', you: q('td.you') ? q('td.you').innerText.trim() : '', ticks: r.querySelectorAll('.hq-tick').length, tip: t ? t.title : '', pick: ((/better for you than the list's pick, (.*) \(\d+% as good\)/.exec(t ? t.title : '') || [])[1]) || '', alt: a ? a.getAttribute('aria-label') : '', said: a ? (q('.hd-balt .hq-card small') || {}).textContent : '', lv: +(q('td.lv') || {}).textContent || 0 }; }));
-      for (const [what, f, want, gone] of [['a two-hander, a ring and shoulders', file('k1', 'WARLOCK', 'demonology', { 3: AM, 11: BOM, 16: WS }), [['Shoulder', AM], ['Finger', BOM], ['Two-hand', WS]], /^(Main|Off) hand$/], ['two weapons and a ring', file('k2', 'WARRIOR', 'fury', { 16: GF, 17: CIC, 12: TR }), [['Main hand', GF], ['Off hand', CIC], ['Finger', TR]], /^Two-hand$/]]) {
+      for (const [what, f, want, gone] of [['a two-hander, a ring and gloves', file('k1', 'WARLOCK', 'demonology', { 10: PH, 11: BOM, 16: WS }), [['Hands', PH], ['Finger', BOM], ['Two-hand', WS]], /^(Main|Off) hand$/], ['two weapons and a ring', file('k2', 'WARRIOR', 'fury', { 16: GF, 17: CIC, 12: TR }), [['Main hand', GF], ['Off hand', CIC], ['Finger', TR]], /^Two-hand$/]]) {
         await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let l = [];
         // (with a pick the simulator chose for more than its points the hover and the first choice name it, else the next best stands there: under 100% of yours)
         // (two weapons of yours stand in the hands they do most in)
@@ -6406,7 +6494,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const t = await corp(); re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`);
     }
     const rare = () => pg.evaluate(() => { const l = [...document.querySelectorAll('.rr-r.on .rr-loot a')].find(a => /Kobold Firestarter/.test(a.textContent)), u = l && l.closest('li, .rr-loot > *').querySelector('.rr-up'); return [document.querySelectorAll('.rr-upm').length, l ? (u ? u.textContent + ' | ' + u.title : '') : 'no such loot']; });
-    for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI]), /^▲ (\+\d+%|big upgrade) \| With your Swinetusk Shank: how much better the two are than the two-hander you hold$/]]) {
+    for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: [249393, 'Soulstaff'] }, [SWI]), /^▲ (\+\d+%|big upgrade) \| With your Swinetusk Shank: how much better the two are than the two-hander you hold$/]]) {
       await pg.goto(BASE + 'rares/?z=1441&r=14427', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => { const r = await rare(); return r[0] > 0 && re.test(r[1]); }, 10000);
       const r = await rare(); r[0] > 0 && re.test(r[1]) ? ok('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: "${r[1]}"`) : fail('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: ${JSON.stringify(r)}`);
     }
@@ -6415,7 +6503,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await load(pg, BOTH);
       const card = () => pg.evaluate(() => (/Tendonscraper Dagger \+ Raptor's Gaze.*?\+(\d+)%free/.exec(((document.querySelector('#slot-twohand') || {}).innerText || '').replace(/\s+/g, ' ').replace(/ free/g, 'free')) || [])[1]);
       await until(pg, async () => (await card()) === String(pairGain), 10000); const c = await card();   // (the item page's number, so new scoring numbers change both)
-      pairGain > 0 && c === String(pairGain) ? ok('hands', '/gear-upgrades/', `Tendonscraper Dagger + Raptor's Gaze: one card, +${c}% over Soulstaff, as on the item page`) : fail('hands', '/gear-upgrades/', `pair card gain: ${c}, item page +${pairGain}`);
+      pairGain > 0 && c === String(pairGain) ? ok('hands', '/gear-upgrades/', `Tendonscraper Dagger + Raptor's Gaze: one card, +${c}% over Spellshifter Rod, as on the item page`) : fail('hands', '/gear-upgrades/', `pair card gain: ${c}, item page +${pairGain}`);
     }
     pg.errs.length ? fail('hands', '/item/', pg.errs.join(' | ')) : ok('hands', '/item/', 'no script errors');
     await pg.context().close();

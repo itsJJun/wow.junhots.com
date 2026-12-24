@@ -37,6 +37,7 @@ def bracket(sw, L):
     return sw['b'][-1][1]
 def score(it, w, hand='main'):   # the site's page.js score() shape
     s = sum(v * w.get(k, 0) for k, v in (it.get('st') or {}).items())
+    if hand != 'off' or it['v'] not in RANGED_V: s += (w.get('fo' if hand == 'off' else 'fx') or {}).get(str(it['i']), 0)   # (its effect: effects.py)
     if it.get('w'):
         dps, spd = it['w'][:2]; ranged = it['v'] in RANGED_V
         if hand == 'off':
@@ -90,6 +91,9 @@ def picks(pool, w, C):
     if two and '2h' in C['wsets']: sets.append(([(gen.MH, two, '2h')], score(two, w)))
     if mh and 'dual' in C['wsets']:
         oh = best(lambda x: melee(x) and x['v'] in (13, 22) and x['i'] != mh['i'], 'off')
+        # (the best one does its most in the off hand at times, as the whelp of Dragon's Call does: the same two hands as Best.lua's)
+        alt = mh['v'] == 13 and best(lambda x: melee(x) and x['v'] in (13, 21) and x['i'] != mh['i'])
+        if alt and score(alt, w) + score(mh, w, 'off') > score(mh, w) + (score(oh, w, 'off') if oh else 0) + 1e-9: mh, oh = alt, mh
         if oh: sets.append(([(gen.MH, mh, '1h'), (gen.OH, oh, '1h')], score(mh, w) + score(oh, w, 'off')))
     if mh and 'shield' in C['wsets']:
         sh = best(lambda x: x['c'] == 4 and x['s'] == 6)
@@ -134,8 +138,10 @@ def judge(C, L, chosen):
         if slot == 'wand': wand = x['w'][0]; slot = None
         if slot is None:
             for k, v in st.items(): g[k] = g.get(k, 0) + v
-        else: wpn[slot] = (x['i'], st, kind)
-    g = {k: (round(v * 2) / 2 if k in gen.PSEUDO else round(v)) for k, v in g.items() if k in gen.STAT or k in gen.PSEUDO}
+        else:
+            if 'hp5' in st: g['hp5'] = g.get('hp5', 0) + st.pop('hp5')   # (no engine stat: kph1 adds it)
+            wpn[slot] = (x['i'], st, kind)
+    g = {k: (round(v * 2) / 2 if k in gen.PSEUDO else round(v)) for k, v in g.items() if k in gen.STAT or k in gen.PSEUDO or k in gen.OWN}
     g = {k: v for k, v in g.items() if v}
     tal = runner.talents_at(C['talents'], C['main'], L)
     k, _ = gen.kph(C, L, g, wpn, tal, wand=wand if C.get('wand') else 0.0)

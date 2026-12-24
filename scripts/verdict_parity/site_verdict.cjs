@@ -7,6 +7,7 @@ global.window = global;
 const fs = require('fs');
 require(process.argv[2]);
 const G = window.WSGEAR;
+G.setEffects(JSON.parse(fs.readFileSync(require('path').join(require('path').dirname(process.argv[4]), 'gx.json'))).e);   // (an effect no score counts)
 const DB = JSON.parse(fs.readFileSync(process.argv[3]));
 const SETS = JSON.parse(fs.readFileSync(process.argv[4]));
 const IN = JSON.parse(fs.readFileSync(process.argv[5]));
@@ -30,7 +31,7 @@ for (const cs of IN.cases) {
     if (wornIds[id]) { rows.push(['wear']); continue; }   // (the one you wear: both sides say "you wear this", no verdict)
     const c = G.compare(x, ctx);
     const r = [G.verdict(c) || 'none'];
-    if (c) r.push(c.new, c.old, c.pct, !!c.empty, c.level || 0, NO_MANA[cs.cls] ? !!c.spirit : false, c.set && c.set.score != null ? c.set.score : 0, c.slot, c.with ? c.with.id : 0, !!c.alone, c.other ? c.other.id : 0);
+    if (c) r.push(c.new, c.old, c.pct, !!c.empty, c.level || 0, NO_MANA[cs.cls] ? !!c.spirit : false, c.set && c.set.score != null ? c.set.score : 0, c.slot, c.with ? c.with.id : 0, !!c.alone, c.other ? c.other.id : 0, (c.fx || '') + (c.maybe ? ' open' : ''));
     if (BEFORE) r.push(before(x, cs, who, worn, ctx));
     rows.push(r);
   }

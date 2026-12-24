@@ -2,6 +2,22 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Hunter and Warlock scores corrected, item effects count",
+    "text": "Our fight simulator counted a pet's damage twice, so every Hunter and Warlock item score was off, by up to 4%. Both classes are measured again. For all damage classes a proc or a chance on hit now counts in the score, as we measured it with and without the effect; Hand of Justice is no longer judged by its attack power alone. Healer and tank picks are still estimates. jj Gear 0.2.66 has the same scores.",
+    "link": "/item/?v=best",
+    "linkText": "Open Best gear"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Home: your character is never cut off",
+    "text": "On a big character the tip of a long weapon could end above the page. Now everything your character wears stays in the picture, for every race and window size, also while you turn it and during an emote. An older game file that doesn't say which body you have now says so, with one click to load your files again. Each of Blizzard's patch notes has an icon in front.",
+    "link": "/",
+    "linkText": "Open Home"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Every page follows your own character",
     "text": "Moving the level slider on the Warlock guide or the Demon trainer, or opening a link to one level of it, changed your level on every other page. Now it only changes that page. Class guides open on your own side and go to your new level after you level up, Rares never opens on the other side's lands, Dungeons opens on the one that fits your level best, and Gear upgrades shows the same two weapons once.",
     "link": "/setup/",

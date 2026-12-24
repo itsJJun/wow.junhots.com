@@ -32,4 +32,4 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps chromium
       - name: The whole site check suite, on the live site
-        run: BASE=https://wow.junhots.com/ node scripts/check-site.cjs
+        run: BASE="$(python3 scripts/site_url.py)/" node scripts/check-site.cjs

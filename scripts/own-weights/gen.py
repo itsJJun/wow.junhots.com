@@ -5,7 +5,7 @@ import os
 import copy, json, math, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lvl
-from lvl import EXP, PES, GO, DRINK, FOOD, rate, run, danger, p_death, DEATH_COST, REST_STOP, MIX
+from lvl import EXP, PES, GO, DRINK, FOOD, rate, run, mob_dps, danger, p_death, DEATH_COST, REST_STOP, MIX
 
 FIX = lvl.ENG + '/fixtures/levels/'
 _TPL = {}
@@ -32,8 +32,10 @@ def base_attrs(ckey, race, L):
     f = ((L - 1) / 59.0) ** BASE_CURVE
     return {k: round(l1[i] + (b60[GOKEY[k]] - l1[i]) * f) for i, k in enumerate(ATTR)}, b60
 
+# (hp5: health every 5 seconds on gear, in a fight and out of it: no engine stat, kph1 adds it itself)
+OWN = ('hp5',)
 STAT = {'str': 0, 'agi': 1, 'sta': 2, 'int': 3, 'heal': 4, 'sp': 5, 'arcane': 6, 'fire': 7, 'frost': 8, 'holy': 9, 'nature': 10,
-        'shadow': 11, 'spi': 16, 'ap': 17, 'rap': 18, 'armor': 30, 'mana': 33, 'mp5': 34, 'def': 25}
+        'shadow': 11, 'spi': 16, 'ap': 17, 'rap': 18, 'armor': 30, 'mana': 33, 'mp5': 34, 'exp': 24, 'def': 25}
 # percent stats: spell hit/crit; physical hit/crit go on melee AND ranged (the engine stores ranged as "over melee")
 PSEUDO = {'hitP': [13], 'critP': [15], 'mhitP': [12, 24], 'mcritP': [14, 25]}
 MH, OH, RANGED = 14, 15, 16
@@ -91,7 +93,8 @@ def mend_pet_hpm(L):
         if best is None or lv > best[0]: best = (lv, s, e[0])
     if best is None: return 0.0
     lv, s, e = best
-    return (e['BasePoints'] + 1) * s['DurationMs'] / e['PeriodMs'] / float(s['Powers'][0]['Cost'])
+    # (1.25: "Mend Pet healing increased by 25%", hotfix of 8 December 2026)
+    return 1.25 * (e['BasePoints'] + 1) * s['DurationMs'] / e['PeriodMs'] / float(s['Powers'][0]['Cost'])
 
 def form_cost(spec, L, base_mana):
     """Mana to shift back into the spec's form after healing (percent of base mana), 0 when it has none yet."""
@@ -113,7 +116,7 @@ def request(C, L, gear, wpn, talents, dur, bonus=None, iters=None, gap=0, const=
     t = r['encounter']['targets'][0]; M = max(10, min(63, L + gap)); e = EXP[M]
     t['level'] = M; t['name'] = 'Level %d mob' % M
     st = [0.0] * 41; st[30] = float(e['CreatureArmor']); st[32] = float(e['CreatureHealth']); t['stats'] = st
-    t['minBaseDamage'] = float(e['CreatureAutoAttackDps']) * 2.0; t['swingSpeed'] = 2.0; t['canCrush'] = False
+    t['minBaseDamage'] = mob_dps(e) * 2.0; t['swingSpeed'] = 2.0; t['canCrush'] = False
     if not C.get('pet_tanks', lambda L: False)(L) and C.get('tank_engine', True):
         r['raid']['tanks'] = [{'type': 'Player', 'index': 0}]; t['tankIndex'] = 0
     p = r['raid']['parties'][0]['players'][0]
@@ -154,7 +157,7 @@ def request(C, L, gear, wpn, talents, dur, bonus=None, iters=None, gap=0, const=
             for i in PSEUDO[k]: ps[i] += v
         elif k in STAT: bs[STAT[k]] += v
     p['bonusStats'] = {'stats': bs, 'pseudoStats': ps}
-    r['simOptions'] = {'iterations': iters, 'randomSeed': '42'}
+    r['simOptions'] = {'iterations': iters, 'randomSeed': lvl.SEED}
     return r
 
 def consts(C, L, gear, wpn, talents):
@@ -173,8 +176,7 @@ def consts(C, L, gear, wpn, talents):
 def fight(r):
     d = run(r)['result']; it = d['iterationsDone']; dur = r['encounter']['duration']
     p = d['raidMetrics']['parties'][0]['players'][0]
-    pet = sum((x.get('dps') or {}).get('avg', 0) for x in p.get('pets', []))
-    res = p['resources']
+    own, pet = own_and_pet(p); res = p['resources']
     mana = sum(x.get('actualGain', 0) for x in res if x['type'] == 'ResourceTypeMana') / it
     hp = sum(x.get('actualGain', 0) for x in res if x['type'] == 'ResourceTypeHealth') / it
     dot = sum(t.get('tickDamage', 0) for a in p['actions'] for t in a.get('targets', [])) / it / dur
@@ -183,7 +185,7 @@ def fight(r):
         sid = (a.get('id') or {}).get('spellId')
         if sid: x = by.get(sid, (0.0, 0.0)); by[sid] = (x[0] + sum(t.get('damage', 0) for t in a.get('targets', [])) / it,
                                                        x[1] + sum(t.get('casts', 0) for t in a.get('targets', [])) / it)
-    return {'dps': (p.get('dps') or {}).get('avg', 0.0), 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot, 'by': by}
+    return {'dps': own, 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot, 'by': by}
 
 _COST, _RANGE = {}, {}
 def _spell_data():
@@ -245,7 +247,7 @@ def rest_time(M, H, d, fo, tap, tap_left, heal):
     return best
 
 
-from boss import DUNGEON, die_share, mix, behind, _phi, _z   # level 60 boss fights (pure parts)
+from boss import own_and_pet, DUNGEON, die_share, mix, behind, _phi, _z   # level 60 boss fights (pure parts)
 
 INNERVATE = 29166
 FLUSH = 100000.0   # mana added for a run that must never run dry
@@ -265,7 +267,7 @@ def dagger(wpn):
         from kit import DB   # the gear file the kits come from
         _ITEMS = {x['i']: x for x in DB['items']}
     mh = (wpn or {}).get(MH)
-    return bool(mh) and _ITEMS.get(mh[0], {}).get('s') == DAGGER
+    return bool(mh) and _ITEMS.get(mh[0] % 9000000, {}).get('s') == DAGGER   # (% : an item's twin without its effect, twins.py)
 
 def boss_rot(C, wpn=None):
     """The rotation at a boss: the class's boss rotation if it has one (the leveling one may leave spells out only because
@@ -388,7 +390,7 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     d, fo = rate(DRINK, L) + regen, rate(FOOD, L)
     armor = prep['stats']['Armor']
     red = armor / (armor + 400.0 + 85.0 * (L + gap))
-    mob = float(e['CreatureAutoAttackDps']) * 0.92 * (1 - red)
+    mob = mob_dps(e) * 0.92 * (1 - red)
     if not C.get('pet_tanks', lambda L: False)(L) and not C.get('tank_engine', True):
         # the engine can't sim this class being hit (an aura it can't follow): the mob's swings, worked out here
         avoid = min(0.6, 0.05 + (ps.get('DodgePercent', 0) + ps.get('ParryPercent', 0)) / 100.0)
@@ -413,6 +415,8 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     tap = prep['mana'].get('spirit_regen_per_second', 0.0) if (C.get('spirit_tap') and L >= 15 and prep.get('mana')) else 0.0
     hpr = hp_regen(C['cls'], ps.get('Spirit', 0.0), L)        # health from Spirit: standing while walking, x1.33 sitting
     fo += SIT * hpr
+    hp5 = gear.get('hp5', 0) / 5.0
+    if hp5: hS = max(0.0, hS - hp5); hpr += hp5; fo += hp5
     heal = None
     if C['cls'] in SELF_HEAL and maxm > 0:
         h = heal_spell(SELF_HEAL[C['cls']], L, ps.get('HealingPower', 0.0))
@@ -431,7 +435,7 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     # A pet that tanks takes the mob's swings, healed back with Mend Pet between pulls (mana; pet health regen left out:
     # not measured on Forever, and leaving it out leans against the free-shot side)
     hpm = mend_pet_hpm(L) if C['cls'] == 'HUNTER' and C.get('pet_tanks', lambda L: False)(L) else 0.0
-    pet_hit = float(e['CreatureAutoAttackDps']) * 0.92 if hpm else 0.0
+    pet_hit = mob_dps(e) * 0.92 if hpm else 0.0
     fracs = [i / 20.0 for i in range(21)] if tiers else ([0.0, 0.2, 0.4, 0.6] if wand else [0.0])
     if tiers and 'frac' in cal: fracs = [cal['frac']]   # stat variants keep the base fight's tier and mix: a smooth slope
     mains = [(k, x) for k, x in tiers.items() if k] or [(None, f)]

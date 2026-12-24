@@ -103,7 +103,7 @@ def evening(d):   # the first login of the evening at 60: is there one clear thi
         a = win(m, 'JunhotsTravelArrow')
         if m['name'][0] == '8' and a and 'nside' not in a: out.append((m['name'], 'inside', ('JunhotsTravelArrow',), 'in a dungeon: "%s"' % a.split(' | ')[-1]))
     x = re.search(r'Hand of Justice \| (\d+)%', gear)
-    if x and int(x[1]) < 50 and 'effect' not in gear: out.append((M_['1']['name'], 'effect', ('JunhotsGear', 'Your gear'), 'Hand of Justice %s%% in red: its extra attacks are not counted, and no word says so' % x[1]))
+    if x and int(x[1]) < 50 and 'effect' not in gear and not d.get('effects_counted'): out.append((M_['1']['name'], 'effect', ('JunhotsGear', 'Your gear'), 'Hand of Justice %s%% in red: its extra attacks are not counted, and no word says so' % x[1]))
     return out
 def table(files):
     rows = {}

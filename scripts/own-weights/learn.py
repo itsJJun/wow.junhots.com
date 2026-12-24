@@ -17,7 +17,7 @@ LEARN = 0.004; LO, HI = 0.25, 4.0
 
 def search(C, J, L, pool, w):
     """The fastest whole set we can find: from the weights' picks, by slot, then by what each stat is worth there."""
-    by = {}
+    by = {}; w = dict(w, **J.fx)
     for x in pool:
         if x['c'] == 4 and BT.armor_slot(x): by.setdefault(BT.armor_slot(x), []).append(x)
     a, k = BT.improve(C, L, T.picks(pool, w, U.at(C, L)), by, w, None, J.n, pool, 2)
@@ -29,7 +29,7 @@ def search(C, J, L, pool, w):
     return a, k
 
 
-def learn(w, sets, epochs=60):
+def learn(w, sets, epochs=60, fx={}):
     """w moved until the sim's pieces score best: sets = [(pool, chosen)]. Main stats stay (they set the scale)."""
     w = dict(w); w0 = dict(w); avg = {k: 0.0 for k in w}; n = 0; free = [k for k in w if k not in U.SAME and not k.lower().endswith(('dps', 'speed', 'ref')) and k != (max((m for m in U.MAIN if w.get(m)), key=lambda m: w[m], default=None))]
     ex = []
@@ -42,7 +42,8 @@ def learn(w, sets, epochs=60):
         step = 0.10 * (1 - e / epochs)
         for x, alts in ex:
             if not alts: continue
-            sx = T.score(x, w); y = max(alts, key=lambda y: T.score(y, w)); sy = T.score(y, w)
+            v = dict(w, **fx) if fx else w   # (fx: what item effects add, effects.py; they stay)
+            sx = T.score(x, v); y = max(alts, key=lambda y: T.score(y, v)); sy = T.score(y, v)
             if sy <= sx: continue
             d = {k: (x['st'].get(k, 0) - y['st'].get(k, 0)) * w[k] for k in free}; m = max((abs(v) for v in d.values()), default=0)
             if not m: continue
@@ -104,7 +105,7 @@ def run(cls, spec):
     for up, old in T.W[cls][spec]['b']:
         lo0, lo = lo, up + 1
         if up < 10 or str(up) in done(path) or not claim(path, up): continue
-        t = time.time(); J = U.Judge(C); a, b = max(10, lo0), min(60, up); r = tn.get(str(up)) or {}
+        t = time.time(); old, fx = U.split(old); J = U.Judge(C, fx); a, b = max(10, lo0), min(60, up); r = tn.get(str(up)) or {}
         # (what the first step chose, unless other levels said it is slower)
         w = r['w'] if r.get('w') and r['h1'] >= r['h0'] - 0.0005 else old
         if w is not old: w = rules(cls, spec, up, w, old)
@@ -116,19 +117,19 @@ def run(cls, spec):
         sets = [(p,) + search(C, J, L, p, w) for L, p in full]
         S = full + U.samples(cls, C, pools, lv, 11, 1, 5)
         best_k = [math.log(k) for _, _, k in sets]
-        short = lambda v: sum(k - math.log(J.kph(L, T.picks(p, v, U.at(C, L)))) for (L, p), k in zip(full, best_k)) / len(full)
+        short = lambda v: sum(k - math.log(J.kph(L, J.picks(p, v, L))) for (L, p), k in zip(full, best_k)) / len(full)
         cand = {'as tuned': w}
         if short(w) > LEARN:
-            l1 = rules(cls, spec, up, learn(w, [(p, c) for p, c, _ in sets]), old); cand['learned'] = l1
+            l1 = rules(cls, spec, up, learn(w, [(p, c) for p, c, _ in sets], fx=J.fx), old); cand['learned'] = l1
             cand['half learned'] = {k: round((w[k] + l1[k]) / 2, 3) for k in w}
-            if w is not old: cand['before'] = w0; cand['learned from before'] = rules(cls, spec, up, learn(w0, [(p, c) for p, c, _ in sets]), old)
+            if w is not old: cand['before'] = w0; cand['learned from before'] = rules(cls, spec, up, learn(w0, [(p, c) for p, c, _ in sets], fx=J.fx), old)
         f = {k: J.f(S, v) for k, v in cand.items()}; name = max(f, key=f.get)
         if f[name] < f['as tuned'] + U.GAIN: name = 'as tuned'
         w2 = cand[name]; rep = []
         for L in (held[len(held) // 2],):
             s = 2 - up % 2; p = open_to(L, s); _, k = search(C, J, L, p, w2)
             _, k0 = search(C, J, L, p, old) if w2 is not old else (0, k); k = max(k, k0)
-            rep.append([L, s] + [round(100 * (J.kph(L, T.picks(p, v, U.at(C, L))) / k - 1), 2) for v in (old, w2)])
+            rep.append([L, s] + [round(100 * (J.kph(L, J.picks(p, v, L)) / k - 1), 2) for v in (old, w2)])
         res[str(up)] = dict(w=None if w2 is old else w2, which=name, short=[round(100 * short(v), 2) for v in (old, w2)], f=f, report=rep, sims=J.n[0],
                             sets={'%d' % L: [x['i'] for _, x, _ in c] for (L, _), (_, c, _) in zip(full, sets)})
         save(path, up, res[str(up)])
