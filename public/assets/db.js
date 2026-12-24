@@ -108,6 +108,7 @@
       var chars = (db.bags && db.bags.chars) || {};
       Object.keys(chars).forEach(function (k) {
         var c = chars[k], into = (c.name === db.name && (!db.realm || c.realm === db.realm)) || k === me ? g.have : g.alts;
+        if (into === g.have && c.carry) g.carry = c.carry;
         ['bags', 'bank', 'mail'].forEach(function (p) { var it = c[p] || {}; Object.keys(it).forEach(function (id) { into[id] = (into[id] || 0) + (+it[id] || 0); }); });
       });
       GAME = g; done();
@@ -375,7 +376,24 @@
     if (!GAME || !WORN || !W) return Promise.resolve([]);
     return GAME.bagP || (GAME.bagP = WSGEAR.bagItems(GAME.bagB, W.hands, WORN, function (x) { return Object.assign(vItem(x, W), { nm: x.n, sl: x.sl }); }, W.sets).then(function (l) { GAME.bagI = l; return l; }));
   }
-  function upData() { return Promise.all([verdictData(), wornData()]).then(function (r) { return bagData(r[0], r[1]).then(function () { return r; }); }); }
+  function upData() { return Promise.all([verdictData(), wornData(), carryData()]).then(function (r) { return bagData(r[0], r[1]).then(function () { return r; }); }); }
+  // a bag for anything (no quiver, soul or herb bag) and its slots; the ones you carry (jj Snapshot 1.27: 0 = a free bag slot): jj Gear's ns.BagGain
+  function bagSize(x) { var m = x && x.inv === 18 && /(?:^|\|)(\d+) Slot Bag(?:\||$)/.exec((x.tt || []).map(function (t) { return t[0]; }).join('|')); return m && !/Quest Item/.test(m.input) ? +m[1] : 0; }
+  function carryData() {
+    if (!GAME || !GAME.carry) return Promise.resolve(null);
+    var ids = Object.keys(GAME.carry).map(function (k) { return +GAME.carry[k]; });
+    return GAME.carryP || (GAME.carryP = Promise.all(ids.map(function (id) {
+      return id ? fetch('/item/data/i' + ('0' + id % 100).slice(-2) + '.json').then(function (r) { return r.json(); }).then(function (d) { return d[id] || {}; }).catch(function () { return {}; }) : 0;
+    })).then(function (l) { return (GAME.carryI = l); }));
+  }
+  function bagPanel(x, box) {
+    var n = bagSize(x), l = GAME && GAME.carryI; if (!n || !l) return '';
+    if (l.some(function (b) { return b && b.id === x.id; }) && (x.tt || []).some(function (t) { return t[0] === 'Unique'; })) return box('no', 'You already have this one');
+    if (l.some(function (b) { return b === 0; })) return box('yes', '<span class="hd-arrow">▲</span>Fills an empty bag slot');
+    var least = Math.min.apply(null, l.map(bagSize).filter(Boolean)); if (least === Infinity) return '';
+    return n > least ? box('yes', '<span class="hd-arrow">▲</span><b class="hd-upl">' + (n - least) + ' more slot' + (n - least > 1 ? 's' : '') + '</b> than your smallest bag') :
+      box('no', n === least ? 'The same size as your smallest bag' : (least - n) + ' fewer slot' + (least - n > 1 ? 's' : '') + ' than your smallest bag');
+  }
   function vWho(me) {
     return { cid: me.cid, race: me.race, faction: GAME ? (GAME.fac === 'A' ? 'Alliance' : GAME.fac === 'H' ? 'Horde' : '') : '', wskills: GAME && GAME.wskills || null,
       skill: function (line) { return GAME ? +GAME.skills[SKL0[line]] || 0 : 0; } };
@@ -416,6 +434,14 @@
     return { c: c, v: G.verdict(c), lab: G.gainLabel(c), mine: c.new, vsc: c.old, mate: c.with, alone: c.alone, vs: { e: e, plus: plus, s: 0, sc: c.old } };
   }
   // (site check, scripts/check_verdict_parity.py --pages: the verdict this page gives an item, against your game file)
+  // (the same check for bags: what an item page says of each, no tags; '' = nothing)
+  window.wsBagsOf = function (ids) {
+    return new Promise(function (ok) { game(ok); setTimeout(ok, 4000); }).then(carryData).then(function () {
+      return Promise.all(ids.map(function (id) {
+        return fetch('/item/data/i' + ('0' + id % 100).slice(-2) + '.json').then(function (r) { return r.json(); }).then(function (d) { return bagPanel(d[id], function (c, t) { return c + ': ' + t.replace(/<[^>]*>/g, ''); }); });
+      }));
+    });
+  };
   window.wsVerdictOf = function (ids) {
     return new Promise(function (ok) { game(ok); setTimeout(ok, 4000); }).then(function () {
       var sh = {}; ids.forEach(function (i) { sh[i % 100] = 1; });
@@ -482,9 +508,9 @@
   }
   function listAnd(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]; }
   function upgradePanel(x, W, WORN, step) {   // (step: its set, when your Best gear takes that whole)
+    var me = mySpec(W.W || {}), head = '<span class="hd-k">Upgrade for you?</span>';
+    if (bagSize(x)) return me && bagPanel(x, function (c, t) { return '<div class="hd-up">' + head + '<p class="hd-who">' + esc(me.name || CNAME[me.cid]) + ' <i>· ' + CNAME[me.cid] + ' ' + me.lv + '</i></p><p class="hd-verdict ' + c + '">' + t + '</p></div>'; }) || '';
     if (!SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return '';
-    var me = mySpec(W.W || {});
-    var head = '<span class="hd-k">Upgrade for you?</span>';
     var whole = step ? '<p class="hd-verdict yes hd-step"><span class="hd-arrow">▲</span><span>' + esc(stepWords(step)) + ':</span> <b class="hd-upl">' + WSGEAR.fmtGain(step.pct) + '</b> over what you wear</p><p class="hd-sc hd-rest">It goes with ' + restHtml(stepRest(step, x.id)) + '</p>' : '';
     if (!me) return '<div class="hd-up">' + head + '<p class="hq-q">Load your game files, or pick your class on <a href="/">Home</a>, to see.</p></div>';
     var who = esc(me.name || CNAME[me.cid]) + ' <i>· ' + esc(me.spec.replace(/^./, function (c) { return c.toUpperCase(); })) + ' ' + CNAME[me.cid] + ' ' + (GAME ? me.lv : '') + '</i>';

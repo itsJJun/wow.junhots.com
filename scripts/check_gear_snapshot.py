@@ -465,6 +465,43 @@ def run_hands(lua_src):
     return fails
 
 
+# (1.27) 24 Dec: the bags in your four bag slots (0 = a free one), carry = { id, id, 0, id }: the website says if a bag is bigger
+# than your smallest one, as jj Gear does. One the game has not named yet is no free slot: what was saved before stays.
+CARRY = r"""
+WORNBAG = { 14046, 4240, nil, 21340 }; SIZE = { 14, 8, 0, 20 }
+C_Container.ContainerIDToInventoryID = function(b) assert(b > 0, "not a bag slot"); return 30 + b end
+C_Container.GetContainerNumSlots = function(b) if SILENT then return 0 end return b == 0 and 16 or SIZE[b] or 0 end
+local real = GetInventoryItemID
+GetInventoryItemID = function(u, s) if s > 30 then return WORNBAG[s - 30] end return real and real(u, s) end
+function carry() local c = GearSnapshotBags.chars["Jun-"].carry; return c and table.concat(c, " ") or "none" end
+"""
+
+
+def run_carry(lua_src):
+    fails = []
+    L = lupa.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(WOW); L.execute(ALIVE); L.execute(HANDS); L.execute(CARRY); L.execute(lua_src)
+    ex, get = L.execute, L.eval
+
+    def check(what, got, want):
+        if got != want: fails.append('%s (got %s, want %s)' % (what, got, want))
+    ex('GearSnapshotBags = nil; BAGS = { L(900, "::::::::60:1490::11:::::::", "Plain Dagger") }; login()')
+    check('the bags you carry are saved, a free slot as 0', get('carry()'), '14046 4240 0 21340')
+    ex('WORNBAG[3] = 4238; SIZE[3] = 6; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('a new bag is saved', get('carry()'), '14046 4240 4238 21340')
+    ex('WORNBAG[2] = nil; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('a bag the game has not named yet is no free slot', get('carry()'), '14046 4240 4238 21340')
+    ex('SIZE[2] = 0; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('one you took off is', get('carry()'), '14046 0 4238 21340')
+    ex('SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('a silent logout keeps them', get('carry()'), '14046 0 4238 21340')
+    ex('SILENT = false; WORNBAG, SIZE, KEEPID = {}, { [0] = 16 }, GetInventoryItemID; GetInventoryItemID = function() end; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('only the backpack answered: no four free slots', get('carry()'), '14046 0 4238 21340')
+    ex('GetInventoryItemID = function(u, s) return s == 5 and 159 or nil end; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('no bags at all, but something worn', get('carry()'), '0 0 0 0')
+    return fails
+
+
 # (1.23) 23 Dec: what a trainer asks you, trainPrice[spell id] = copper, for Profession leveling's own prices. Kept from one
 # save to the next, a later visit writes over a price, and a trainer that answers nothing takes nothing away.
 TRAIN = r"""
@@ -655,6 +692,7 @@ def main():
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 23): fails += run_trainer(src)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 24): fails += run_loot(src)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 26): fails += run_steps(src)
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 27): fails += run_carry(src)
     if fails:
         print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
         for f in fails: print('  - ' + f)
