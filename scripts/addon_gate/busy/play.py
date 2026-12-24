@@ -7,6 +7,7 @@ WALK=warrior, priest    the second evening of a level 60 (evening.py, evening.lu
 WxH = the screen in the game's own units (height 768 / UI scale). Opens each moment the way the game does (window rules and
 sizes from Forever's own files: blizzard.lua) and writes every jj window with its place, layer and words, and what was said;
 judge.py reads that. The stand-in is the gate's, not the game: a place marked approx in blizzard.lua is a guess.
+HOVER=1 puts the mouse on every visible jj frame that listens for it at each moment, for the errors its tip gives (no places).
 SHOT=folder paints each moment (only where the project's picture files are, see paint.py), MOMENT="1 3b" only those."""
 import importlib, json, os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +24,21 @@ PLACED = '  w.__l, w.__b, w.__r, w.__t = L, B, R, T\n'
 LEVELS = '''function M:SetFrameLevel(l) local up, x = 0, self; while type(x) == "table" and x.__kind do if x.__raise then up = x.__raise; break end; x = x.__parent end; self.__level = (tonumber(l) or 1) - up; self.__levelSet = true end
 function M:SetClampedToScreen(v) self.__clamp = v and true or false; touch() end
 '''
+# the mouse on each frame that shows something then, and off again (what it opened by itself stays: a menu is a frame like any)
+HOVERS = '''function(GAME)
+  local all = {}
+  for _, f in ipairs(GAME.Frames()) do
+    local o = f.__scripts and f.__scripts.OnEnter
+    if o and tostring(f.__addon):find("^Junhots") or o and f.__addon == "GearSnapshot" then if GAME.Visible(f) then all[#all + 1] = f end end
+  end
+  for _, f in ipairs(all) do
+    if GAME.Visible(f) then
+      GAME.Run("OnEnter", f.__scripts.OnEnter, f, true)
+      if f.__scripts.OnLeave then GAME.Run("OnLeave", f.__scripts.OnLeave, f, true) end
+    end
+  end
+  return #all
+end'''
 LINE = 'M.CreateLine = child("Line")'
 
 
@@ -78,6 +94,7 @@ def main():
         s.fire('ADDON_LOADED', a)
     if big:
         do(f'local K = GAME.G.JunhotsKit; if K and K.SetSize then K.SetSize({float(big)}) end')
+    hovers, hovered = s.lua.eval(HOVERS) if os.environ.get('HOVER') else None, [0]
     listed = s.lua.eval('function(GAME) return GAME.LIST() end')
     moments, told = [], [0]
 
@@ -96,6 +113,10 @@ def main():
     def look(name):
         if want and name.split()[0] not in want:
             return
+        if hovers:
+            hovered[0] += int(hovers(game))
+            game.Timers(0.3)
+            return moments.append({'name': name, 'boxes': [], 'said': []})
         boxes = [plain(x) for x in listed(game).values()]   # (sorted: Lua lists them in any order, a run must say the same twice)
         moments.append({'name': name, 'boxes': sorted(boxes, key=lambda b: (b['name'], b['l'], b['b'], b['r'], b['t'])), 'said': said()})
         if pics:
@@ -114,7 +135,7 @@ def main():
         # (from jj Gear 0.2.66 a Warrior's scores hold what Hand of Justice's extra attacks are worth: its "29%" is then a real one)
         counted = bool(gd and re.search(r'\bWARRIOR=\{.*?\[11815\]=[1-9]', open(gd, encoding='utf-8').read()))
         json.dump({'effects_counted': counted, 'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
-    print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors')
+    print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors' + (f', {hovered[0]} times the mouse on something' if hovers else ''))
     for e in errors[:12]:
         print('  LUA', *e)
 

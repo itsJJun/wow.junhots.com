@@ -502,6 +502,8 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
     saved = set(res.get('saved', ()))
     partners = CT.addons_in(set_dir) if set_dir else {}
     nruns, short = 0, 0
+    told = [e for e in rep.errors if not e.startswith('older partner')]   # (one that comes with today's partners too: said once)
+    fresh = lambda game, **kw: [e for e in errors_of(game, name, **kw) if not any(e[1] in t for t in told)]
     for glob in sorted(want):
         prov = provider_of(res, glob)
         kinds = surf.get(glob) or {}
@@ -516,7 +518,7 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
             nruns += 1
             what = {'bare': f'an older {prov} whose {glob} has none of {", ".join(sorted(mem)) or "it"}',
                     'mute': f'an older {prov} whose {glob} has {", ".join(sorted(mem))} but answers nothing'}[shape]
-            for w, k, _ in errors_of(game, name)[:4]:
+            for w, k, _ in fresh(game)[:4]:
                 (rep.err if shape == 'bare' else rep.warn)(
                     f'older partner: with {what}: ({w}) {k}. Check each member before using it '
                     f'(type(x.F) == "function", a version number) and treat nil answers as "not known"')
@@ -527,7 +529,7 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
                 walk_and_press(lua, game, [name])
                 nruns += 1
                 short += 1
-                for w, k, _ in errors_of(game, name, first=True)[:3]:
+                for w, k, _ in fresh(game, first=True)[:3]:
                     rep.err(f'older partner: with {prov} from before {glob}.{m} (the rest as now): ({w}) {k}. '
                             f'Check {m} itself before using it, not only the global or another member')
     if want:
