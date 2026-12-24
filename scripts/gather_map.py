@@ -2,7 +2,7 @@
 """Gathering map data (5 Dec, idea #1 from the wowf.io study): every herb and ore spot on WoW Forever, per zone.
 
   public/gathering-map/data/nodes.json
-    n: [[key, name, kind ('herb'|'ore'), skill or null, item id, icon, new in Forever 0/1, object ids], ...]
+    n: [[key, name, kind ('herb'|'ore'), skill or null, item id, icon, new in Forever 0/1, object ids, how many one pick gives], ...]
     z: {uiMap: [name, continent, {node index: count}]}
     d: {uiMap: {node index: [x, y, x, y, ...]}}    (percent of the zone map, as Questie stores them)
     u: {uiMap: {node index: how many stand at one time}}   (about 1 in 5 spots, see standing(); what a zone is worth goes by this)
@@ -156,6 +156,13 @@ def main():
             if r['Type_%d' % k] == '2' and r['_Index_%d' % k] in ('2', '3'): lock_skill[int(r['ID'])] = int(r['Skill_%d' % k]); break
     sql = gzip.open(os.path.join(SRC, 'farm-finder/src/cdb.sql.gz'), 'rt', encoding='utf-8', errors='replace').read()
     go_skill = {e: lock_skill[d0] for e, ty, d0 in table(sql, 'gameobject_template', ['entry', 'type', 'data0']) if ty == 3 and d0 in lock_skill}
+    # what one pick gives in Classic: herbs 1 to 3, a vein 1 ore and 2 to 4 taps (gameobject_template data4, data5), {object: {item: average}}
+    loot, ref = collections.defaultdict(list), collections.defaultdict(list)
+    for e, *x in table(sql, 'gameobject_loot_template', ['entry', 'item', 'ChanceOrQuestChance', 'mincountOrRef', 'maxcount']): loot[e].append(x)
+    for e, *x in table(sql, 'reference_loot_template', ['entry', 'item', 'ChanceOrQuestChance', 'mincountOrRef', 'maxcount']): ref[e].append(x)
+    gives = {}
+    for e, d1, a, b in table(sql, 'gameobject_template', ['entry', 'data1', 'data4', 'data5']):
+        if e in go_skill: gives[e] = {i: c / 100 * (lo + hi) / 2 * max(1, (a + b) / 2) for l in loot.get(d1, []) for i, c, lo, hi in (ref.get(-l[2], []) if l[2] < 0 else [l]) if lo > 0}
     # items: name -> id (trade goods), icons
     files = {r['ID']: r['FileName'].rsplit('.', 1)[0].lower() for r in csv.DictReader(open(os.path.join(SRC, 'farm-finder/src/ManifestInterfaceData.csv'), encoding='utf-8'))}
     icon, goods = {}, set()
@@ -163,10 +170,10 @@ def main():
         f = files.get(r['IconFileDataID'])
         if f: icon[int(r['ID'])] = f
         if r['ClassID'] == '7': goods.add(int(r['ID']))
-    by_name, any_name = {}, {}
+    by_name, any_name, names = {}, {}, {}
     for r in csv.DictReader(open(os.path.join(SRC, 'farm-finder/src/ItemSparse.csv'), encoding='utf-8')):
         i = int(r['ID'])
-        any_name.setdefault(r['Display_lang'], i)
+        any_name.setdefault(r['Display_lang'], i); names[i] = r['Display_lang']
         if i in goods: by_name.setdefault(r['Display_lang'], i)
 
     def item_of(name, kind, new):
@@ -201,8 +208,12 @@ def main():
         tot = sum(len(set(l)) for l in e['sp'].values())
         if not tot: continue
         it = item_of(n, e['kind'], e['skill'] is None)
+        got = [gives[o] for o in e['ids'] if o in gives]
+        if got and it and not any(it in g for g in got):   # two items of one name (Dark Iron Ore 11099 is an old one nobody has): the one the vein gives
+            it = next((i for g in got for i in g if names.get(i) == names[it]), it)
+        avg = [g[it] for g in got if it in g]
         idx = len(out_n)
-        out_n.append([re.sub(r'[^a-z0-9]+', '-', n.lower()).strip('-'), n, e['kind'], e['skill'], it or 0, icon.get(it, ''), 1 if e['skill'] is None else 0, e['ids'][:6]])
+        out_n.append([re.sub(r'[^a-z0-9]+', '-', n.lower()).strip('-'), n, e['kind'], e['skill'], it or 0, icon.get(it, ''), 1 if e['skill'] is None else 0, e['ids'][:6], round(sum(avg) / len(avg), 1) if avg else 1])
         for um, l in e['sp'].items():
             l = sorted(set(l))
             Z.setdefault(um, [UNAME.get(um, ''), mini[str(um)][0], {}])[2][idx] = len(l)

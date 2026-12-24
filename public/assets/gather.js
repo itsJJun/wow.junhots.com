@@ -72,13 +72,13 @@
   // their order: a click on "Spots" or "Worth"; until then by worth when several herbs count (seven gold of Peacebloom stood above
   // Eastern Plaguelands, 24 Dec), and by spots for one herb, for skill points and without prices
   function zoneBy() { return !Object.keys(PRICE).length ? 'n' : S.by || (bestFor() === 'points' || bestFor() === 'picked' && onIdx().length < 2 ? 'n' : 'gold'); }
-  // worth: what stands at one time (D.u, about 1 in 6 herb spots, 1 in 4 ore spots: scripts/gather_map.py standing()), one of each at today's price. Not in it
+  // worth: what stands at one time (D.u, about 1 in 6 herb spots, 1 in 4 ore spots: scripts/gather_map.py standing()), what one pick gives on average (D.n[i][8]: 2 herbs, 3 ore), at today's price. Not in it
   // unless it is all you picked: the zone's one Black Lotus, worth more than everything else in Winterspring or Silithus together (board, 24 Dec)
   function bestZones() {
     var by = zoneBy(), w = bestFor(), l = w === 'picked' ? onIdx() : w === 'points' ? pointNodes() : kindNodes(); if (!l.length) l = kindNodes();
     return Object.keys(D.z).map(function (um) {
       var n = spots(um, l), gold = 0, up = 0, lotus = false;
-      l.forEach(function (i) { var c = ((D.u || {})[um] || {})[i] || 0; up += c; if (l.length > 1 && c && D.n[i][1] === 'Black Lotus') lotus = true; else gold += c * (PRICE[D.n[i][4]] || 0); });
+      l.forEach(function (i) { var c = ((D.u || {})[um] || {})[i] || 0; up += c; if (l.length > 1 && c && D.n[i][1] === 'Black Lotus') lotus = true; else gold += c * (D.n[i][8] || 1) * (PRICE[D.n[i][4]] || 0); });
       return { um: +um, lotus: lotus, n: n, up: Math.max(1, Math.round(up)), gold: Math.round(gold), name: D.z[um][0], cont: D.z[um][1] };
     }).filter(function (z) { return z.n > 0; }).sort(function (a, b) { return b[by] - a[by] || b.n - a.n; });
   }
@@ -116,7 +116,7 @@
     // one head over each column of zones: the row is as wide as the list, what does not fit wraps out of sight (gather.css .gm-bh)
     var hb = function (k, word, tip, c) { return '<button type="button" data-by="' + k + '" class="' + c + (by === k ? ' gm-by' : '') + '" title="' + tip + (by === k ? '. Sorted by it' : '. Click to sort by it') + '">' + word + '</button>'; };
     var bh = [0, 1, 2].map(function (i) { return '<div' + (i ? ' aria-hidden="true"' : '') + '><span></span><i></i>' + hb('n', 'Spots', 'How many spots a zone has. Most are empty at any one time', 'gm-bn') +
-      (Object.keys(PRICE).length ? hb('gold', 'Worth', 'What is up at one time, one of each at today\'s price', 'gm-bg') : '<i></i>') + '</div>'; }).join('').replace(/(aria-hidden="true">.*)/, function (m) { return m.replace(/<button /g, '<button tabindex="-1" '); });
+      (Object.keys(PRICE).length ? hb('gold', 'Worth', 'What is up at one time, at today\'s price. ' + (S.p === 'herb' ? 'A herb gives 2 on average' : 'A vein gives 3 ore on average, a small one 1 or 2'), 'gm-bg') : '<i></i>') + '</div>'; }).join('').replace(/(aria-hidden="true">.*)/, function (m) { return m.replace(/<button /g, '<button tabindex="-1" '); });
     var keep = root.querySelector('.gm-mv');
     root.innerHTML =
       '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic(S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '</span><div><h1>Gathering map</h1>' +
