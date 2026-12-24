@@ -840,8 +840,14 @@
   function siteChar() { try { return JSON.parse(ls('wf-char') || '{}') || {}; } catch (e) { return {}; } }
   function findPage() {
     // which holiday a quest belongs to stands on its row, in the filter's list too: they come and go (24 Dec)
-    var holName = function (k) { return window.wsWhen ? wsWhen(k).name : ''; }, holTag = function (k) {
-      var w = window.wsWhen ? wsWhen(k) : { name: 'Holiday' }; return '<em class="hol' + (w.now ? ' now' : '') + '" title="' + esc(w.when ? w.name + ': ' + w.when : w.name) + '">' + esc(w.name.replace(/^Feast of | Fire Festival$|^Stranglethorn /, '')) + '</em>'; };
+    var ofHol = function (k) { return k === 'wg' ? 'wv' : k.slice(0, 2); }, holName = function (k) { return window.wsWhen ? wsWhen(k).name : ''; },
+      holShort = function (k) { return holName(k).replace(/^Feast of | Fire Festival$|^Stranglethorn /, ''); };
+    // one: every row on the list is of this holiday, which the line above the list names: only what is different stands on the row
+    var holTag = function (k, one) {
+      if (!window.wsWhen) return ''; var w = wsWhen(k), p = wsWhen(ofHol(k)), when = w.now ? '' : p.now ? 'from ' + w.when.replace(/ to .*/, '') : w.when.replace(/^in [A-Z][a-z ]+[A-Z]?[a-z]*, /, '').replace(/^Sundays.*/, 'Sundays');
+      var s = one ? (p.now ? when : '') : holShort(k) + (when ? ', ' + when : '');
+      return s ? '<em class="hol' + (w.now ? ' now' : '') + '" title="' + esc(w.when ? w.name + ': ' + w.when : w.name) + '">' + esc(s) + '</em>' : '';
+    };
     var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [64, 'Holiday'], [32, 'On our route']];
     var LCLS = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid'];
     var CCOL = { Warrior: '#c79c6e', Paladin: '#f58cba', Hunter: '#abd473', Rogue: '#fff569', Priest: '#ffffff', Shaman: '#2a8cff', Mage: '#69ccf0', Warlock: '#9482c9', Druid: '#ff7d0a' };
@@ -938,7 +944,8 @@
         return true;
       });
       var by = { lv: function (x) { return x.el; }, n: function (x) { return x.l; }, w: function (x) { return x.w.toLowerCase(); }, rl: function (x) { return x.rl; }, xp: function (x) { return x.xp; } }[F.s] || function (x) { return x.el; };
-      out.sort(function (a, b) { var p = by(a), q = by(b); return (p < q ? -1 : p > q ? 1 : 0) * F.d || a.el - b.el || a.n.localeCompare(b.n); });
+      var open = {}, can = function (x) { if (!(F.k & 64) || !x.hol) return 0; if (open[x.hol] == null) open[x.hol] = window.wsWhen && wsWhen(x.hol).now ? 0 : 1; return open[x.hol]; };   // (holiday quests: what you can do today first)
+      out.sort(function (a, b) { var p = by(a), q = by(b); return can(a) - can(b) || (p < q ? -1 : p > q ? 1 : 0) * F.d || a.el - b.el || a.n.localeCompare(b.n); });
       return out;
     }
     function draw() {
@@ -950,9 +957,10 @@
       var list = rows(), e = eff(), box = document.getElementById('hqList'), plv = e.m.lv;
       // quests that look the same in every column (and are as far along for you) stand on one line, which says how many they are
       // (23 Dec: "Onu is Meditating" twice). The numbers above and below the list count quests, so they add up.
+      var one = list.length && list[0].hol && list.every(function (x) { return x.hol && ofHol(x.hol) === ofHol(list[0].hol); }) ? ofHol(list[0].hol) : '';
       var at = {}, lines = [], thin = THIN.matches;   // (a phone shows no Req and XP: what differs only there looks the same)
       list.forEach(function (x) {
-        var k = [x.l, x.lv, x.w, x.f, thin || x.rl, x.k, x.cm, thin || x.xp, GAME && GAME.done.has(x.id) ? 1 : 0, GAME && GAME.log[x.id] ? x.id : 0].join('|');
+        var k = [x.l, x.lv, x.w, x.f, thin || x.rl, x.k, x.hol, x.cm, thin || x.xp, GAME && GAME.done.has(x.id) ? 1 : 0, GAME && GAME.log[x.id] ? x.id : 0].join('|');
         if (at[k]) at[k].m++; else lines.push(at[k] = { x: x, m: 1 });
       });
       var sum = function (l) { return l.reduce(function (n, o) { return n + o.m; }, 0); };
@@ -972,11 +980,11 @@
       var tags = function (x, m) {
         var o = m > 1 ? '<em class="nq" title="' + m + ' quests with this name: the quest&#39;s page lists the others">' + m + ' quests</em>' : '';
         var on = F.k === 0 ? 0 : F.k;   // (a kind you filter by is no news on every row)
-        if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>'; if (x.hol) o += holTag(x.hol);
+        if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>'; if (x.hol) o += holTag(x.hol, one);
         if (x.cm) LCLS.forEach(function (c, i) { if (x.cm & (1 << i)) o += '<em class="cl" style="--c:' + CCOL[c] + '">' + c + '</em>'; });
         return o;
       };
-      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (list.length === 1 ? 'quest' : 'quests') +
+      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (list.length === 1 ? 'quest' : 'quests') + (one ? ' · <span class="hq-hol">' + esc(holShort(one)) + (wsWhen(one).when ? ', ' + wsWhen(one).when.replace(/^now, /, 'now ') : '') + '</span>' : '') +
         (((e.fac && F.fac == null) || (e.c && F.c == null)) ? '<i title="From your game files or the class you picked on Home"> · for your ' + [F.fac == null && e.fac ? FAC[e.fac] : '', F.c == null && e.c ? e.c : 'character'].filter(Boolean).join(' ') + '</i>' : '') + '</div>';
       if (!list.length) {   // why, and the way back (23 Dec)
         box.innerHTML = head + '<p class="hq-none"></p>';
