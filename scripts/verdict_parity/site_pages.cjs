@@ -30,7 +30,7 @@ function snap(cs) {
   const g = Object.entries(cs.worn).map(([s, id]) => `[${s}] = {\n["id"] = ${id},\n},`).join('\n');
   return `GearSnapshotDB = {\n["name"] = "${cs.name || 'Parity' + cs.n}",\n["realm"] = "Forever",\n["level"] = ${cs.level},\n["class"] = "${cs.cls}",\n["race"] = "${RACE[cs.race]}",\n["raceId"] = ${cs.race},\n` +
     `["faction"] = "${cs.faction}",\n["addon"] = "1.20",\n["spec"] = "${cs.spec}",\n["specFrom"] = "gear-you",\n["time"] = ${Math.floor(Date.now() / 1000) - 60},\n["talents"] = {\n},\n["gear"] = {\n${g}\n},\n` +
-    (cs.bags ? `["bags"] = {\n["chars"] = {\n["${cs.name || 'Parity' + cs.n}-Forever"] = {\n["name"] = "${cs.name || 'Parity' + cs.n}",\n["realm"] = "Forever",\n["bags"] = {\n${cs.bags.map(i => `[${i}] = 1,`).join('\n')}\n},\n},\n},\n},\n` : '') + '}\n';
+    (cs.bags || cs.carry ? `["bags"] = {\n["chars"] = {\n["${cs.name || 'Parity' + cs.n}-Forever"] = {\n["name"] = "${cs.name || 'Parity' + cs.n}",\n["realm"] = "Forever",\n["bags"] = {\n${(cs.bags || []).map(i => `[${i}] = 1,`).join('\n')}\n},\n${cs.carry ? '["carry"] = {\n' + cs.carry.join(',\n') + ',\n},\n' : ''}},\n},\n},\n` : '') + '}\n';
 }
 (async () => {
   const CASES = JSON.parse(fs.readFileSync(process.argv[2]));
@@ -87,6 +87,7 @@ function snap(cs) {
     await pg.goto(BASE + 'item/' + cs.items[0], { waitUntil: 'load' });
     await until(pg, () => pg.evaluate(() => !!window.wsVerdictOf));
     const it = await pg.evaluate(ids => window.wsVerdictOf(ids), cs.items);
+    const bagSays = cs.carry ? await pg.evaluate(ids => window.wsBagsOf(ids), cs.bagItems) : null;   // (a bag bigger than your smallest one)
     // the panel's words for one "about the same" and one "worse" item (designer 22 Dec: no bracket on about the same)
     const panel = {};
     for (const v of ['same', 'down', 'unsure']) {
@@ -118,7 +119,7 @@ function snap(cs) {
       await until(pg, () => pg.evaluate(() => !!window.wsWornUps));
       dun = await pg.evaluate(ids => new Promise(ok => { setTimeout(() => ok(null), 15000); let now; wsWornUps(ids, r => ok(r.ups)).then(r => { now = r; setTimeout(() => ok(now && now.ups), 6000); }); }), inSet);
     }
-    out.push({ n: cs.n, loaded, gu, item: it, errs, kept, worn: cs.worn, panel, got, dun });
+    out.push({ n: cs.n, loaded, gu, item: it, errs, kept, worn: cs.worn, panel, got, dun, bagSays });
     await ctx.close();
   }
   fs.writeFileSync(process.argv[3], JSON.stringify(out));
