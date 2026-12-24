@@ -129,7 +129,7 @@ def item_pages(recs):
             for e in (x.get('use') or {}).get('q') or []:
                 if e[0] in recs: e[1] = recs[e[0]]['n']
             row = idx['i'].get(i)
-            if row: row[8] = row[8] & ~2 | (2 if (x.get('src') or {}).get('q') else 0)
+            if row: row[8] = row[8] & ~2 | (2 if {'q', 'gq'} & set(x.get('src') or {}) else 0)
         if json.dumps(d) != was: dump(d, f)
     dump(idx, ip)
     print('%d item pages with other quest rewards, %d of them had no source' % (n, new))
