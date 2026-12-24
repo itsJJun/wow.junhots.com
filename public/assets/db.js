@@ -294,6 +294,13 @@
       '<path class="hd-ca" d="' + line + ' L' + x(pts.length - 1) + ' ' + H + ' L' + x(0) + ' ' + H + ' Z"/><path class="hd-cl2" d="' + line + '"/></svg>' + dots + '</div>' +
       '<div class="hd-cax"><span>' + (pts.length - 1) + ' days ago</span><span>low ' + coin(Math.min.apply(null, pts)) + ' · high ' + coin(Math.max.apply(null, pts)) + '</span><span>' + (now ? 'now' : 'today') + '</span></div>';
   }
+  // a vendor of your side who never runs out sells it for less than the auction house (24 Dec: Coarse Thread "24c, 50% dearer than usual", a vendor asks 10c): his price for one, else 0
+  function vendorFor(x, now) {
+    var me = myFac(), v = (x.src || {}).v || [], one = x.buy ? Math.ceil(x.buy / (x.bs || 1)) : 0;
+    if (!one || x.cu || x.nr || x.pr || !v.some(function (r) { return !r[7] && !away(r) && !(me && r[5] && r[5].indexOf(me) < 0); })) return 0;
+    return now && one < now ? one : 0;
+  }
+  window.wsSellers = { cheaper: vendorFor, place: function (r) { return vplace(r); } };   // (site check)
   function pricePanel(x, P) {
     if (x.bd === 1 || x.bd === 4) return '';   // binds when picked up: never on the auction house (the tooltip says so)
     var id = String(x.id), t = P && window.WSTREND ? WSTREND.of(P.raw, P.hist, id) : null;
@@ -301,10 +308,10 @@
     if (P === null) return '<div class="hd-pp ws-load">' + head + '<p class="hq-q">Loading prices…</p></div>';
     if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Today\'s prices can\'t be reached right now.</p></div>';
     if (!t || (!t.now && !(t.pts && t.pts.length))) return '<div class="hd-pp">' + head + '<p class="hd-none">None listed in the last 14 days.</p></div>';
-    var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
+    var ven = vendorFor(x, t.now), chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
     return '<div class="hd-pp">' + head +
       '<div class="hd-big">' + (t.now ? coin(t.now) + '<small>each, cheapest now</small>' : '<span class="hd-none">None listed right now</span>') + '</div>' +
-      '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + chart(t.pts, !!t.now) + '</div>';
+      '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + (ven ? '<p class="hd-ven"><img src="/assets/ui/vendor.png" alt="">Cheaper from a vendor: ' + coin(ven) + ' each</p>' : '') + chart(t.pts, !!t.now) + '</div>';
   }
 
   // ------------------------------------------------------------------ upgrade for you? (same scoring as Gear upgrades)
@@ -492,7 +499,15 @@
   var FAIRE = [10445,14822,14823,14827,14828,14829,14832,14833,14841,14844,14845,14846,14847,14849,14860,14864,14865,14866,14868,14869,14871];
   function atFaire(r) { return FAIRE.indexOf(r[0]) >= 0; }
   function faire() { var w = window.wsWhen ? wsWhen('df') : {}; return !w.when ? 'Only while the fair is there' : w.now ? 'Now ' + w.when.replace(/^now /, '') : 'Only while the fair is there: next ' + w.when; }   // (the dates: site.js WHEN)
-  function vplace(r) { return atFaire(r) ? '<span class="hd-fair" title="' + faire() + '">Darkmoon Faire</span>' : esc(r[4]); }
+  // sellers who are only there during a holiday (CMaNGOS game_event_creature; the dates: site.js WHEN). Orgrimmar's Penney Copperpinch stood there all year (24 Dec)
+  var FEAST = { wv: [13418,13420,13429,13430,13431,13432,13433,13434,13435,13436], cw: [14480,14481], hf: [15011,15012], he: [15197,15353,15354], lf: [15898], fe: [15078] };
+  function feast(r) { for (var k in FEAST) if (FEAST[k].indexOf(r[0]) >= 0) return k; return ''; }
+  function away(r) { var k = feast(r); return atFaire(r) || !!k && !(window.wsWhen && wsWhen(k).now); }   // not there today, or not every day
+  function vplace(r) {
+    if (atFaire(r)) return '<span class="hd-fair" title="' + faire() + '">Darkmoon Faire</span>';
+    var k = feast(r), w = k && window.wsWhen ? wsWhen(k) : null;
+    return esc(r[4]) + (w ? ' · <span class="hd-fair" title="' + esc(w.name + (w.when ? ': ' + w.when : '')) + '">' + (k === 'fe' ? 'contest Sundays only' : w.now ? w.when.replace(/^now,? /, '') : 'only for ' + (k === 'cw' || k === 'he' ? '' : 'the ') + esc(w.name)) + '</span>' : '');
+  }
   function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
@@ -691,7 +706,7 @@
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     var bs = bosses(s.b, s.d, s.o), nb = bs.l.filter(function (b) { return b[1] !== 'Trash Drops'; }).length, nm = (s.dn || 0) - (s.d || []).length + bs.left.length, tr = bs.l.length > nb;
     add(s.wd ? 1 : nm + nb || (tr ? 1 : 0), s.wd ? 'World drop' : nm + nb > 1 ? (nm || tr ? 'monsters drop it' : 'bosses drop it') : nb && !tr ? 'A boss drops it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
-    if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    if (s.v && !(s.vn <= s.v.length && s.v.every(away))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
     add(s.f ? 1 : 0, 'You can fish it', '/assets/ui/p-fishing.webp', 'hd-get');
     add(s.mk ? 1 : 0, 'Made with ' + (s.mk || [''])[0], '/assets/ui/profession.png', 'hd-get');
     add(s.pt ? 1 : 0, 'You put it together', '/assets/ui/profession.png', 'hd-get');
