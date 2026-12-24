@@ -227,7 +227,7 @@
     else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? cap(esc(zones[0])) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p>' +
       // (36 quests, the Hinterlands and Feralas Missions. Board, 23 Dec, twice: they stay listed, because only Questie's data says this; Blizzard's own file holds them with text, XP and rewards)
-      (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + (q.ig ? '<p class="hq-gone">' + esc(q.ig[0]) + ' did not give this in the game (seen ' + q.ig[5] + '). ' + esc(q.ig[4]) + ' gives the same quest: <a href="/quest/' + q.ig[1] + '/' + q.ig[3] + '">' + esc(q.ig[2]) + '</a>.</p>' : '') + '<dl class="hq-dl">';
+      (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + (q.ig ? '<p class="hq-gone hq-ig">Get it as <a href="/quest/' + q.ig[1] + '/' + q.ig[3] + '">' + esc(q.ig[2]) + '</a> from ' + esc(q.ig[4]) + '. ' + esc(q.ig[0]) + ' did not give this one in the game (seen ' + q.ig[5] + ').</p>' : '') + '<dl class="hq-dl">';
     var kl = killTotal(q), k = kl.n, est = kl.est, elite = kl.elite;
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
     if (q.wh && window.wsWhen) { var wh = wsWhen(q.wh); h += '<dt>Only during</dt><dd class="hq-wh">' + esc(wh.name) + (wh.when ? '<br><span class="hq-q">' + wh.when + '</span>' : '') + '</dd>'; }   // (scripts/quest_when.py)
@@ -248,12 +248,18 @@
     var q = Q, r = OWN && !(q.f && q.f !== myFac()) ? OWN : null, i = String(q.id), go = '<a class="hq-go" href="/level-route/">Open in route ›</a>';
     if (r && r.q[i]) { var l = r.q[i]; return '<span><b>On your route</b> at level ' + (l.pop ? l[0] + ', done at ' + l[1] : l) + '</span>' + go; }
     if (r) {
-      var m = r.m[i], why = m === 0 ? 'It would not get you to 60 sooner' : m ? 'It would make the way to 60 about ' + (m < 90 ? m + '\u00a0min' : Math.round(m / 60) + '\u00a0hours') + ' longer' : r.x[i] != null ? r.t[r.x[i]] : '';
-      return '<span class="hq-q">Not on your route' + (why ? '<br>' + esc(why) : '') + '</span>';
+      var ql = function (n, id) { return '<a href="' + (id ? qurl(id, n) : '/quest/?q=' + encodeURIComponent(n)) + '">' + esc(n) + '</a>'; };   // (one of several of that name: the list shows them)
+      var m = r.m[i], w = m && m.pop ? m : null, x = r.x[i] != null ? r.t[r.x[i]] : null, need = typeof x === 'string' && /^Needs (.+) (\d+), the route/.exec(x), why = '';
+      if (w) m = w[0];
+      if (m != null) why = (w ? 'Together with ' + ql(w[1], w[2]) + (w[3] ? ' and the quests before it,' : ',') + ' it' : 'It') + (m ? ' would make the way to 60 ' + (m > 0 ? 'about ' + m + '\u00a0min ' : '') + 'longer' : ' would not get you to 60 sooner');
+      else if (x && x.pop) why = x[0] + ql(x[1], x[2]) + esc(x[3]);
+      else if (x && !(need && GAME && skill(need[1]) >= +need[2])) why = esc(x);
+      return '<span class="hq-q">Not on your route' + (why ? '<br>' + why : '') + '</span>';
     }
     if (q.rt) return '<span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span>' + go;
     return '<span class="hq-q">Not on our level route</span>';
   }
+  function skill(n) { return +(GAME.skills || {})[n] || 0; }
   function ownRoute() {
     if (window.wsRoute) wsRoute().then(function (d) { if (d === OWN || !d && !OWN) return; OWN = d; var e = document.querySelector('.hq-you'); if (e) e.innerHTML = routeLine(); });
   }
@@ -756,7 +762,7 @@
       if (!qs) return;
       var fac = db.faction || (db.char && db.char.faction) || '';
       if (!fac) fac = /^(orc|undead|scourge|tauren|troll)$/i.test(db.race || '') ? 'Horde' : /^(human|dwarf|night ?elf|gnome)$/i.test(db.race || '') ? 'Alliance' : '';
-      GAME = { name: db.name || '', cls: db['class'] || '', race: db.race || '', fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null, level: +db.level || 0,
+      GAME = { name: db.name || '', cls: db['class'] || '', race: db.race || '', fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null, level: +db.level || 0, skills: db.skills || {},
                done: new Set(list(qs.done).map(Number)), log: {} };
       list(qs.log).forEach(function (x) { GAME.log[+x.id] = { ready: !!x.ready, obj: list(x.obj) }; });
       showGame();
@@ -765,6 +771,7 @@
   function showGame() {
     if (GAME && !Q && listRefresh) { listRefresh(); return; }
     if (!GAME || !Q) return;
+    var rl = document.querySelector('.hq-you'); if (rl) rl.innerHTML = routeLine();   // (your side and professions)
     var who = document.getElementById('hqWho'), lg = GAME.log[Q.id], done = GAME.done.has(Q.id);
     // the fly lines and quest text now know your faction and name
     var keep = { s: scrollY }; render(); scrollTo(0, keep.s);

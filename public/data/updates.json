@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Sellers in your own capital come first",
+    "text": "Coarse Thread has 122 sellers and the page keeps 20 of them, picked by the alphabet: nobody from Thunder Bluff was among them. Lists of sellers now start with the people in your side's capitals, one in each city that sells it.",
+    "link": "/item/2320/coarse-thread",
+    "linkText": "See who sells Coarse Thread"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "new",
     "title": "Quest pages know your own route",
     "text": "\"On the route at level 45\" was the middle of all 56 routes. With your race and class known, a quest page now says at what level your own route takes the quest, and when it doesn't, why: how many minutes it would cost, or what else is in the way. The Quests list filters by your route too, and items say when your route hands in the quest that gives them.",

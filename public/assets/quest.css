@@ -31,7 +31,8 @@
 .hq-ans { margin: 0; font: 400 24px/1.15 var(--head); color: var(--hink); }
 .hq-nw { white-space: nowrap; }
 .hq-src { margin-top: 10px !important; font-size: 12.5px !important; }
-.hq-gone { margin: 0; font-size: 13px; line-height: 1.45; color: var(--hquiet); max-width: 60ch; }
+.hq-gone { margin: 0; font-size: 13px; line-height: 1.45; color: var(--hquiet); max-width: 60ch; } .hq-gone.hq-ig { color: var(--hink); }
+.hq-you .hq-q a { color: inherit; text-decoration: underline; text-underline-offset: 2px; } .hq-you .hq-q a:hover { color: var(--hink); }
 .hq-ans2 { margin: -4px 0 2px; font-size: 14px; color: var(--hbody); max-width: 46ch; }
 .hq-dl { display: grid; grid-template-columns: auto 1fr; margin: 0; border-top: 1px solid var(--hrule); }
 .hq-dl dt, .hq-dl dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--hrule); font-size: 13.5px; }
