@@ -1095,7 +1095,7 @@ print(json.dumps([
     const zok = Object.keys(zs).length >= 35 && zr('Durotar')[0] <= 8 && zr('Durotar')[1] <= 14 && zr('Westfall')[0] >= 8 && zr('Westfall')[1] <= 22 && zr('Felwood')[0] >= 48 && !zs['Orgrimmar'];
     zok ? ok('quests', '/quest/?v=zones', `${Object.keys(zs).length} zones, Durotar ${zs['Durotar']}, Westfall ${zs['Westfall']}, Felwood ${zs['Felwood']}`) : fail('quests', '/quest/?v=zones', 'ranges: ' + JSON.stringify(zs).slice(0, 300));
     // where characters start, a zone begins at 1 (23 Dec: Durotar said 6-12), nowhere else; the numbers are jj Map's
-    const START = { 'Durotar': '1–12', 'Mulgore': '1–10', 'Tirisfal Glades': '1–13', 'Elwynn Forest': '1–10', 'Dun Morogh': '1–10', 'Teldrassil': '1–12', 'Zephras Isle': '1–12' }, offS = Object.keys(zs).filter(z => (zr(z)[0] === 1 || START[z]) && zs[z] !== START[z]).concat(Object.keys(START).filter(z => !zs[z]));
+    const START = { 'Durotar': '1–12', 'Mulgore': '1–10', 'Tirisfal Glades': '1–13', 'Elwynn Forest': '1–10', 'Dun Morogh': '1–10', 'Teldrassil': '1–11', 'Zephras Isle': '1–12' }, offS = Object.keys(zs).filter(z => (zr(z)[0] === 1 || START[z]) && zs[z] !== START[z]).concat(Object.keys(START).filter(z => !zs[z]));
     !offS.length ? ok('quests', '/quest/?v=zones', 'the seven starting zones begin at level 1, no other zone does') : fail('quests', '/quest/?v=zones', 'starting zones: ' + offS.map(z => z + ' ' + zs[z]).join(', '));
     await pg.click('#hqFlt [data-fac="H"]'); await until(pg, async () => !(await zones())['Elwynn Forest']);
     zs = await zones();
@@ -2642,14 +2642,21 @@ print(json.dumps([
       if (!/^Drops only during the Feast of Winter Veil: (now, until|December 15 to) January 2\.$/.test(it)) said.push('item/21524 says "' + it + '"');
       await p.close();
       g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'holiday quests and drops say when, by the game\'s own calendar') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // the round picture is that person's or monster's own (24 Dec: 195 on 103 quests showed another creature)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_faces.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/quest/', 'people and monsters have their own picture') : fail('recipeskill', '/quest/', `${few[few.length - 1]}, such as ${few[0]}`); }
     // the same person or thing in both sides' lands: your side's place, both without a character, the fair's where the fair is (24 Dec: the Winter Veil presents sent the Horde to Ironforge)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_lands.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), said = [];
-      for (const [q, who, day, want] of [[8744, 0, '2026-12-24', /Alliance: Ironforge 34, 66 ?Horde: Orgrimmar 52, 70.*Ironforge \(Alliance\) or Orgrimmar \(Horde\)/], [8744, 2, '2026-12-24', /^(?!.*Ironforge).*Orgrimmar 52, 70/], [8744, 1, '2026-12-24', /^(?!.*Orgrimmar).*Ironforge 34, 66/], [7893, 2, '2027-01-02', /Elwynn Forest 41, 70/], [7893, 1, '2027-02-01', /Mulgore 39, 46/]]) {
+      for (const [q, who, day, want] of [[8744, 0, '2026-12-24', /Alliance: Ironforge 34, 66 ?Horde: Orgrimmar 52, 70.*Ironforge \(Alliance\) or Orgrimmar \(Horde\)/], [8744, 2, '2026-12-24', /^(?!.*Ironforge).*Orgrimmar 52, 70/], [8744, 1, '2026-12-24', /^(?!.*Orgrimmar).*Ironforge 34, 66/], [1718, 2, '2026-12-24', /^Sorek (?!.*Stormwind).*Orgrimmar 80, 32.*Also Torm Ragetotem in Thunder Bluff and Baltus Fowler in Undercity/], [1718, 1, '2026-12-24', /^Wu Shen .*Stormwind City 81, 60.*Also Kelv Sternhammer in Ironforge/], [84402, 0, '2026-12-24', /^Jennea Cannon or Oran Snakewrithe .*Alliance: Stormwind \d+, \d+ ?Horde: Undercity/], [8388, 2, '2026-12-24', /Orgrimmar 81, 31.*Also in Thunder Bluff and Undercity/], [7893, 2, '2027-01-02', /Elwynn Forest 41, 70/], [7893, 1, '2027-02-01', /Mulgore 39, 46/]]) {
         const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage();
         await p.addInitScript(([t, r]) => { if (r) localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: r, level: 60 })); const D = Date, off = t - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }, [+new Date(day + 'T18:00:00Z'), who]);
         await p.goto(BASE + 'quest/' + q, { waitUntil: 'load' }); await p.waitForSelector('.hq-at', { timeout: 8000 }).catch(() => 0); await p.waitForTimeout(400);
         const s = await p.evaluate(() => { const e = document.querySelector('.hq-at'), c = e && (e.closest('.hq-step') || e.closest('div').parentElement.parentElement); return c ? c.innerText.replace(/[\s\u00a0]+/g, ' ') : ''; });
         if (!want.test(s)) said.push('quest/' + q + ' for ' + ['nobody', 'the Alliance', 'the Horde'][who] + ' on ' + day + ': "' + s.slice(0, 160) + '"'); await cx.close();
+      }
+      for (const [r, want] of [[2, 'Orgrimmar'], [1, 'Stormwind City']]) {   // (the list names your side's zone too)
+        const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(); await p.addInitScript(r => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: r, level: 60 })), r);
+        await p.goto(BASE + 'quest/?q=The%20Islander', { waitUntil: 'load' }); const z = await p.locator('td.zn').first().textContent({ timeout: 8000 }).catch(() => ''); if (z.trim() !== want) said.push('the list has The Islander in "' + z + '", not ' + want); await cx.close();
       }
       g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'somebody in both sides\' lands stands in yours, the fair\'s people where the fair is') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
     // what a vendor asks for gear: the game's own rule, checked with prices players saw at vendors; Pix Xizzix takes no gold (24 Dec: "Costs 25g", he takes 100 Reals)

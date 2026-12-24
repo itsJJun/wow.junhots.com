@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Class quests send you to your own trainer",
+    "text": "63 quests for both sides showed only one side's person: The Islander sent every warrior to Thunder Bluff, An Imp's Request sent Horde warlocks to Stormwind. Now you get your own side's, or both when you have no character loaded. Where someone in another city gives the same quest, the page names them, and the battleground officers stand in the capitals instead of at one battleground's gate. And 195 small pictures on quest pages showed another creature, now everyone has their own face.",
+    "link": "/quest/1718/the-islander",
+    "linkText": "See The Islander"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "new",
     "title": "Best gear counts set bonuses",
     "text": "A set's bonus needs enough of its pieces on, so a list that looks at one slot at a time never found it. Now it takes the whole set where that is at least 1% better: healers at 20 get three pieces of Rotmender's Raiment for 10 Intellect, Shadow priests at 60 six of the Vestments of the Virtuous. With your game files one number says what all of it does for you, and the best single piece stands among the slot's other choices. jj Gear 0.2.70 does the same in the game, and Equip best puts the whole set on once you have it.",

@@ -162,7 +162,7 @@
   function land(w) {
     if (!w || !w.os) return w;
     var r = Object.assign({}, w), me = myFac(), at = Q.wh === 'df' ? (window.wsWhen ? wsWhen('df').land : '') : me === 'H' ? 'M' : me === 'A' ? 'E' : '';
-    if (at === 'M') return Object.assign(r, w.os);
+    if (at === 'M') { delete r.al; return Object.assign(r, w.os); }
     if (!at) { r.fly = [w.os.fly && w.os.fly[0], w.fly && w.fly[1]]; r.two = w.os; }
     return r;
   }
@@ -324,6 +324,7 @@
     } else {
       var wv = x.w, isItem = wv.k === 'i';
       var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
+      if (wv.two && wv.two.n) nm += ' or ' + (wv.two.h ? who({ n: wv.two.n, id: wv.two.id, h: 1 }) : esc(wv.two.n));   // (somebody else for each side)
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">We don’t know who ' + (x.kind === 'give' ? 'gives' : 'takes') + ' it yet</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       else if (wv.qt) nm = '<span title="Named in the quest\'s own text">' + nm + '</span>';
@@ -331,6 +332,7 @@
       top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? /hq-at/.test(sb) ? '<p class="hq-flyt"><span>' + sb + '</p>' : '<p>' + sb + '</p>' : '') + '</div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
+      if (wv.al && !wv.two) facts.push('<span class="hq-q hq-al">Also ' + (wv.al[0].pop ? '' : 'in ') + wv.al.map(function (o) { return o.pop ? '<span class="hq-t1">' + (o[3] ? who({ n: o[1], id: o[0], h: 1 }) : esc(o[1])) + ' in ' + esc(o[2].replace(/ City$/, '')) + '</span>' : esc(o); }).join(', ').replace(/, ([^,]*)$/, ' and $1') + '</span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
       if (x.ins && x.ins.ent) facts.push(doorOf(x.ins));
       if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + (wv.mob ? wv.mob.map(who).join(', ') + (wv.mn ? ' <a href="/item/' + wv.id + '">and ' + wv.mn + ' more</a>' : '') : esc(wv.src.join(', '))) + '</span>');
@@ -407,7 +409,7 @@
   // there are and what sets the others apart (23 Dec, scripts/quest_twins.py)
   function twins() {
     if (!Q.w) return '';
-    var z = Q.w[0], w = Q.w.slice(1), one = w.length === 1, a = function (r, t) { return '<a href="/quest/' + r[0] + '/' + r[1] + '">' + esc(t) + '</a>'; };
+    var z = Q.w[0] && Q.raw[0].os && !Q.s.two ? Q.s.z : Q.w[0], w = Q.w.slice(1), one = w.length === 1, a = function (r, t) { return '<a href="/quest/' + r[0] + '/' + r[1] + '">' + esc(t) + '</a>'; };
     return '<p class="hq-twins">There are ' + (w.length + 1) + (z ? '' : Q.f ? ' ' + FAC[Q.f] : '') + ' quests with this name' + (z ? ' in ' + esc(z) : '') + '. ' +
       (one ? (w[0][2] ? 'The other one: ' + a(w[0], w[0][2]) : a(w[0], 'See the other one')) : 'The others: ' + w.map(function (r) { return a(r, (r[2] || 'one more').replace(/\blevel (\d)/g, 'level\u00a0$1')); }).join(' · ')) + '</p>';
   }
@@ -770,14 +772,16 @@
   // index rows: [name, level, where, faction, slug, req level, kinds, classes, xp]. Level -1 or 0 = the quest takes your
   // level: the list sorts and filters those by their required level (el).
   function loadIndex() {
-    return INDEX ? Promise.resolve(INDEX) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
+    return INDEX ? Promise.resolve(INDEX = own(INDEX)) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
       INDEX = Object.keys(d.q).map(function (k) {
-        var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
+        var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', wa: v[2], wh: v[9], f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
         x.el = x.lv > 0 ? Math.max(x.lv, x.rl) : x.rl; return x;   // (a level 1 quest at the end of a level 12 chain stands with the level 12 ones, 23 Dec)
       });
-      return INDEX;
+      return own(INDEX);
     });
   }
+  // (somebody gives it in each land: the zone of your side's, scripts/quest_lands.py)
+  function own(l) { var h = myFac() === 'H'; l.forEach(function (x) { if (x.wh) x.w = h ? x.wh : x.wa; }); return l; }
   function search(t, max) {
     t = t.trim().toLowerCase(); if (!t) return [];
     var me = myFac(), out = INDEX.filter(function (x) { return x.l.indexOf(t) >= 0 || String(x.id) === t; });
