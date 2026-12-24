@@ -1,5 +1,5 @@
 {
-  "version": 1,
-  "date": "2026-12-23",
-  "says": "Real walking ways (jj Travel's network 1.12.70), Blizzard's quest XP below level 60, real minimum levels, more time for monsters above your level. Assumed until measured: 42 seconds a kill, the XP of a kill, the objective times."
+  "version": 2,
+  "date": "2026-12-24",
+  "says": "Version 1 with a time for each of 271 tasks the game data has none for (tasks.json): escorts, scenes, drops with no known chance, named monsters. Before, 228 of them counted 4 minutes each and 43 nothing. Real walking ways (jj Travel's network 1.12.70), Blizzard's quest XP below level 60, real minimum levels, more time for monsters above your level. Assumed until measured: 42 seconds a kill, the XP of a kill, the objective times."
 }
