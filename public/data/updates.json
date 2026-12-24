@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "new",
+    "title": "Best gear counts set bonuses",
+    "text": "A set's bonus needs enough of its pieces on, so a list that looks at one slot at a time never found it. Now it takes the whole set where that is at least 1% better: healers at 20 get three pieces of Rotmender's Raiment for 10 Intellect, Shadow priests at 60 six of the Vestments of the Virtuous. With your game files one number says what all of it does for you, and the best single piece stands among the slot's other choices. jj Gear 0.2.70 does the same in the game, and Equip best puts the whole set on once you have it.",
+    "link": "/item/?v=best&cl=priest&sp=holy&lv=20",
+    "linkText": "See a healer's list at 20"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "fix",
     "title": "Holiday quests lead you to your own city",
     "text": "The presents of Winter Veil lie in Ironforge and in Orgrimmar, but our pages sent the Horde to Ironforge. 44 quests whose people stand in both sides' lands now show your side's place, or both when you have no character loaded. The Darkmoon Faire's people stand where the fair is now or next."

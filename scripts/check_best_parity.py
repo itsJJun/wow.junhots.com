@@ -156,10 +156,17 @@ def worn_cases(W, quick):
     c = {2: 12059, 3: 22241, 6: 16713, 7: 15065, 8: 12553, 9: 22204, 10: 16712, 11: 18302, 12: 22255, 13: 280060, 14: 19120, 15: 11626, 16: 11684, 17: 18310, 18: 12653}
     out.append(['ROGUE', 'combat', 2, 60, DEFAULT_SRC, '', c, 'two of a set'])
     out.append(['ROGUE', 'combat', 2, 60, DEFAULT_SRC, '', dict(c, **{'1': 16707, '5': 287020}), 'three of a set'])
+    # (a set the list takes whole, Rotmender's Raiment for a healer of 20: none of it worn, one, two and all three of its pieces, nothing on: 24 Dec)
+    one = {5: 252493, 8: 252444, 10: 252499}   # (the best single pieces there)
+    for t, w in (('none of it on', one), ('one on', dict(one, **{'5': 286978})), ('two on', {5: 286978, 10: 286979, 8: 252444}),
+                 ('all on', {5: 286978, 10: 286979, 6: 286980}), ('nothing on', {16: 2020})):
+        out.append(['SHAMAN', 'restoration', 2, 20, DEFAULT_SRC, '', {int(k): v for k, v in w.items()}, t])
+    # (Ironfeather Armor for a Balance druid of 55, both pieces on: the set stays, though another chest does more by itself)
+    out.append(['DRUID', 'balance', 2, 55, DEFAULT_SRC, '', {3: 15067, 5: 15066}, 'both on'])
     return out
 
 def compare_worn(site, addon):
-    bad, n, up, kept = [], 0, 0, collections.Counter()
+    bad, n, up, kept, steps = [], 0, 0, collections.Counter(), [0, 0]
     def show(rows, group):
         got = collections.defaultdict(list)
         for r in rows:
@@ -171,6 +178,11 @@ def compare_worn(site, addon):
         for g in sorted(set(GROUP.values())):
             n += 1; kept[g] += sum(1 for r in a.get(g, []) if r[1])
             if [r[0] for r in a.get(g, [])] != [r[0] for r in b.get(g, [])]: bad.append((k, g, 'site', a.get(g, []), 'jj Gear', b.get(g, [])))
+        # a set the list takes whole: which pieces are missing, the soonest first, and what all of it does against what you wear
+        P, Q = {r['id']: r['step'] for r in rows if r.get('step')}, {r['id']: r['step'] for r in addon[k] if r.get('step')}
+        for i in sorted(set(P) | set(Q)):
+            u, v = P.get(i), Q.get(i); steps[1 if u and u[1] else 0] += 1
+            if not u or not v or u[:2] != v[:2] or u[3] != v[3] or not u[1] and abs(u[2] - v[2]) > 0.01: bad.append((k, 'whole set', i, 'site', u, 'jj Gear', v))
         # the number beside a pick: the same two scores (rings and trinkets, and a pair against a two-hander, have their own rule)
         num = {r['id']: r['up'] for r in addon[k] if r.get('up') and GROUP[r['slot']] not in ('finger', 'trinket')}
         for r in rows:
@@ -179,6 +191,8 @@ def compare_worn(site, addon):
             up += 1
             if any(abs(p - q) > 0.002 + 1e-4 * abs(q) for p, q in zip(u, v)): bad.append((k, r['name'], r['id'], 'the gain: site', u, 'jj Gear', v))
     if up < n / 10: bad.append(('only %d gains compared' % up,))
+    print('whole sets: %d pieces to get and %d worn, their gains and order compared' % tuple(steps))
+    if not all(steps): bad.append(('no set to get or none worn whole in any case: this step no longer tests them', steps))
     return bad, n, kept
 
 def compare_beside(site, addon):
