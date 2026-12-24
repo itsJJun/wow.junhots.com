@@ -152,7 +152,7 @@ def main(write):
         n = len(bad)
         for q, r in d.items():
             for o in r.get('o') or []:
-                if o.get('k') != 'i': continue
+                if o.get('k') != 'i' or o.get('gv'): continue   # (gv: the quest gives it, quest_given.py)
                 w = dict(BY_HAND.get(q, {}).get(str(o.get('id'))) or (P.get(q) or {}).get(str(o.get('id'))) or {})
                 was = w.get('src', o.get('src') or []); w['src'] = first_things(r, o, was, I)
                 if not w['src'] and was: w = {'src': [], 'sp': []}

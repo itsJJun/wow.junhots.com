@@ -56,6 +56,7 @@ def main(write):
         return n or parts(1, NAME.get(o['n']))
     # dungeon quests whose step has no spot in our data: Blizzard's own list files each under its dungeon (type Dungeon, 80411 by its text), and they said "Outside the dungeon" (The Twin Bears: "inside Blackmaw Hold")
     INNER = {92066, 92343, 92344, 93404, 95775, 95787, 96776, 95789, 95790, 95925, 95928, 97049, 4735, 96332, 96337, 96381, 2278, 2200, 3447, 3373, 3528, 5722, 96800, 80411, 79963}
+    TASK = {95262: 'Alcaz Prison', 95454: 'Alcaz Prison', 94969: "Krol'dok Stronghold", 95056: "Krol'dok Stronghold"}   # (their own words or name say it; the Dungeons page doesn't list them)
     HERE = set(AREA.values()) | set(part.values()) | set(door)
     bad, dirty = [], set()
     for f, d in D.items():
@@ -66,6 +67,7 @@ def main(write):
             for k, o in enumerate(r.get('o') or []):
                 names, dg = I[k], None
                 if r['id'] in INNER and own and not names and not o.get('sp') and not any(o.get(x) for x in ('it', 'gv', 'bu', 'mk')): names = [own]
+                if o.get('k') == 't' and r['id'] in TASK: names = [TASK[r['id']]]
                 best = {}   # the part of each dungeon in parts: [first, others]
                 for a in {group(x) for x in P[k]}:
                     l = sorted((x for x in P[k] if group(x) == a), key=lambda x: -P[k][x]); l = [x for x in l if P[k][x] * 3 >= P[k][l[0]]]

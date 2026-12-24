@@ -76,7 +76,7 @@ def main(write):
         if i[0] == '*': continue
         if i[0] == '+':   # only where nothing else is known, and only with things this world has
             m = next((l for l in m if all(str(a) in item for a, n in l)), None); x = item.get(i[1:])
-            if m and x and not x.get('sod') and '(DND)' not in x['n'] and 'Azzinoth' not in x['n'] and not set(x.get('src') or {}) - {'pt'}:
+            if m and x and not x.get('sod') and '(DND)' not in x['n'] and 'Azzinoth' not in x['n'] and not set(x.get('src') or {}) - {'pt', 'gq'}:
                 want[i[1:]] = ({'pt': [card(*r) for r in m]}, {}, None, 4)
                 for a, n in m: into.setdefault(str(a), []).append(card(i[1:]))
             continue
@@ -90,10 +90,10 @@ def main(write):
     for i, l in crates.items():
         if i in item: want[i] = ({'wc': 1}, {'cr': l}, None, 16)
     for i, m in made.items():
-        if i[0] == '*' and i[1:] in item and not set(item[i[1:]].get('src') or {}) - {'st', 'pt'}: w = want.get(i[1:], ({}, {}, None, 0)); want[i[1:]] = (w[0] | {'st': m}, w[1], w[2], w[3] | 64)
+        if i[0] == '*' and i[1:] in item and not set(item[i[1:]].get('src') or {}) - {'st', 'pt', 'gq'}: w = want.get(i[1:], ({}, {}, None, 0)); want[i[1:]] = (w[0] | {'st': m}, w[1], w[2], w[3] | 64)
     for i, x in item.items():
         b = battle(x)
-        if b and not set(x.get('src') or {}) - {'bg'}: want[i] = ({'bg': b}, {}, None, 64)
+        if b and not set(x.get('src') or {}) - {'bg', 'gq'}: want[i] = ({'bg': b}, {}, None, 64)
     for i, l in into.items(): w = want.get(i, ({}, {}, None, 0)); want[i] = (w[0], w[1] | {'pt': sorted(l, key=lambda c: c[1])}, w[2], w[3])
     bad = []
     for f, d in files.items():

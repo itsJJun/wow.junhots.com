@@ -94,7 +94,8 @@ def main():
                 x = rec(c[0]) or {}
                 needs = list(c[7])
                 have = {p[0] for p in needs}
-                for p in (x.get('pa') or []) + (x.get('po') or []):   # needs we have no page for: named, not linked
+                one = x.get('po') or []; one = [] if any(p[0] in ids or p[0] in have for p in one) else one   # any one of these: enough when the chain has one
+                for p in (x.get('pa') or []) + one:   # needs we have no page for: named, not linked
                     if p[0] not in ids and p[0] not in have and not rec(p[0]):
                         needs.append([p[0], p[1], '']); have.add(p[0])
                 rows.append(c[:7] + [needs[:2]] + c[8:10] + [1 if x.get('cj') else 0, '' if c[5] else start(x)])

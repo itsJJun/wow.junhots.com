@@ -2,6 +2,30 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Rares: 70 more show what they drop",
+    "text": "70 rares said they have no loot of their own, though our item pages knew it. Mazzranache drops the Sleek Feathered Tunic, The Rake the Lionfur Armor. The Rares page now lists the same loot as the item pages, and \"upgrade for you\" works for it too. Gear upgrades and Best gear name the rare for 121 more pieces."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Quests: no hunt for what you already have",
+    "text": "55 quests sent you to kill for something the quest hands you when you take it. Report to Thomas asked for about 3 murlocs; now it says \"You get it when you take the quest\". On 510 quest pages the chain asked for a quest of the other side, or for a second way in you do not need; no more. 104 item pages say which quest they come with, and 20 more say which quest needs them. Crystal Infused Bandage is gone from the recipes: its material is no longer in the game."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "2,179 items: what a vendor really pays",
+    "text": "Item pages took the vendor price from a table the game itself ignores for most new gear. Dreamstaff said 6 silver; a vendor pays 3 gold 37 silver. The price now follows the game's own rule. We compared it with 1,353 prices the game itself showed: it gives every one, except two Blizzard changed since. Recipes, Flips and deals, the Craft finder and the Farm finder use the same number."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "21 quests know who gives or takes them",
+    "text": "\"We don't know who gives it yet\" stood on quests such as Thrall Needs to Know, though Commander Folkar in Alcaz Prison gives it. 86 more dungeon quests name their dungeon under the title instead of just \"Dungeon\". On the Dungeons page, Dead Man's Plea ends at Ysida Harmon, Dark Iron Legacy at the Monument of Franclorn Forgewright, and 14 bosses have their real level: Archmage Arugal is 26, not 24."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Dungeon quests: inside is inside, and one count everywhere",
     "text": "25 dungeon quests, such as The Twin Bears in Blackmaw Hold, said \"Outside the dungeon\" because our data has no spot for their step. They say where it is now, with the door. The Dungeons page and a quest's own page name the same number: 15 carvings for Twisted Evils, 10 samples for The Flesh Does Not Lie, 8 Ironhide Ravasaurs for Panic at the Digsite."
   },

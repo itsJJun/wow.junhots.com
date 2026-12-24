@@ -20,6 +20,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'scripts')); import recipe_source
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/places.json')
 # summoned or put there by a script (a quest, a lure, a boss that dies), so Classic's table has no spot for them: they are real
+ONE_OF = {1837: 33}   # Classic's table says 100% for each of these 33 (Scarlet Judge); it is one of them
 DEV = re.compile(r'\bDNT\b|^TEST\b|\bTEST NPC\b')   # the makers' own test monsters ("[DNT] TEST NPC", "TEST WOLF (ALPHA FIRST)"): nobody meets them
 LEVELS = {5288: (47, 48)}   # checked by hand against wowclassicdb.com
 SCRIPTED = {181083, 177681, 181068, 181069, 180346, 179832, 180671, 103574, 35591}
@@ -103,6 +104,7 @@ def tidy(s, P):
             if r[2] == '9999': r[2] = ''
             if r[0] in LEVELS: r[2] = '%d-%d' % LEVELS[r[0]]
             if r[7] == 0: r[7] = None
+            if k == 'd' and r[7] == 100 and r[0] in ONE_OF: r[7] = round(100 / ONE_OF[r[0]], 2)
             if not r[4]: r[4] = P['n'].get(str(r[0]), '')
             if str(r[0]) in P['f']: r[4] = P['f'][str(r[0])]
         there = {r[1] for r in s[k] if r[4]}; left = []; seen = set()   # (one monster under two numbers, same level, place and chance: one row)
