@@ -16,13 +16,15 @@ replaced, so prices we know from the game itself (hotfixes the item table does n
 
 24 Dec: 2,166 item pages showed another "Sell Price" than the game (Dreamstaff 6s, a vendor pays 3g 37s). The number in the item table counts only for
 items marked "price set by hand" (Flags_1 0x4000). For gear without that mark the game works it out: ItemPriceBase of its item level x quality x armor type or
-weapon hand x its own two factors x 0.2. That rule gives 1,352 of the 1,353 prices Jun's own game showed (scripts/vendor-prices.json); the last one was changed since.
+weapon hand x its own two factors x 0.2. scripts/vendor-prices.json = 1,353 prices the game itself showed. That file is
+our only proof: vendor_ref.py alone writes it, never this script. --check compares every one with the rule and lists each difference;
+what Blizzard changed after the game showed it stands in scripts/data/vendor-since.json: {item id: [the game showed, it is now, why]}.
 scripts/data/vendor-sell.json is the result; it wins over the list above. What a vendor ASKS for gear without the mark stays the item table's number: nothing from the game proves another."""
 import csv, glob, hashlib, json, os, re, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from recipe_skill import PUB, SRC, dump, js_const, put, read
-LIST = os.path.join(HERE, 'data/vendor-changes.json'); TABLE = os.path.join(HERE, 'data/vendor-sell.json')
+SEEN = os.path.join(HERE, 'vendor-prices.json'); SINCE = os.path.join(HERE, 'data/vendor-since.json'); LIST = os.path.join(HERE, 'data/vendor-changes.json'); TABLE = os.path.join(HERE, 'data/vendor-sell.json')
 
 
 def diff(files):
@@ -58,14 +60,24 @@ def table(folder):
     S = {}
     for f in glob.glob(os.path.join(PUB, 'item/data/i[0-9][0-9].json')):
         S.update((i, worth(R[i], kind[i], tab)) for i in read(f) if i in R and i in kind)
-    game = read(os.path.join(HERE, 'vendor-prices.json')); off = [i for i, v in game.items() if i in S and S[i] != v]
+    game = read(SEEN); off = [i for i, v in game.items() if i in S and S[i] != v]
     line = lambda d: ',\n'.join(','.join('"%s":%d' % (i, d[i]) for i in l) for ks in [sorted(d, key=int)] for l in (ks[k:k + 20] for k in range(0, len(ks), 20)))
     open(TABLE, 'w', encoding='utf-8').write('{\n%s\n}\n' % line(S))
-    print(len(S), 'items;', len(off), 'of', len(game), 'prices of the game itself differ:', off[:9])
+    print(len(S), 'items;', len(off), 'of', len(game), 'prices the game showed differ:', off[:9])
+
+
+def proof(T):
+    """every price the game itself showed against the rule; a later change by Blizzard is a named exception, with both numbers"""
+    X = read(SINCE); out = []
+    for i, v in read(SEEN).items():
+        ok = X[i][1] if i in X and X[i][0] == v else v
+        if i in T and T[i] != ok: out.append('the game showed %sc for item %s, vendor-sell.json says %sc' % (v, i, T[i]))
+    return out
 
 
 def main(write):
     C, T = read(LIST), read(TABLE); bad, out = [], {}
+    for x in proof(T): bad.append(x)
     def new(where, i, v):   # today's price: the game's own rule, or for an item it doesn't have, when v is an old one
         t = T.get(str(i))
         if t is not None:
@@ -117,10 +129,6 @@ def main(write):
         f = os.path.join(PUB, 'farm-finder/data', f); n = len(bad); d = read(f)
         for i, x in (d[at] if at else d).items(): x[3] = new('Farm finder', i, x[3])
         if seen(n): out[f] = dump(d)
-    # what the checks compare with
-    f = os.path.join(HERE, 'vendor-prices.json'); n = len(bad); d = read(f)
-    for i, v in d.items(): d[i] = new('scripts/vendor-prices.json', i, v)
-    if seen(n): out[f] = json.dumps(d, separators=(',', ':'))
     if write:
         v = out.pop(flips, None); put(out)
         if v:   # (its name carries its content, like the others')

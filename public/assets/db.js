@@ -382,7 +382,7 @@
   // the verdict for one item against what you wear (Items pages and Dungeons use the same; jj Gear's tooltip says the same:
   // the shared WSGEAR.compare and WSGEAR.verdict, board 22 Dec): {no: why} | {nost} | {wear} | {two} | {c, v, lab, mine, vsc, vs}
   function judge(x, W, WORN, me) {
-    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc(x.cmn || 'other classes') + '.' };
+    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc((x.cmn || 'other classes').replace(/, ([^,]*)$/, ' and $1')) + '.' };
     if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
       var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return { no: CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.' };
     }
