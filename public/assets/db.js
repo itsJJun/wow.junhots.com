@@ -541,15 +541,17 @@
   }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
-    if (s.nd) t.push('<span class="hd-need">' + s.nd[0] + s.nd[1].map(function (r, i) { return (i ? ' or ' : ' ') + (r[3] ? '<a class="hd-ql" href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : '<b>' + esc(r[2]) + '</b>'); }).join('') + (s.nd[2] && ' ' + s.nd[2]) + '.</span>');   // (scripts/drop_needs.py)
+    if (s.nd) t.push('<span class="hd-need">' + s.nd[0] + s.nd[1].map(function (r, i) { return (!i ? ' ' : (i === s.nd[1].length - 1 ? ' or ' : ', ') + (/ the$/.test(s.nd[0]) ? 'the ' : '')) + (r[3] ? '<a class="hd-ql" href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : '<b>' + esc(r[2]) + '</b>'); }).join('') + (s.nd[2] && ' ' + s.nd[2]) + '.</span>');   // (scripts/drop_needs.py)
     if (s.wd) t.push(worldDrop(s));
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8] !== 2 && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });
     if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
-    if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
+    if (cl) t.push('<span class="hd-cln">Drop chances ' + (s.nd ? 'and rules ' : '') + 'come from Classic 1.12 data; on Forever they may differ.</span>');
+    else if (s.nd) t.push('<span class="hd-cln">That rule comes from Classic 1.12 data; on Forever it may differ.</span>');
     else if (s.f) t.push('<span class="hd-cln">' + (BY_CLOCK[x.id] ? 'Where it bites comes' : 'Catch chances come') + ' from Classic 1.12 data; on Forever ' + (BY_CLOCK[x.id] ? 'it' : 'they') + ' may differ.</span>');
     if ((s.de || []).some(function (r) { return r[7]; })) t.push('<span class="hd-cln">What purple gear gives comes from Classic 1.12 data; on Forever it may differ.</span>');
-    t.sort(function (a, b) { return /^<span class="hd-cln/.test(b) - /^<span class="hd-cln/.test(a); });   // (whose data it is: always the first line under the head)
+    var first = function (x) { return /^<span class="hd-need/.test(x) ? 0 : /^<span class="hd-cln/.test(x) ? 1 : 2; };
+    t.sort(function (a, b) { return first(a) - first(b); });   // (what the drop asks of you first, then whose data it is)
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
   function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
