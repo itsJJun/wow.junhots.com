@@ -85,6 +85,10 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
     for _, w in pairs(worn or {}) do if w == id then c = nil end end
     if c and not c.empty then out[i].up = { c.new, c.old } end
   end
+  -- (a set the list takes whole: its pieces stand for what they do together, better than the best single ones by st.over)
+  for _, st in ipairs(worn and ns.SetSteps(Lv, row) or {}) do for i, k in ipairs(slots) do
+    if st.ids[k] and (st.up or st.done) then out[i].step = { st.sid, st.done and 1 or 0, not st.done and st.pct or -1e9, table.concat(st.left, " ") } end end end
+  for _, st in ipairs(ns.SetSteps(Lv, row)) do if (st.over or 0) > 0 then for i, k in ipairs(slots) do if st.ids[k] and out[i].id == st.ids[k] then out[i].whole = true end end end end
   -- (what no row can count on: a random roll from your sources, anything better from one switched off: ns.Beside)
   local bs = ns.Beside(Lv, row, worn and keeps or nil)
   for i, k in ipairs(slots) do
@@ -141,7 +145,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
         local better = hb
         if hb == nil then better = base and ns.IsUpPct((c and c.pct or 0) - base) end
         if hb and k == "mainhand" and out[at.offhand] and (out[at.offhand].roll or out[at.offhand].more) then e = { id = e.id, roll = e.roll, more = e.more or out[at.offhand].more } end   -- (said in the other hand's row)
-        if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not said(e, c.new) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
+        if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not e.whole and not said(e, c.new) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
       end
     end
     -- (the two hands together: every one-hander with every off hand, best rolls too, the bonus of a set they complete)

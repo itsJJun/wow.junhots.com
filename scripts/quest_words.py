@@ -46,7 +46,7 @@ def tasks(q, r, K, I):
     now = [o for o in r.get('o') or [] if o.get('k') != 't' and not o.get('own')]; new = list(now)
     if not now and int(q) in K['words'] and r.get('ot'): new = [{'k': 't', 'n': 'What to do', 'c': None, 'nk': 1}]
     if not now and q in K['items']: new = [{'k': 'i', 'id': i, 'n': I[str(i)][0], 'c': n, 'ic': I[str(i)][2], 'src': [], 'own': 1} for i, n in K['items'][q]]
-    old = r.get('o') or []; slim = lambda l: [{k: v for k, v in o.items() if k not in ('it', 'how')} for o in l]
+    old = r.get('o') or []; slim = lambda l: [{k: v for k, v in o.items() if k not in ('it', 'how', 'dg')} for o in l]
     ch = slim(old) != slim(new)
     if ch: r['o'] = new
     fi = [[i, n, I[str(i)][0]] for i, n in K['first'].get(q) or []] or None

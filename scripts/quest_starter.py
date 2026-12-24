@@ -10,7 +10,10 @@ monsters as cards ("mob"), where they stand ("sp", x,y,x,y... on the map of its 
 its page does, a link there ("it": 149 Craftsman's Writs named no source).
 
 "-": {quest: who takes it}, for quests whose end nobody lists though their own words name one person: "return it to Sergeant Maclear at Refuge Pointe"
-(66 quests, most of them battleground ones; qt = from the quest's text)."""
+(66 quests, most of them battleground ones; qt = from the quest's text).
+
+data/quest-who.json, by hand, for quests whose page said "We don't know who gives it yet" though we do (24 Dec: Commander Folkar stands on our own Dungeons
+page): "s" = gives, "t" = takes, each a person ("in" = the dungeon he stands in) or the quest that has the same words, and "why"."""
 import csv, glob, json, math, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/starters.json')
@@ -106,7 +109,15 @@ def more(s, x, sp, K):
 
 
 def main(write):
-    P, I, bad = read(DATA), items(), []; dots, E, K = P.pop('+'), P.pop('-'), read(os.path.join(PUB, 'data/npcs.json'))['k']; ip = os.path.join(PUB, 'quest/data/index.json'); X = read(ip)
+    P, I, bad = read(DATA), items(), []; dots, E, K = P.pop('+'), P.pop('-'), read(os.path.join(PUB, 'data/npcs.json'))['k']; ip = os.path.join(PUB, 'quest/data/index.json'); X = read(ip); from quest_flight import on_foot, put; put(E)
+    P = {q: [*v[:6], on_foot(v[2:5], v[6]) if v[6] else v[6]] for q, v in P.items()}   # (the flight point: on foot, not through a mountain)
+    WHO, near = read(os.path.join(REPO, 'scripts/data/quest-who.json')), {}
+    for f in shards('quest'):
+        for q, r in read(f).items(): near[q] = r
+    H = read(os.path.join(PUB, 'data/npcs.json'))['n']
+    def person(w, side):
+        if isinstance(w, str): return {k: v for k, v in near[w][side].items() if k != 'dg'}
+        return {'n': w['n'], 'k': w.get('k', 'n'), **({'id': w['id']} if w.get('id') else {}), 'd': K.get(w['n'], 0), **({'h': 1} if str(w.get('id')) in H else {}), 'z': w.get('in') or w.get('z') or '', **({'in': 1} if w.get('in') else {})}
     for f in shards('quest'):
         d = read(f); n = len(bad)
         for q, (i, z, um, x, y, pin, fly) in P.items():
@@ -127,9 +138,17 @@ def main(write):
             if w != s: bad.append(r['n']); r['s'] = w
         for q, r in d.items():
             w = E.get(q); t = r.get('t') or {}
-            if not w or t.get('n') and not t.get('qt') or t == w: continue
+            if not w or q in WHO and WHO[q].get('t') or t.get('n') and not t.get('qt') or t == w: continue
             bad.append(r['n']); r['t'] = w
             if w.get('um'): r['zn'] = {**(r.get('zn') or {}), str(w['um']): w['z']}
+        for q, w in WHO.items():
+            for side in 'st':
+                if q not in d or not w.get(side): continue
+                p, r = person(w[side], side), d[q]
+                if {k: v for k, v in (r.get(side) or {}).items() if k != 'dg'} == p: continue   # (dg = its door, quest_inside.py)
+                bad.append(r['n']); r[side] = p
+                if p.get('um'): r['zn'] = {**(r.get('zn') or {}), str(p['um']): p['z']}
+                if side == 's' and p.get('z') and not X['q'][q][2]: X['q'][q][2] = p['z']
         if write and len(bad) > n: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     if write and bad: json.dump(X, open(ip, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     return bad

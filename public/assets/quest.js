@@ -43,11 +43,12 @@
   // a level in the game's colour for you (site.js WSLV, 16 Dec); plain when the site doesn't know your level
   function lvs(lv, t) { return window.WSLV ? WSLV.span(lv, t) : t; }
   function yd(n) { return n ? nf(n) + ' yd' : 'close by'; }   // (yards are told in steps of 50: "0 yd", 331 quests)
+  function far(f) { return f[2] ? 'Straight line from the flight point' : 'On foot from the flight point'; }   // (24 Dec: quest_flight.py, the shortest way on our own walking map)
   function flyLine(f) {
     if (!f) return '';
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
-    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="Straight line from the flight point">' + yd(f[i][1]) + '</i></span></span>';
-    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="Straight line from the flight point">' + yd(f[0][1]) + '</i></span></span>';
+    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="' + far(f[i]) + '">' + yd(f[i][1]) + '</i></span></span>';
+    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="' + far(f[0]) + '">' + yd(f[0][1]) + '</i></span></span>';
     return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span>';
   }
 
@@ -94,14 +95,36 @@
     if (!s || !o.c || o.src[0].o && (o.src[0].p || 0) >= 3 * s.p) return null;   // (a chest gives it far more often: no count of kills)
     return { n: Math.ceil(o.c / (s.p / 100 * (s.a || 1))), sure: s.p >= 100 && (s.a || 1) === 1, p: s.p, a: s.a || 1, e: !!s.e, qo: s.qo };
   }
+  function doorOf(g) { return '<span class="hq-q">Door: ' + esc(g.ez || '') + ' <span class="hq-num">' + Math.round(g.ent[1]) + ', ' + Math.round(g.ent[2]) + '</span></span>'; }
+  function whole(n) { return n.replace(/:.*/, '').replace(/^(Lower|Upper) (?=Blackrock)/, ''); }   // ("Stratholme: Undead" = Stratholme)
+  // the parts of its dungeon a quest needs, in the order of its steps ("Stratholme: Living and Undead": The Medallion of Faith). Its own part stays when nothing says otherwise
+  function partsOf(q) {
+    var l = [], own = whole(q.dn.n), add = function (n) { if (whole(n) === own && l.indexOf(n) < 0) l.push(n); };
+    [q.s].concat(q.o, [q.t]).forEach(function (w) { if (!w) return; if (w.dg) add(w.dg.n); else if (w.in || w.c !== undefined && inDun(w)) add(q.dn.n); });
+    if (l.indexOf(q.dn.n) > 0) { l.splice(l.indexOf(q.dn.n), 1); l.unshift(q.dn.n); }
+    return l.length ? l : [q.dn.n];
+  }
+  function and(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; }
+  function partNames(l) { return l.length < 2 ? l[0] : /Blackrock Spire$/.test(l[0]) ? and(l.map(function (n) { return n.split(' ')[0]; })) + ' Blackrock Spire' : l[0].split(': ')[0] + ': ' + and(l.map(function (n) { return n.split(': ')[1]; })); }
+  // a dungeon quest the Dungeons page doesn't list: the one dungeon its people and steps are in ("Alcaz Prison", it said "Dungeon")
+  function inName(n) { return 'Inside ' + esc(n.replace(/^The /, 'the ')); }
+  function oneDun(q) {
+    var l = [];
+    [q.s].concat(q.o, [q.t]).forEach(function (w) { if (w && w.dg) [w.dg.n].concat(w.dg.m || []).forEach(function (n) { if (l.indexOf(n) < 0) l.push(n); }); });
+    return l.length === 1 ? l[0] : '';
+  }
+  function dslug(n) { return Q.dn && n === Q.dn.n ? Q.dn.s : n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-'); }
   function buildSteps() {
     var q = Q, st = [], dn = q.dn, s = q.s, t = q.t;
     var same = t && s && t.id && t.id === s.id && t.k === s.k;
+    // a dungeon's own name; the part as well when the whole quest is in one (Aurius is behind the other gate of Stratholme than the medallion: then "Stratholme")
+    var split = dn && [s, t].concat(q.o).some(function (w) { return w && w.dg && w.dg.n !== dn.n && whole(w.dg.n) === whole(dn.n); });
+    function inOwn() { return split ? whole(dn.n) : dn.n; }
     function place(w, give) {
       var x = { kind: give ? 'give' : 'end', w: w };
-      var dn = q.dn || w.dg;   // (w.dg: inside a dungeon on a quest that is none, scripts/quest_inside.py)
+      var own = !w.dg && q.dn, dn = w.dg || q.dn;   // (w.dg: inside a dungeon on a quest that is none, or in another part of it, scripts/quest_inside.py)
       if (w.in && dn) {
-        x.ins = dn; x.zone = q.dn ? dn.n : dn.n.replace(/:.*/, ''); if (q.dn) x.dun = 1;
+        x.ins = dn; x.zone = own ? inOwn() : whole(dn.n); if (own || q.dn && whole(dn.n) === whole(q.dn.n)) x.dun = 1;
         if (dn.ent) { x.map = { um: dn.ent[0], u: dn.ent[1], v: dn.ent[2], zi: 2, zn: dn.ez || '', pin: 'door', way: dn.n + ' entrance' }; x.pin = dn.pin; x.fly = dn.fly; }
       } else if (w.um) {
         x.zone = w.z; x.map = { um: w.um, u: w.x, v: w.y, zi: 2, zn: w.z, pin: give ? 'give' : 'end', way: w.n }; x.pin = w.pin; x.fly = w.fly;
@@ -118,7 +141,7 @@
         if (z[1].length <= 4) { x.map.pin = 'obj'; x.map.u = z[1][0]; x.map.v = z[1][1]; delete x.map.dots; }
         x.pin = z[2] || o.pin; x.fly = o.fly;
       } else if (o.dg || inDun(o) && dn) {   // (o.dg: in another dungeon or raid than the quest's own, scripts/quest_inside.py)
-        var dg = o.dg || dn, else_ = o.dg && !(dn && dn.n === o.dg.n); x.ins = dg; x.zone = else_ ? dg.n.replace(/:.*/, '').replace(/^(Lower|Upper) (?=Blackrock)/, '') : dn.n; if (!else_) x.dun = 1;
+        var dg = o.dg || dn, else_ = o.dg && !(dn && dn.n === o.dg.n); x.ins = dg; x.zone = else_ ? whole(dg.n) : inOwn(); if (!else_ || dn && whole(dg.n) === whole(dn.n)) x.dun = 1;
         if (dg.ent) { x.map = { um: dg.ent[0], u: dg.ent[1], v: dg.ent[2], zi: 2, zn: dg.ez || '', pin: 'door', way: dg.n + ' entrance' }; x.pin = dg.pin; x.fly = dg.fly; }
       }
       st.push(x);
@@ -127,6 +150,8 @@
     if (!q.o.length && st.length === 2 && st[1].n === '3') st[1].n = '2';
     if (same && !q.o.length) st[0].n = '1';
     st.forEach(function (x) { if (x.dun || x.ins) x.cls = 'dun'; });
+    // two gates of one dungeon in one quest: every step says which (The Medallion of Faith)
+    st.forEach(function (x) { x.gate = x.kind === 'ob' && x.ins && x.ins.ent && st.some(function (y) { return y.ins && y.ins.ent && whole(y.ins.n) === whole(x.ins.n) && String(y.ins.ent) !== String(x.ins.ent); }); });
     return st;
   }
   var MINI_NAME = {};
@@ -137,25 +162,25 @@
     var q = Q;
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
-    var dn = q.dn, tags = [];
+    var dn = q.dn, tags = [], DPARTS = dn ? partsOf(q) : null, ONE = !dn && q.ty === 'Dungeon' ? oneDun(q) : '';
     var meLv = window.WSLV ? WSLV.me() : 0, rl = q.fr ? q.fr[0] : q.rl > 1 || q.lv < 6 ? q.rl : 0, why = q.fr ? esc(q.fr[3]) + ', a quest before this one, needs level ' + rl : '';
     // (a quest whose own level says less than what you need for it: "Level 1 · needs 12", "Level -1 · needs 20"; the Quests list says "from 12" too)
     if (rl && q.lv < rl) tags.push('<span' + (meLv && rl > meLv ? ' class="qc-red"' : '') + (why || meLv && rl > meLv ? ' title="' + (why || 'Above your level (' + meLv + ')') + '"' : '') + '>From level\u00a0' + rl + '</span>');
     else tags.push(lvs(q.lv, 'Level ' + q.lv) + (rl ? ' <i>· ' + (meLv && rl > meLv ? '<span class="qc-red" title="' + (why || 'Above your level (' + meLv + ')') + '">needs ' + rl + '</span>' : why ? '<span title="' + why + '">needs ' + rl + '</span>' : 'needs ' + rl) + '</i>' : ''));
-    if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>');
-    else if (q.ty) tags.push('<span class="hq-ttag">' + esc(q.ty) + '</span>');
+    if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dslug(DPARTS[0])) + '">' + esc(partNames(DPARTS)) + '</a>');
+    else if (q.ty) tags.push(ONE ? '<a class="hq-dtag" href="/dungeons/#' + esc(dslug(ONE)) + '">' + esc(ONE) + '</a>' : '<span class="hq-ttag">' + esc(q.ty) + '</span>');
     tags.push(q.f ? FAC[q.f] + ' only' : 'Horde and Alliance');
     if (q.c) tags.push(esc(q.c.join(', ')) + ' only');
     if (q.e && !dn) tags.push('<span class="hq-elite">Group quest</span>');
     var h = '<div class="hq">' +
-      '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + '</div>' +
+      '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dslug(DPARTS[0])) + '">' + esc(partNames(DPARTS)) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + '</div>' +
       '<header class="ws-ph hq-head hq-one"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + tags.map(function (t) { return t.length < 60 || t.charAt(0) === '<' ? '<span class="hq-t1">' + t + '</span>' : t; }).join(' <i>·</i> ') + '</p></div>' +
       '<span class="hq-acts"><button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button>' + findBox() + '</span></header>' +
       '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
       '<div class="hq-rule"></div><div class="hq-steps">' + STEPS.map(stepHtml).join('') + '</div><div class="hq-rule"></div>' +
       rewards() + chain() + twins() + text() +
-      '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text; the steps, who gives and takes a quest, and "What to do": QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
+      '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text; the steps, who gives and takes a quest, and "What to do": QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: on foot, from our own walking map of the game\'s ground.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
       '</div><div class="hq-menu" role="menu" hidden></div><div class="hq-toast" role="status" hidden></div>';
     root.innerHTML = h;
     document.title = q.n + ' · Quest · WoW Forever · jjWoW';
@@ -174,8 +199,9 @@
     if (bgs.length) zones = [bgs.length > 1 ? bgs.length + ' battlegrounds' : bgs[0]].concat(zones.length > 2 ? [zones.length + ' zones'] : zones);   // (a mark is won in a battleground, handed in elsewhere)
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
-      ans = !obs.length ? 'Inside ' + q.dn.n : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
+      ans = !oout ? inName(partNames(partsOf(q))) : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
     } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? 'Just a talk' : 'Not much known yet';
+    else if (oneDun(q) && obs.every(function (x) { return x.o.dg; })) ans = inName(oneDun(q));   // (one form for every dungeon quest: the work is in there, who gives it may stand outside)
     else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? st[st.length - 1].zone : en.n || 'someone we don’t know yet'); }
     else if (home.w && home.w.n && obs.every(function (x) { return x.o.k === 'i' && (x.o.it === 1 || x.o.it === 2 || x.o.bu || x.o.mk) && !x.zone && !x.ins; }))   // ("All in Ironforge": the axes are made or bought elsewhere)
       ans = 'Bring ' + (obs.length > 1 || obs[0].o.c > 1 ? 'them' : 'it') + ' to ' + esc(home.w.n);
@@ -189,7 +215,7 @@
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
     if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
     if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + nf(k) + '</dd>';
-    if (zones.length > 1 && bgs.length < 2) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
+    if (zones.length > 1 && bgs.length < 2 && !/^\d+ (places|zones)$/.test(ans)) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
     var items = q.rg ? q.rg.length : 0, got = [];
     if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items')); if (q.rc) got.push('pick 1 of ' + q.rc.length);
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
@@ -250,8 +276,8 @@
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
       else if (o.k === 'i' && srcs.length && srcs.some(function (s) { return s.o && s.n === o.n; })) {   // (it lies there itself: "Red Power Crystal from Red Power Crystal")
-        var up = 'pick ' + (o.c > 1 ? 'them' : 'it') + ' up', rest = srcs.filter(function (s) { return s.n !== o.n; });
-        sub = !rest.length ? up : srcs[0].n === o.n ? up + ', or from ' + rest.map(who).join(', ') : 'from ' + rest.map(who).join(', ') + ', or ' + up;
+        var up = 'Pick ' + (o.c > 1 ? 'them' : 'it') + ' up', rest = srcs.filter(function (s) { return s.n !== o.n; });
+        sub = !rest.length ? up : srcs[0].n === o.n ? up + ', or from ' + rest.map(who).join(', ') : 'from ' + rest.map(who).join(', ') + ', or ' + up.replace('P', 'p');
       }
       else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : srcs.every(function (s) { return s.g; }) ? 'given by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' ' + hv('and ' + (o.src.length - 3) + ' more', '<span class="hq-cl">' + o.src.slice(3, 23).map(function (s) { return esc(s.n) + (s.lv ? ' <small>' + esc(s.lv) + '</small>' : ''); }).join(', ') + (o.src.length > 23 ? ' and ' + (o.src.length - 23) + ' more' : '') + '</span>', 'hq-mo') : o.vn > srcs.length ? ' and <a href="/item/' + o.id + '">other vendors</a>' : '');
       else if (o.k === 'i' && o.how) sub = esc(o.how);
@@ -269,7 +295,7 @@
       }
       else if (o.k === 'k' && srcs[0] && srcs[0].lv) sub = 'Level ' + esc(srcs[0].lv);
       else if (o.k === 'o') sub = 'Use it';
-      if (x.ins) sub = (sub ? sub.replace(/\.$/, '') + ' · ' : '') + (/Basin|Gulch|Valley$/.test(x.ins.n) ? 'in ' : 'inside ') + [x.ins.n].concat(x.ins.m || []).map(esc).join(', ').replace(/, ([^,]*)$/, ' or $1');
+      if (x.ins && !(!x.ins.m && sub.replace(/<[^>]*>/g, '').toLowerCase().indexOf(x.ins.n.toLowerCase().replace(/^the /, '')) >= 0)) sub = (sub ? sub.replace(/\.$/, '') + ' · ' : '') + (/Basin|Gulch|Valley$/.test(x.ins.n) ? 'in ' : 'inside ') + [x.ins.n].concat(x.ins.m || []).map(esc).join(', ').replace(/, ([^,]*)$/, ' or $1');
       top = icon + '<div><h3>' + title + '</h3><p>' + sub + '</p></div>';
       if (o.fi) facts.push('<span class="hq-fi">First get ' + o.fi.map(function (f) { return '<span class="hq-t1">' + (f[1] > 1 ? f[1] + '\u00a0' : '') + '<a href="/item/' + f[0] + '">' + esc(f[2]) + '</a></span>'; }).join(' and ') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
@@ -279,6 +305,7 @@
       if (el.length) w.push(warn('Elite ' + esc(el.map(function (s) { return s.lv; }).filter(Boolean).sort()[0] || '')));
       if (kk && kk.qo) w.push(warn('Drops only while on the quest'));
       if (w.length) facts.push(w.join(' '));
+      if (x.gate) facts.push(doorOf(x.ins));
       var zs = obPts(o);
       if (zs.length > 1 && !x.ins) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + (z[1].length > 2 || !(o.src || []).every(function (s) { return s.v; }) ? ' <i>' + z[1].length / 2 + '</i>' : '') + '</button>'; }).join('') + '</span>');
     } else {
@@ -287,12 +314,12 @@
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">We don’t know who ' + (x.kind === 'give' ? 'gives' : 'takes') + ' it yet</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       else if (wv.qt) nm = '<span title="Named in the quest\'s own text">' + nm + '</span>';
-      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
-      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? '<p>' + sb + '</p>' : '') + '</div>';
+      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? '</span> <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
+      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? /hq-at/.test(sb) ? '<p class="hq-flyt"><span>' + sb + '</p>' : '<p>' + sb + '</p>' : '') + '</div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
-      if (x.ins && x.ins.ent) facts.push('<span class="hq-q">Door: ' + esc(x.ins.ez || '') + ' <span class="hq-num">' + Math.round(x.ins.ent[1]) + ', ' + Math.round(x.ins.ent[2]) + '</span></span>');
+      if (x.ins && x.ins.ent) facts.push(doorOf(x.ins));
       if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + (wv.mob ? wv.mob.map(who).join(', ') + (wv.mn ? ' <a href="/item/' + wv.id + '">and ' + wv.mn + ' more</a>' : '') : esc(wv.src.join(', '))) + '</span>');
       else if (isItem && wv.fq) facts.push('<span class="hq-q">Reward from ' + wv.fq.map(qlink).join(', ') + '</span>');
       else if (isItem && wv.inn) facts.push('<span class="hq-q">Inside ' + wv.inn.map(esc).join(', ') + '</span>');
@@ -354,7 +381,7 @@
       var tags = (part ? '<span class="hq-cpt">Part ' + part + ' of ' + nameN[r[1]] + '</span>' : '') + (me2 ? '<span class="hq-chere">This quest</span>' : '') +
         (next === r && !me2 ? '<span class="hq-cnext">Next for you</span>' : '') + (lg && !d ? '<span class="hq-clog">' + (lg.ready ? 'Ready to hand in' : 'In your log') + '</span>' : '');
       var from = me2 && r[3] < (q.fr ? q.fr[0] : q.rl) ? q.fr ? q.fr[0] : q.rl : 0;
-      var meta = [from ? 'From level ' + from : r[3] > 0 ? lvs(r[3], 'Level ' + esc(r[3])) : '', r[5] ? esc(r[5]) : '', r[6] && r[6] !== r[5] ? '<span class="hq-dtag">' + esc(r[6]) + '</span>' : '', r[9] ? esc(r[9].replace(/,/g, ', ')) : ''].filter(Boolean).join(' · ');
+      var meta = [from ? 'From level ' + from : r[3] > 0 ? lvs(r[3], 'Level ' + esc(r[3])) : '', r[5] && !(r[6] && whole(r[5]) === whole(r[6])) ? esc(r[5]) : '', r[6] ? '<span class="hq-dtag">' + esc(r[6]) + '</span>' : '', r[9] ? esc(r[9].replace(/,/g, ', ')) : ''].filter(Boolean).join(' · ');
       var needs = r[7] && r[7].length ? '<span class="hq-cneed">Also needs ' + r[7].filter(function (p, i, l) { return l.map(function (z) { return z[1]; }).indexOf(p[1]) === i; }).map(function (p) { return '<a href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>'; }).join(' and ') + '</span>' : '';
       return '<li class="' + cls2 + '"><b class="hq-disc">' + (d ? TICK : st + letter) + '</b><div class="hq-cb"><span class="hq-tcl">' + name + tags + '</span><span class="hq-cm">' + meta + '</span>' + needs + '</div></li>';
     }).join('');
@@ -471,6 +498,7 @@
   function declutter(wi) {
     var ps = [].slice.call(wi.querySelectorAll('.hq-wp')), boxes = [], img = wi.querySelector('img'), wr = wi.getBoundingClientRect();
     ps.forEach(function (el) { var d = el.querySelector('.hq-disc'); if (d) boxes.push(d.getBoundingClientRect()); });
+    var zb = WF.querySelector('.hq-zb'); if (zb && zb.offsetWidth) boxes.push(zb.getBoundingClientRect());
     var hit = function (r) { return boxes.some(function (b) { return r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1; }); };
     var fr = WF.getBoundingClientRect(), out = function (r) { return r.left < fr.left + 2 || r.right > fr.right - 2; };
     ps.forEach(function (el) {
@@ -478,8 +506,8 @@
       var best = null, l0 = el.classList.contains('l');
       [l0, !l0].forEach(function (l) {
         el.classList.toggle('l', l);
-        var r = em.getBoundingClientRect(); if (hit(r)) return;
-        var c = ink(img, r, wr) + (out(r) ? 1e3 : 0) + (l === l0 ? 0 : 1.5);   // (a near tie keeps the side the map's shape gave)
+        var r = em.getBoundingClientRect(); if (hit(r) || out(r)) return;   // (over the map's edge or under the buttons: no name; 24 Dec: "Eastern Plag")
+        var c = ink(img, r, wr) + (l === l0 ? 0 : 1.5);   // (a near tie keeps the side the map's shape gave)
         if (!best || c < best.c) best = { l: l, c: c, r: r };
       });
       if (best) { el.classList.toggle('l', best.l); boxes.push(best.r); } else em.hidden = true;
@@ -542,7 +570,11 @@
       var off = offMap(u, v), pu = cl(u, 0, 100), pv = cl(v, 0, 100), W = 100 / lv, H = W * ar, c = el._c || [pu, pv * AR];
       vb = [cl(c[0] - W / 2, 0, 100 - W), cl(c[1] - H / 2, 0, 100 * AR - H), W, H];
       // a mark at the map's lower edge lay on the zone's name: move the cut down until it is clear of it
-      var zl = el.querySelector('.hq-zl'), ph = w * ar, up = (vb[1] + H - v * AR) / H * ph; if (!off && a.pin && zl && up < 30 && up > 0 && (u - vb[0]) / W * w < zl.textContent.length * 6.6 + 22) vb[1] += (30 - up) / ph * H;
+      var zl = el.querySelector('.hq-zl'), ph = w * ar, up = (vb[1] + H - v * AR) / H * ph; if (!off && a.pin && zl && up < 36 && up > 0 && (u - vb[0]) / W * w < zl.textContent.length * 6.6 + 22) {
+        var dn = (36 - up) / ph * H;
+        if (!el._c && lv < 4 && vb[1] + dn + H > 100 * AR) { a.zi = zi + 1; drawMap(el); return; }   // (the zone ends there: one step closer instead, "Searing Gorge" lay under the door)
+        vb[1] += dn;
+      }
       el._c = [vb[0] + W / 2, vb[1] + H / 2];
       h = '<image href="' + MP + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
       if (lv >= 4 && MINI.t[b[0]]) {

@@ -40,6 +40,9 @@ class Text(db_pages.SpellText):
         if key in ('a', 'r'): r = e and (self.rad.get(e['EffectRadiusIndex_0']) or self.rad.get(e['EffectRadiusIndex_1'])); return '%g' % r if r else None
         return super().val(sp, key, i)
 
+    def part(self, sp, key, i, by):
+        v = self.val(sp, key, i); return re.sub(r'[\d,.]+', lambda m: '%g' % (float(m.group().replace(',', '')) / by), v) if v else '$?'
+
     def plain(self, sp, key, i):
         v = '%g' % (self.dur.get(sp, 0) / 1000.0) if key == 'd' else super().val(sp, key, i)
         return v if v and v != '0' else 'X'
@@ -52,7 +55,7 @@ class Text(db_pages.SpellText):
         d = re.sub(r'\$(\d*)([uUiaArn])(\d?)(?![a-z])', lambda m: self.val(int(m.group(1) or sp), m.group(2).lower(), int(m.group(3) or 1)) or '$?', d)
         d = re.sub(r'\$ec(\d|im)', lambda m: self.kit(sp, m.group(1)) or '$?', d)
         d = re.sub(r'\$\{[^}]*\}', lambda m: re.sub(r'\$(\d*)([dhx])(\d?)', lambda k: self.plain(int(k.group(1) or sp), k.group(2), int(k.group(3) or 1)), m.group(0)), d)   # inside a sum: seconds, a bare number
-        d = re.sub(r'\$/(\d+);(\d*)([sm])(\d?)', lambda m: '${$%s%s%s/%s}' % (m.group(2) or sp, m.group(3), m.group(4) or 1, m.group(1)), d)   # "$/10;s1": Rage is counted in tenths
+        d = re.sub(r'\$/(\d+);(\d*)([sm])(\d?)', lambda m: self.part(int(m.group(2) or sp), m.group(3), int(m.group(4) or 1), int(m.group(1))), d)   # "$/10;s1": Rage is counted in tenths
         d = d.replace('$ghim:her;', 'them').replace('$ghis:her;', 'their').replace('$z', 'your home')   # (Hearthstone)
         d = re.sub(r'\$(?=[smMotdhx]\d?(?![a-z]))', '$%d' % sp, d)
         return re.sub('\0(\\d+)\0', lambda m: self.raw(int(m.group(1)), deep + 1) if deep < 3 else '$?', d)
@@ -70,6 +73,35 @@ class Text(db_pages.SpellText):
         return None if not out or re.search(r'[\[\]$|{}]', out) else re.sub(r'\s+([.,])', r'\1', out)
 
 
+PL = re.compile(r'\$\?\$PL([<>])(\d+)\[([^\]]*)\]((?:\?\$PL[<>]\d+\[[^\]]*\])*)\[([^\]]*)\]')
+
+
+def at_level(d, lv):
+    """the text a character of this level reads: "$?$PL<24[6]?$PL<38[11][20]" """
+    def pick(m):
+        for sign, n, t in [(m.group(1), m.group(2), m.group(3))] + re.findall(r'\?\$PL([<>])(\d+)\[([^\]]*)\]', m.group(4)):
+            if (lv < int(n)) if sign == '<' else (lv > int(n)): return t
+        return m.group(5)
+    return PL.sub(pick, d)
+
+
+def by_level(T, sp):
+    """what a camping thing gives, level by level: the lines at 60 and [[from level, its words, short], ...]"""
+    was, rows, tt = T.desc[sp], [], None
+    try:
+        for lv in range(1, 61):
+            T.desc[sp] = at_level(was, lv).replace(' ] Armor', '] Armor')
+            tt = [T.text(sp)]; m = tt[0] and re.search(r'nearby (?:to (?:gain|regenerate) )?(.+?), mutually exclusive', tt[0])
+            if not m: return None
+            if not rows or rows[-1][1] != m.group(1):
+                short = re.sub(r'(\d+) increase to', r'\1 to', m.group(1).replace('increased ', '')); short = re.sub(r'(?<![\w+])(\d+)(?= (?!sec))', r'+\1', short)
+                short = re.sub(r',? and (?=\+)', ', ', short).replace(' to all ', ' all ')   # (one line on a phone: "+211 Armor, +9 all stats, +12 all resistances", designer 24 Dec)
+                rows.append([lv, m.group(1), short])
+    finally: T.desc[sp] = was
+    a, b = tt[0].split(' Requires a Campfire', 1) if ' Requires a Campfire' in tt[0] else (tt[0], None)
+    return [a] + (['Requires a Campfire' + b] if b else []), rows
+
+
 norm = lambda t: re.sub(r'[\s,.]+', '', t.lower()).replace('yards', 'yd').replace('yard', 'yd').replace('yds', 'yd')
 wait = lambda cd: ' (%s Cooldown)' % ('%d Hr' % (cd // 3600) if cd % 3600 == 0 else ' '.join(p for p in ('%d Min' % (cd // 60) if cd >= 60 else '', '%d Sec' % (cd % 60) if cd % 60 else '') if p)) if cd > 1 else ''
 
@@ -77,7 +109,7 @@ wait = lambda cd: ' (%s Cooldown)' % ('%d Hr' % (cd // 3600) if cd % 3600 == 0 e
 def table(folder, older):
     T, O = Text(folder), Text(older); items = collections.defaultdict(list); eff = {r['ID']: r for r in db_pages.rows(os.path.join(folder, 'ItemEffect.csv'))}
     for r in db_pages.rows(os.path.join(folder, 'ItemXItemEffect.csv')): items[r['ItemID']].append(r['ItemEffectID'])
-    out, left, new = {}, [], {}
+    out, left, new, by = {}, [], {}, {}
     for f in shards():
         for i, x in json.load(open(f, encoding='utf-8')).items():
             if x.get('sod'): continue
@@ -92,10 +124,12 @@ def table(folder, older):
                         o = O.text(sp); was = o and t and o != t and next((said[k] for k in said if k.startswith(norm(pre + o)) and 'lace' not in k[len(norm(pre + o)):]), None)
                         if was: new[was] = pre + t + cd
                         continue
+                    if not t and '$PL' in T.desc[sp] and by_level(T, sp):
+                        (a, *b), by[i] = by_level(T, sp); lines += [pre + a + cd] + b; continue
                     if not t: left.append((i, x['n'], sp, T.desc[sp][:120])); continue
                     lines.append(pre + t + cd)
             if lines: out[i] = lines
-    return dict(sorted(out.items(), key=lambda t: int(t[0]))), dict(sorted(new.items())), left
+    return dict(sorted(out.items(), key=lambda t: int(t[0]))), dict(sorted(new.items())), by, left
 
 
 shards = lambda: sorted(glob.glob(os.path.join(REPO, 'public/item/data/i[0-9][0-9].json')))
@@ -116,12 +150,18 @@ def now(x, new):
     return n > 0
 
 
-KNOWN = json.load(open(DATA, encoding='utf-8')) if os.path.exists(DATA) else {'add': {}, 'new': {}}
+KNOWN = json.load(open(DATA, encoding='utf-8')) if os.path.exists(DATA) else {'add': {}, 'new': {}, 'by': {}}
 
 
 def one(x):
     """True: the page's tooltip changed"""
-    i = str(x.get('id')); return any([i in KNOWN['add'] and put(x, KNOWN['add'][i]), now(x, KNOWN['new'])])
+    i = str(x.get('id')); return any([i in KNOWN['add'] and put(x, KNOWN['add'][i]), now(x, KNOWN['new']), level(x, KNOWN['by'].get(i))])
+
+
+def level(x, rows):
+    """`by`: what it gives at each level (db.js: the row of your own character)"""
+    if not rows or x.get('by') == rows: return False
+    x['by'] = rows; return True
 
 
 def main(write):
@@ -135,8 +175,8 @@ def main(write):
 
 if __name__ == '__main__':
     if '--table' in sys.argv:
-        k = sys.argv.index('--table'); t, new, left = table(sys.argv[k + 1], sys.argv[k + 2]); one = lambda d: ',\n'.join('  %s: %s' % (json.dumps(a, ensure_ascii=False), json.dumps(b, ensure_ascii=False)) for a, b in d.items())
-        open(DATA, 'w', encoding='utf-8').write('{\n "add": {\n%s\n },\n "new": {\n%s\n }\n}\n' % (one(t), one(new)))
+        k = sys.argv.index('--table'); t, new, by, left = table(sys.argv[k + 1], sys.argv[k + 2]); one = lambda d: ',\n'.join('  %s: %s' % (json.dumps(a, ensure_ascii=False), json.dumps(b, ensure_ascii=False)) for a, b in d.items())
+        open(DATA, 'w', encoding='utf-8').write('{\n "add": {\n%s\n },\n "new": {\n%s\n },\n "by": {\n%s\n }\n}\n' % (one(t), one(new), one(by)))
         print(len(t), 'items;', len(new), 'lines of an older build;', len(left), 'texts stay out:'); print('\n'.join(map(str, left[:200])))
     else:
         check = '--check' in sys.argv; bad = main(not check); print(len(bad), 'items do not say what they do' if check else 'items changed', '; '.join(bad[:4]))

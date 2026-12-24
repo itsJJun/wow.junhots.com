@@ -129,12 +129,12 @@ def apply(x, w):
 
 
 def main(write):
-    L = read(LIST)['i']; bad, out, TIP = [], {}, {}
+    L = read(LIST)['i']; bad, out, TIP, BY = [], {}, {}, {}
     for f in pages():
         d = read(f); n = len(bad)
         for i in d:
             if i in L and apply(d[i], L[i]): bad.append('item page: %s' % d[i]['n'])
-            TIP[int(i)] = d[i]['tt']
+            TIP[int(i)] = d[i]['tt']; BY[int(i)] = d[i].get('by')
         if len(bad) > n: out[f] = dump(d)
     f = os.path.join(PUB, 'item/data/index.json'); d = read(f); n = len(bad)
     for i, w in L.items():
@@ -151,6 +151,8 @@ def main(write):
         for r in d.values():
             t = TIP.get((r.get('it') or [0])[0])
             if t and t != r.get('tt'): r['tt'] = t; bad.append('recipe page: %s' % r['n'])
+            by = BY.get((r.get('it') or [0])[0])
+            if by and by != r.get('by'): r['by'] = by; bad.append('recipe page: %s, by level' % r['n'])
         if len(bad) > n: out[f] = dump(d)
     if write: put(out)
     return bad

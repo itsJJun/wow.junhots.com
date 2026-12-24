@@ -145,13 +145,14 @@ def first_things(r, o, src, I):
 
 def main(write):
     from quest_tips import step_tips
-    P, bad = read(DATA), []; I = {i: x for f in shards('item') for i, x in read(f).items()}
+    from quest_flight import put
+    P, bad = put(read(DATA)), []; put(BY_HAND); I = {i: x for f in shards('item') for i, x in read(f).items()}
     R = {f: read(f) for f in shards('quest')}; dirty = set()
     for f, d in R.items():
         n = len(bad)
         for q, r in d.items():
             for o in r.get('o') or []:
-                if o.get('k') != 'i': continue
+                if o.get('k') != 'i' or o.get('gv'): continue   # (gv: the quest gives it, quest_given.py)
                 w = dict(BY_HAND.get(q, {}).get(str(o.get('id'))) or (P.get(q) or {}).get(str(o.get('id'))) or {})
                 was = w.get('src', o.get('src') or []); w['src'] = first_things(r, o, was, I)
                 if not w['src'] and was: w = {'src': [], 'sp': []}
