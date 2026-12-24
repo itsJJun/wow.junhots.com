@@ -704,7 +704,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <section class="card" id="dealSec">
   <h2 data-wf-name="Deals" title="Listed for 40% or more under the usual price. Only things that sell at least once a day.">Deals <span class="muted" id="dealSum"></span></h2>
-  <p class="say">Far under the usual price right now. Not a sure gain: <span id="odds" title="Tested on real sales of 13 to 20 December">about 8 in 10 like these made gold within 3 days</span>.</p>
+  <p class="say">Far under the usual price right now. Not a sure gain: <span id="odds" title="68 of 84, tested on real sales of 14 to 20 December">about 8 in 10 like these made gold within 3 days</span>.</p>
   <div class="grid" id="dealGrid"><span class="empty ws-load">Loading hourly prices…</span></div>
 </section>
 
@@ -907,7 +907,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   // The rule is the board's (22 Dec): show it only when at least 7 in 10 made gold in a test on real sales. Tested on 13-20 Dec, buying the
   // 12 this list would have shown each day and selling at the middle price really paid in the next 3 days, 5% cut counted: 84 of 96 made
   // gold (from Booty Bay 96 of 96), and as many pieces as it says did sell at a gain. Looser rules (25% under) made 7 in 10. Test again
-  // (tools/deals-test in the project's files) before you change a number here. The price job (scripts/deals.py) reads this line, keeps score
+  // (tools/deals-test in the project's files) before you change a number here. 24 Dec, with the gain counted from what people pay: 68 of 84 on 14-20 Dec
+  // (65 of 84 with the usual price), from Booty Bay 84 of 84. The price job (scripts/deals.py) reads this line, keeps score
   // every day on US 113 and sends it with the history: the words follow it once there is a week, and under 7 in 10 the lists hide by themselves.
   const CUT = 0.95, CHEAP = 0.6, LOWEST = 0.7, STEADY = 0.85, SELLS = 1, LISTED = 3, SHOW = 12, EACH = 100, OLD = 3 * 3600;
   let MK = null, MNEW = null, NM = null, VS = null;   // NM: every item's name and icon, VS: what vendors sell (scripts/vendor_sold.py)

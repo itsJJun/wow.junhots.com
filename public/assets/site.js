@@ -763,9 +763,11 @@
   };
   // What a craft or flip really brings (22 Dec, board): its usual price, never one lone listing above it.
   // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null. With an even number of days: the average of the
-  // two in the middle, rounded down, as jj Market and Blizzard's hourly file count it (24 Dec, board: one usual price everywhere)
+  // two in the middle, rounded down, as jj Market and Blizzard's hourly file count it (24 Dec, board: one usual price everywhere). Listed on fewer
+  // than 3 of those days: the last 7 days it was listed on
   window.wsUsual = function (hist, id) {
-    var u = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[2]; }).slice(-7).map(function (d) { return d[2]; }).sort(function (a, b) { return a - b; });
+    var p = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[2]; }), w = p.filter(function (d) { return d[0] >= hist.today - 7; });
+    var u = (w.length >= 3 ? w : p.slice(-7)).map(function (d) { return d[2]; }).sort(function (a, b) { return a - b; });
     return u.length >= 3 ? Math.floor((u[(u.length - 1) >> 1] + u[u.length >> 1]) / 2) : null;
   };
   // What a sale really brings (24 Dec, board; jj Market counts the same): on about 1 item in 6 people pay clearly less than the usual price.
