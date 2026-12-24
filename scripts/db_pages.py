@@ -739,7 +739,9 @@ def main():
     import gear_source; gear_source.main(True)   # who sells the Theramore Expeditionary Force's gear (24 Dec)
     import item_needs; item_needs.main(True)     # "Requires Timbermaw Hold - Revered", "Requires Knight-Captain" (24 Dec)
     import vendor_changes; vendor_changes.main(True)   # what a vendor pays, by the game's own rule (24 Dec)
+    import loot_rolls; loot_rolls.main(True)   # loot rolled two or three times counts every roll (24 Dec)
     import boss_chance; boss_chance.main(True)   # a dungeon boss's drop chance = the Dungeons page's (24 Dec)
+    import drop_needs; drop_needs.main(True)   # "Drops only while you wear the Argent Dawn Commission" (24 Dec)
     import vendor_ask; vendor_ask.main(True)     # what a vendor asks for gear (24 Dec)
     import subprocess; subprocess.run([sys.executable, os.path.join(REPO, 'scripts/rares.py'), '--loot'], check=True)   # a rare's loot = what these pages say (24 Dec)
     import season_items; season_items.items(True)   # Season of Discovery's runes: nobody can get them on Forever
