@@ -29,6 +29,7 @@
 .hq-wp.opt .hq-disc { opacity: .8; }
 .hq-sum { display: grid; gap: 10px; align-content: start; } .hq-sum > .hq-ans { margin-top: -4px; }   /* the words start at the map's top edge */
 .hq-ans { margin: 0; font: 400 24px/1.15 var(--head); color: var(--hink); }
+.hq-gone { margin: 0; font-size: 13px; line-height: 1.45; color: var(--hquiet); max-width: 60ch; }
 .hq-ans2 { margin: -4px 0 2px; font-size: 14px; color: var(--hbody); max-width: 46ch; }
 .hq-dl { display: grid; grid-template-columns: auto 1fr; margin: 0; border-top: 1px solid var(--hrule); }
 .hq-dl dt, .hq-dl dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--hrule); font-size: 13.5px; }
@@ -107,7 +108,7 @@
 .hq-txt summary { cursor: pointer; font-size: 13px; color: var(--hquiet); list-style: none; } .hq-txt summary::before { content: "▸ "; } .hq-txt[open] summary::before { content: "▾ "; }
 .hq-par { margin-top: 8px; padding: 20px 24px 18px; color: #3d2612; font: 15px/1.5 Georgia, serif; background: url(/assets/ui/hl-parch.webp) center / 100% 100%; }
 .hq-par p { margin: 0 0 8px; } .hq-par p:last-child { margin: 0; }
-.hq-srcs { margin: 6px 0 0; font-size: 12px; color: var(--hfaint); line-height: 1.5; }
+.hq-srcs { margin: 6px 0 0; font-size: 12px; color: var(--hquiet); line-height: 1.5; }
 .hq-srcs button { all: unset; cursor: pointer; color: var(--hquiet); text-decoration: underline dotted; margin-left: 4px; }
 @media (max-width: 1000px) { .hq-steps { grid-template-columns: 1fr; } .hq-rws { grid-template-columns: 1fr 1fr; gap: 16px 10px; } }
 @media (max-width: 760px) {
@@ -190,7 +191,7 @@
 .hq-menu button { all: unset; display: grid; gap: 1px; padding: 6px; border-radius: 2px; cursor: pointer; color: var(--hink); }
 .hq-menu button:hover, .hq-menu button:focus-visible { background: #ffffff10; }
 .hq-menu button code { font: 11.5px/1.35 var(--body); color: var(--hquiet); }
-.hq-menu .hq-mn { padding: 6px 6px 0; margin-top: 2px; border-top: 1px solid var(--hrule); font-size: 11.5px; color: var(--hfaint); }
+.hq-menu .hq-mn { padding: 6px 6px 0; margin-top: 2px; border-top: 1px solid var(--hrule); font-size: 11.5px; color: var(--hquiet); }
 .hq-toast { position: fixed; z-index: 61; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px;
   font-size: 13px; color: var(--hink); background: #0b0b10f5; border: 5px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; box-shadow: 0 10px 26px #000c; white-space: nowrap; }
 .hq-toast .hq-tick { color: #7fd36a; } .hq-toast code { font: 12.5px var(--body); color: var(--hquiet); }
@@ -222,7 +223,7 @@ a.hq-dtag { text-decoration: none !important; }
 .hq-zs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .hq-zs button { all: unset; cursor: pointer; color: var(--hquiet); border-bottom: 1px solid transparent; white-space: nowrap; }
 .hq-mo { color: var(--hquiet); text-decoration: underline dotted color-mix(in srgb, var(--hquiet) 70%, transparent); text-underline-offset: 3px; white-space: nowrap; }
-.hq-zs button i { font-style: normal; color: var(--hfaint); }
+.hq-zs button i { font-style: normal; color: var(--hquiet); }
 .hq-zs button.on { color: var(--hink); border-bottom-color: var(--hbronze); } .hq-zs button:hover { color: var(--hink); }
 .hq-chain a.hq-cl2 { color: var(--hink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 70%, transparent); text-underline-offset: 3px; }
 .hq-arr { font-style: normal; color: var(--hquiet); }
@@ -332,7 +333,7 @@ html.ws-site[data-theme="light"] .hq-head h1 { color: var(--ink) !important; tex
 /* Quests page: Zones by level (4 Dec). One row per zone: name, a small bar per level (lit = main range), the range. */
 .hq-view button { padding: 6px 14px; }
 .hq-view button.on { color: var(--hink); background: color-mix(in srgb, var(--hbronze) 22%, var(--hfield)); box-shadow: inset 0 -2px 0 var(--hbronze); }
-.hq-zkey { color: var(--hfaint); }
+.hq-zkey { color: var(--hquiet); }
 .hq-zg { --zN: var(--hbronze); --zA: #4f95e0; --zH: #d0574c; --zoff: color-mix(in srgb, var(--hquiet) 38%, transparent); position: relative; }
 .hq-zax, .hq-zr { display: grid; grid-template-columns: 168px 1fr 58px; align-items: center; column-gap: 14px; }
 .hq-zax { height: 26px; font-size: 11px; color: var(--hquiet); border-bottom: 1px solid var(--hrule); position: sticky; top: 0; z-index: 2; background: var(--bg); }
@@ -483,3 +484,7 @@ html.ws-site[data-theme="light"] .hq-mw em.rd { color: #1a7f0e; }
   .hq-rws:has(> :nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
 .hq-noz { font-style: normal; color: var(--hquiet); }
+
+html.ws-site .hq .hq-meta .hq-t1 { white-space: nowrap; }
+/* side, class and "Group quest" may need a third line on a phone: never "Group..." (23 Dec) */
+@media (max-width: 899px) { html.ws-site .hq .ws-ph .ws-pl.hq-meta { -webkit-line-clamp: 4; } }

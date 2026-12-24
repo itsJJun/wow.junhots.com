@@ -568,8 +568,7 @@ def main():
         if dl:
             chs = sorted((r[7] or 0) for r in dl)
             if len(dl) >= 30 and chs[len(chs) // 2] < 2:   # a world drop: hundreds of monsters at a tiny chance
-                lv = [int(p) for r in dl for p in r[2].split('-') if p.isdigit()]
-                src['wd'] = [len(dl), min(lv) if lv else 0, max(lv) if lv else 0]
+                src['wd'] = [len(dl), *world_drops.near([[int(v) for v in r[2].split('-')] for r in dl if r[2]])]
                 dl = [r for r in dl if (r[7] or 0) >= 2][:8]
             elif len(dl) >= 40:   # many monsters: their usual levels (the middle 80%), for a one-line summary
                 lv = sorted(int(r[2].split('-')[-1]) for r in dl if r[2] and r[2].split('-')[-1].isdigit() and not r[5])
@@ -732,6 +731,7 @@ def main():
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof'], 'startw': GDB['startw'], 'wtrain': GDB['wtrain']}, separators=(',', ':')))
     import made_source; made_source.main(True)   # camping things, Craftsman's Writs, Waylaid Crates, what a mage conjures
     import source_tidy; source_tidy.main(True)   # monsters and chests without a place or with a stand-in level
+    import tip_marks; tip_marks.main(True)       # colour marks and money icons in tooltips (23 Dec)
     import season_items; season_items.items(True)   # Season of Discovery's runes: nobody can get them on Forever
     # Best gear by level (5 Dec, wowf.io idea 11): g.json + best.json, shared with jj Gear (scripts/best_gear.py)
     import best_gear
