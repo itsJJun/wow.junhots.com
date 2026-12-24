@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "new",
+    "title": "Home shows the game's holidays",
+    "text": "What is on now or starts within 30 days, like Winter Veil until January 2, with the game's own dates. A click opens that holiday's quests, and with your character loaded it says how many you can do now.",
+    "link": "/",
+    "linkText": "Open Home"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "fix",
     "title": "Gathering map: silver, gold and truesilver are as rare as in the game",
     "text": "Best zones counted far too many rare veins in some zones: 21 gold veins standing in Tanaris at one time, when it is about one. A rare vein now counts as 5 of 100 in a common vein's place, as the Classic data has it. Iron in Tanaris, tin in Dustwallow Marsh, and silver and truesilver in four zones were missing from the map and are on it now.",
