@@ -251,7 +251,7 @@
       var ql = function (n, id) { return '<a href="' + (id ? qurl(id, n) : '/quest/?q=' + encodeURIComponent(n)) + '">' + esc(n) + '</a>'; };   // (one of several of that name: the list shows them)
       var m = r.m[i], w = m && m.pop ? m : null, x = r.x[i] != null ? r.t[r.x[i]] : null, need = typeof x === 'string' && /^Needs (.+) (\d+), the route/.exec(x), why = '';
       if (w) m = w[0];
-      if (m != null) why = (w ? 'Together with ' + ql(w[1], w[2]) + (w[3] ? ' and the quests before it,' : ',') + ' it' : 'It') + (m ? ' would make the way to 60 ' + (m > 0 ? 'about ' + m + '\u00a0min ' : '') + 'longer' : ' would not get you to 60 sooner');
+      if (m != null && m >= 0) why = (w ? 'Together with ' + ql(w[1], w[2]) + (w[3] ? ' and the quests before it,' : ',') + ' it' : 'It') + (m ? ' would make the way to 60 about ' + m + '\u00a0min longer' : ' would not get you to 60 sooner');
       else if (x && x.pop) why = x[0] + ql(x[1], x[2]) + esc(x[3]);
       else if (x && !(need && GAME && skill(need[1]) >= +need[2])) why = esc(x);
       return '<span class="hq-q">Not on your route' + (why ? '<br>' + why : '') + '</span>';
