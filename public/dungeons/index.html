@@ -883,7 +883,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <section class="card" id="dSec">
   <div class="dhead" id="dhead"></div>
-  <p class="wf-answer" id="dans"></p><script src="/assets/gear-score.js" defer></script><script src="/assets/db.js" defer></script>
+  <p class="wf-answer" id="dans"></p><script src="/assets/gear-score.js" defer></script><script src="/assets/best-pick.js" defer></script><script src="/assets/db.js" defer></script>
 </section>
 
 <div class="grid" id="grid">
@@ -1180,7 +1180,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var d = cur; if (!d || !GAME || !window.wsWornUps || (WU.s === d.s && WU.g === GAME)) return;
     WU = { s: d.s, g: GAME, ups: {} };
     var ids = []; d.b.forEach(function (b) { b.l.forEach(function (x) { ids.push(x[0]); }); });
-    wsWornUps(ids).then(function (r) { if (WU.s !== d.s || cur !== d) return; WU.ups = r ? r.ups : {}; WU.me = r && r.me; drawLF(); drawBosses(); drawWorn(); });
+    var show = function (r) { if (WU.s !== d.s || cur !== d) return; WU.ups = r ? r.ups : {}; WU.me = r && r.me; drawLF(); drawBosses(); drawWorn(); };
+    wsWornUps(ids, show).then(show);
   }
   // the route's upgrades, minus what your game file says you already wear
   function routeUps(d) { return (BG[d.n] || []).filter(function (x) { return !(GAME && GAME.worn && GAME.worn.has(x[0])); }); }
@@ -1197,11 +1198,15 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var l = WU.s === d.s ? Object.keys(WU.ups).filter(function (k) { return !owned(+k); }).map(function (k) { return [+k, WU.ups[k]]; }) : [];
     if (!l.length) { a.className = ANS.cls; a.innerHTML = ANS.html; return; }
     var gain = function (x) { return x[1].emp ? -1 : x[1].mine - x[1].vsc; };
-    l.sort(function (x, y) { return gain(y) - gain(x); });
+    // (the pieces of a set that only bring a gain together are one entry with one number, never the same 38% twice: board, 24 Dec)
+    var nL = l.length, one = {};
+    l.forEach(function (x) { if (x[1].sid && !one[x[1].sid]) { one[x[1].sid] = x; x[2] = []; x[3] = x[1].all; } });
+    l = l.filter(function (x) { var o = one[x[1].sid || x[1].part]; if (o) o[2].push(x[0]); return !o || o === x; });
+    l.sort(function (x, y) { return (y[3] || gain(y)) - (x[3] || gain(x)); });
     var nm = function (id, n, q) { return '<b class="q' + q + '" data-item="' + id + '" tabindex="0">' + esc(n) + '</b>'; };
-    var list = function (xs, f) { var t = xs.slice(0, 4).map(f); if (xs.length > 4) t.push(xs.length - 4 + ' more'); return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
-    var now = list(l, function (x) { var it = IT[x[0]] || ['Item ' + x[0], 1]; return nm(x[0], it[0], it[1]) + ' <i class="wu' + (x[1].rl > level() ? ' later' : '') + '">' + (x[1].emp ? 'empty slot' : esc(x[1].lab)) + '</i>'; });
-    var said = l.slice(0, 4).map(function (x) { return +x[0]; }), more = ANS.ups.filter(function (x) { return said.indexOf(+x[0]) < 0; });   // (one name, once)
+    var list = function (xs, f, n) { var t = xs.slice(0, 4).map(f); if (xs.length > 4) t.push((n || xs.length) - xs.slice(0, 4).reduce(function (a, x) { return a + (n && x[2] ? x[2].length : 1); }, 0) + ' more'); return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
+    var now = list(l, function (x) { var w = (x[2] || [x[0]]).map(function (i) { var it = IT[i] || ['Item ' + i, 1]; return nm(i, it[0], it[1]); }); return w[0] + (w.length > 1 ? ' with ' + (w.length > 2 ? w.slice(1, -1).join(', ') + ' and ' : '') + w[w.length - 1] : '') + ' <i class="wu' + (x[1].rl > level() ? ' later' : '') + '">' + (x[1].emp ? 'empty slot' : esc(x[1].lab)) + '</i>'; }, nL);
+    var said = [].concat.apply([], l.slice(0, 4).map(function (x) { return x[2] || [+x[0]]; })), more = ANS.ups.filter(function (x) { return said.indexOf(+x[0]) < 0; });   // (one name, once)
     var later = ANS.ups.length && ANS.lv ? !more.length ? '' : ' By level ' + ANS.lv + ', ' + list(more, function (x) { return nm(x[0], x[1], x[5]); }) + (more.length === 1 ? ' still beats' : ' still beat') + ' your route\'s gear.' :
       ANS.lv ? ' By level ' + ANS.lv + ' your route\'s gear is better.' : '';
     a.className = 'wf-answer good';
@@ -1225,7 +1230,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       // ONE count tag per boss (board 5 Dec): with your game file, "▲ N for you" counts what beats your gear now and what beats your
       // route's gear (the split is in its hover); without it, the route's "N upgrades"
       var rOnly = b.l.filter(function (x) { return upIds[x[0]] && !owned(x[0]) && !needOf(x[0]); }).length, nAll = wn + rOnly;
-      var upTag = wn ? '<span class="tg wu" title="' + wn + (wn === 1 ? ' drop beats' : ' drops beat') + ' what you wear now (your game file)' + (rOnly ? '; ' + rOnly + (rOnly === 1 ? ' more beats' : ' more beat') + ' the gear your route gives' : '') + '">▲ ' + nAll + ' for you</span>'
+      var wSet = b.l.filter(function (x) { var w = needOf(x[0]); return w && w.set; }).length;   // (no upgrade alone: with the rest of a set)
+      var upTag = wn ? '<span class="tg wu" title="' + wn + (wn === 1 ? ' drop beats' : ' drops beat') + ' what you wear now (your game file)' + (wSet ? ', ' + (wSet === wn ? (wn === 1 ? '' : 'each ') : wSet + ' of them ') + 'with the rest of its set' : '') + (rOnly ? '; ' + rOnly + (rOnly === 1 ? ' more beats' : ' more beat') + ' the gear your route gives' : '') + '">▲ ' + nAll + ' for you</span>'
         : u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '';
       var lfn = lfActive() && b.l.length ? b.l.filter(function (x) { return lfPass(x[0], upIds); }).length : -1;   // loot filter on: how many of its drops match
       var lfOnlyUp = LF.who === 'up' && !lfTypes().length && !LF.st && !LF.lo && !LF.hi;   // then the upgrade tags already say it: no "N matches" beside them
@@ -1392,7 +1398,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
       return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
         '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + (GAME && GAME.have && GAME.have[x[0]] ? '<span class="hv" title="From your jj Snapshot file">✓ ' + esc(GAME.have[x[0]]) + '</span>' : '') + '</span></span>' +
-        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + pcSay(x[1]) + '</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (w ? '<span class="tg wu' + (w.rl > level() ? ' later' : '') + '" title="' + esc((!w.emp ? (w.wi ? 'With your ' + w.wi + ': score ' : 'Score ') + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + (u ? '. It also beats the gear your route gives' : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : !w.emp ? w.lab : 'empty slot') + '</span>' : u ? '<span class="tg up">upgrade</span>' : '') + '</span></li>';
+        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + pcSay(x[1]) + '</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (w ? '<span class="tg wu' + (w.rl > level() ? ' later' : '') + '" title="' + esc((w.set ? w.set + ': ' + w.lab.replace(' as a set', '') + ' over what you wear' : !w.emp ? (w.wi ? 'With your ' + w.wi + ': score ' : 'Score ') + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + (u ? '. It also beats the gear your route gives' : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : !w.emp ? w.lab : 'empty slot') + '</span>' : u ? '<span class="tg up">upgrade</span>' : '') + '</span></li>';
     }).join('') + '</ul>' + (hid ? '<p class="loot-hid">' + (l.length ? hid + ' more hidden by your loot filter' : 'All ' + hid + ' drops hidden by your loot filter') + '</p>' : '');
     if (!l.length) h = h.replace(/^<ul class="loot">[\s\S]*?<\/ul>/, '');
     if (fold.length) {
