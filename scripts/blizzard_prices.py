@@ -416,10 +416,22 @@ def item_names():
         print('item names not read:', str(e)[:200]); return {}
 
 
-def mats_text(snap, items, hist, sold, names):
+def depths(cur):
+    """{item: the price at its 100th piece from the bottom, or at the middle one with fewer than 200 listed}: where the market stands (site.js depth)"""
+    lad, out = {}, {}
+    for iid, qty, unit, _, _ in cur.values(): l = lad.setdefault(iid, {}); l[unit] = l.get(unit, 0) + qty
+    for iid, l in lad.items():
+        k = min(100, (sum(l.values()) + 1) // 2)
+        for p in sorted(l):
+            k -= l[p]
+            if k <= 0: out[iid] = p; break
+    return out
+
+
+def mats_text(snap, items, hist, sold, names, deep={}):
     """a house's most traded materials now, for Home (src/index.js /api/blizm), as JSON:
-    {asOf, i: [[id, name, quality, icon, cheapest now, usual (middle of the last 7 days' usual prices), units listed, sold a day
-    in the region (TSM), [the usual price of each of the last 14 days, then now]], ...]}, most coin traded first.
+    {asOf, i: [[id, name, quality, icon, where the market stands now (depths: 30 pieces of Sungrass at 1s, the next 9s 97c, stood on Home as "1s, -91%", 24 Dec), usual (middle of the last 7 days' usual prices), units listed, sold a day
+    in the region (TSM), [the usual price of each of the last 14 days, then the level today (site.js wsLevel): it against usual is the row's %]], ...]}, most coin traded first.
     Only what really trades: 3+ listings now, 50+ sold a day in the region, prices on 5+ earlier days."""
     today, out = day_of(snap), []
     for iid, (name, q, icon) in names.items():
@@ -430,7 +442,8 @@ def mats_text(snap, items, hist, sold, names):
         if len(past) < 5:
             continue
         usual = usual_of({iid: hist[iid]}, today)[iid]
-        out.append((t * usual, [iid, name, q, icon, e[0], usual, e[1], round(t), past[-13:] + [e[0]]]))
+        at = deep.get(iid, e[0]); v = [at] + [hist[iid][d][1] for d in (today - 1, today) if d in hist[iid] and hist[iid][d][1]]
+        out.append((t * usual, [iid, name, q, icon, at, usual, e[1], round(t), past[-13:] + [sorted(v)[1] if len(v) == 3 else at]]))
     out.sort(key=lambda x: (-x[0], x[1][0]))
     return json.dumps({'asOf': snap, 'i': [r for _, r in out[:MATS]]}, separators=(',', ':'))
 
@@ -510,7 +523,7 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
             if after: state['tsmFresh'] = today
     for d in list(tsm):
         if d <= today - DAYS: del tsm[d]
-    p_secs, h_secs, meta, per_house, lifelog = [], [], {}, {}, []
+    p_secs, h_secs, meta, per_house, deep, lifelog = [], [], {}, {}, {}, []
     for h, t, cur in sorted(got):
         H = state['hist'].get(h, {}); us = usual_of(H, today)
         text, items = prices_text(snap, h, cur, suffix_of, us, {} if fac.get(h) == 'N' else worth_of(H, today, us))   # (the neutral houses: always the usual price)
@@ -522,7 +535,7 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         last = state.setdefault('last', {}).setdefault(h, {})
         keep_last(last, state['hist'][h], today)
         p_secs.append((h, text)); h_secs.append((h, history_text(snap, h, state['hist'][h], tsm, last)))
-        meta[h] = [len(items), fac.get(h, '?'), t]; per_house[h] = items
+        meta[h] = [len(items), fac.get(h, '?'), t]; per_house[h] = items; deep[h] = depths(cur)
         state['prev'][h] = {aid: (x if x[4] else x[:4]) for aid, x in cur.items()}   # bonuses kept only where there are some
         print(region, h, fac.get(h), '| listings', len(cur), '| items', len(items), '| sold, ran out',
               'not compared' if sold is None else (sum(sold[0].values()), sum(sold[1].values())))
@@ -547,7 +560,7 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         sb = None; print(region, 'shards skipped:', str(e)[:200])
     try:
         names = item_names()
-        mb = bundle(region, 'm', snap, [(h, mats_text(snap, per_house[h], state['hist'][h], tsm.get(max(tsm)) if tsm else {}, names)) for h in per_house], {}) if names else None
+        mb = bundle(region, 'm', snap, [(h, mats_text(snap, per_house[h], state['hist'][h], tsm.get(max(tsm)) if tsm else {}, names, deep[h])) for h in per_house], {}) if names else None
     except Exception as e:   # an extra too: without it Home leaves its price list out
         mb = None; print(region, 'materials skipped:', str(e)[:200])
     print(region, 'TSM days', sorted(tsm), '| items today', len(tsm.get(today) or {}))

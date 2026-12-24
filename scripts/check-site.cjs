@@ -2862,11 +2862,17 @@ print(json.dumps([
         return { id, spend: n('g') * 10000 + n('s') * 100 + n('c'), kinds: document.querySelectorAll('[data-plan="' + id + '"] .buy .src').length }; });
       await p2.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!(window.WSTREND && window.wsHist && window.wsRaw)), 20000);
       o.vs = await p2.evaluate(async () => { const [raw, h] = await Promise.all([wsRaw(), wsHist()]); return { mat: Math.round(WSTREND.of(raw, h, 14047, 0, true).vs), one: Math.round(WSTREND.of(raw, h, 14047).vs), shown: [...document.querySelectorAll('.wst-ch')].filter(x => /[−+]([5-9]|\d\d)/.test(x.textContent)).length }; });
+      // the item page and the Auction house (24 Dec: 30 of 5,954 Sungrass at 1s stood there as "91% cheaper than usual")
+      await p2.goto(BASE + 'item/14047', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!document.querySelector('.hd-big')), 20000); await p2.waitForTimeout(400);
+      o.item = await p2.evaluate(() => { const b = document.querySelector('.hd-big'); return b ? b.closest('section, div:not(.hd-big)').textContent.replace(/\s+/g, ' ') : ''; });
+      await p2.goto(BASE + 'auction-house/?q=Runecloth&i=14047', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!document.querySelector('.ah-t tr[data-id="14047"] .ah-vs')), 20000);
+      o.ah = await p2.evaluate(() => document.querySelector('.ah-t tr[data-id="14047"] .ah-vs').textContent + ' | ' + (document.querySelector('.ah-st') || {}).textContent);
       p2.errs.length && fail('cheapstack', '/', 'script errors: ' + p2.errs.join(' | ')); await p2.context().close();
     }
     const a = see[false], b = see[true], drop = 1 - b.batch.spend / a.batch.spend;
     /same price/.test(b.trend) && Object.keys(a.tags).length > 2 && Object.keys(a.tags).every(k => !(k in b.tags) || a.tags[k] === b.tags[k]) ? ok('cheapstack', '/profession-leveling/', 'the price trend compares usual with usual: "' + b.trend.trim() + '", and Buy now / Wait stay') : fail('cheapstack', '/profession-leveling/', JSON.stringify([a.trend, b.trend, a.tags, b.tags]));
     a.batch.spend > 0 && a.batch.id === b.batch.id && drop > 0 && drop < 0.12 ? ok('cheapstack', '/tailoring-finder/', `a batch of 100 costs ${(drop * 100).toFixed(1)}% less with 20 cheap pieces of each material, not 72%`) : fail('cheapstack', '/tailoring-finder/', JSON.stringify([a.batch, b.batch, drop]));
+    /only 20 that cheap, then/.test(b.item) && !/cheaper than usual/.test(b.item) && !/that cheap/.test(a.item) && /^usual \| .*only 20/.test(b.ah) && !/only/.test(a.ah) ? ok('cheapstack', '/item/', 'item page and Auction house: 20 cheap pieces are named as 20, the price stays "usual"') : fail('cheapstack', '/item/', JSON.stringify([a.item, b.item, a.ah, b.ah]).slice(0, 700));
     Math.abs(b.vs.mat) <= 3 && b.vs.one < -60 && !b.vs.shown ? ok('cheapstack', '/mat-timing/', 'vs usual goes by where the price stands (' + b.vs.mat + '%), not by the cheapest listing (' + b.vs.one + '%)') : fail('cheapstack', '/mat-timing/', JSON.stringify([a.vs, b.vs]));
   }
 
@@ -5053,7 +5059,10 @@ H = lambda *p: {day - len(p) + i: [v, v, 1, None, 0, None] for i, v in enumerate
 names = {1: ('Test Cloth', 1, 'x'), 2: ('Test Bar', 1, 'x'), 3: ('Test Rare', 1, 'x'), 4: ('Test New', 1, 'x')}
 items = {1: [80, 500, 9], 2: [900, 40, 5], 3: [50, 2, 1], 4: [50, 90, 9]}
 hist = {1: H(100, 100, 90, 110, 100, 300), 2: H(500, 500, 500, 500, 500), 3: H(1, 1, 1, 1, 1, 1), 4: H(5, 5)}
-print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, names))
+cur = {1: (1, 30, 5, 3, ()), 2: (1, 470, 80, 3, ()), 3: (2, 10, 900, 3, ()), 4: (2, 30, 950, 3, ())}
+if B.depths(cur) != {1: 80, 2: 950}: names[1] = ('depths ' + str(B.depths(cur)), 1, 'x')
+items[1][0] = 5   # 30 cheap pieces are no fall of a price
+print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, names, {1: 80}))
 `]).toString());
     const got = JSON.stringify(py.i);
     got === JSON.stringify([[1, 'Test Cloth', 1, 'x', 80, 100, 500, 900, [100, 100, 90, 110, 100, 300, 80]], [2, 'Test Bar', 1, 'x', 900, 500, 40, 60, [500, 500, 500, 500, 500, 900]]])

@@ -10,6 +10,8 @@
      supply  days until what is listed now would sell out at that rate
    WSTREND.of(raw, hist, id, tsmSpd, true): for materials. ch, vs and the line's end go by where the price stands today (site.js wsLevel), not by
      the cheapest listing: 20 cheap pieces are no fall of a price (23 Dec, board). now stays the cheapest
+   WSTREND.bulk(cls) -> is a thing of this class (Blizzard's number) bought in amounts, so a material: consumables, reagents, ammo, trade goods
+   WSTREND.few(raw, id) -> [how many, the next price] when only a few pieces stand far under all the others, else null
    WSTREND.chg(ch, label, buy) -> '▲ +5%' / '▼ −1%' html;  WSTREND.spark(pts) -> small svg line;  WSTREND.days(supply) -> '4 days'
    WSTREND.speed(t) -> {k: 'fast'|'ok'|'slow', label: 'Fast'|'OK'|'Slow'} or null: how fast it sells (see SPEED below) */
 (function () {
@@ -34,6 +36,12 @@
       ch: now && y ? (at - y) / y * 100 : null, u7: u7, vs: now && u7 ? (at - u7) / u7 * 100 : null, pts: pts, spd: spd, spdSrc: src,
       supply: spd > 0 ? listed / spd : null
     };
+  }
+  var bulk = function (c) { return c === 0 || c === 5 || c === 6 || c === 7; };
+  function few(raw, id) {
+    var l = raw && raw.ladder && raw.ladder[id], it = raw && raw.items[id], n = 0; if (!l || !it) return null;
+    for (var i = 0; i + 1 < l.length && n < 100; i++) { n += l[i][1]; if (l[i + 1][0] >= 1.5 * l[0][0]) return n < 100 && n < it[1] / 4 ? [n, l[i + 1][0]] : null; }
+    return null;
   }
   // colour = good or bad for YOU: buying (buy = true) cheaper than usual is green and dearer amber, selling the other way round
   // (board, 22 Dec: "-16%" stood red beside a green "Buy now"). Under 3% either way is grey.
@@ -71,5 +79,5 @@
     '.wst-sp circle{fill:var(--accent)}.wst-sp.none{width:64px;height:18px}.wst-ch small{font-size:11px;color:var(--muted)}' +
     '.wst-spd{font-weight:600}.wst-spd.fast{color:var(--good)}.wst-spd.slow{color:var(--bad)}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
-  window.WSTREND = { of: of, chg: chg, spark: spark, days: days, speed: speed };
+  window.WSTREND = { of: of, chg: chg, spark: spark, days: days, speed: speed, bulk: bulk, few: few };
 })();
