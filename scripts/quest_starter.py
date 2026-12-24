@@ -15,6 +15,7 @@ its page does, a link there ("it": 149 Craftsman's Writs named no source).
 data/quest-who.json, by hand, for quests whose page said "We don't know who gives it yet" though we do (24 Dec: Commander Folkar stands on our own Dungeons
 page): "s" = gives, "t" = takes, each a person ("in" = the dungeon he stands in) or the quest that has the same words, and "why"."""
 import csv, glob, json, math, os, re, sys
+from quest_faces import face, walk
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/starters.json')
 read = lambda f: json.load(open(f, encoding='utf-8'))
@@ -87,7 +88,7 @@ def table(sparse, qdb):
         if len(l) > 2: dots[q] = [v for p in l for v in p]
     K = read(os.path.join(PUB, 'data/npcs.json')); H = K['n']
     def spot(nm, i):
-        w = {'n': nm, 'k': 'n', 'id': i, 'd': K['k'].get(nm, 0), **({'h': 1} if str(i) in H else {})}; sp = D['Npc'][str(i)].get('7')
+        w = {'n': nm, 'k': 'n', 'id': i, 'd': face(i), **({'h': 1} if str(i) in H else {})}; sp = D['Npc'][str(i)].get('7')
         for a, l in (sp.items() if isinstance(sp, dict) else []):
             if a in um and l and l[0][0] >= 0 and str(um[a][0]) in M:
                 pt = place(um[a][0], *l[0][:2]); return {**w, 'um': um[a][0], 'x': l[0][0], 'y': l[0][1], 'z': um[a][1], 'pin': pt[0], 'fly': pt[1]}
@@ -101,7 +102,7 @@ def more(s, x, sp, K):
     src, w = x.get('src') or {}, {k: v for k, v in s.items() if k not in ('mob', 'mn', 'sp', 'it')}; d = {r[1]: r for r in src.get('d') or []}
     if not any(w.get(k) for k in ('src', 'fq', 'inn')) and src.get('o'): w['inn'] = list(dict.fromkeys(r[1] for r in src['o']))[:3]
     m = [d[n] for n in w.get('src') or [] if n in d]
-    if m and len(m) == len(w['src']): w['mob'] = [{'n': r[1], 'id': r[0], 'lv': r[2], 'e': r[3], 'd': K.get(r[1], 0)} for r in m]
+    if m and len(m) == len(w['src']): w['mob'] = [{'n': r[1], 'id': r[0], 'lv': r[2], 'e': r[3], 'd': face(r[0])} for r in m]
     if w.get('mob') and len(d) > len(m): w['mn'] = max(len(d), src.get('dn') or 0) - len(m)
     if sp: w['sp'] = sp
     if src and not any(w.get(k) for k in ('src', 'fq', 'inn')): w['it'] = 1
@@ -109,7 +110,7 @@ def more(s, x, sp, K):
 
 
 def main(write):
-    P, I, bad = read(DATA), items(), []; dots, E, K = P.pop('+'), P.pop('-'), read(os.path.join(PUB, 'data/npcs.json'))['k']; ip = os.path.join(PUB, 'quest/data/index.json'); X = read(ip); from quest_flight import on_foot, put; put(E)
+    P, I, bad = read(DATA), items(), []; dots, E, K = P.pop('+'), P.pop('-'), read(os.path.join(PUB, 'data/npcs.json'))['k']; ip = os.path.join(PUB, 'quest/data/index.json'); X = read(ip); from quest_flight import on_foot, put; put(E); walk(E, [])
     P = {q: [*v[:6], on_foot(v[2:5], v[6]) if v[6] else v[6]] for q, v in P.items()}   # (the flight point: on foot, not through a mountain)
     WHO, near = read(os.path.join(REPO, 'scripts/data/quest-who.json')), {}
     for f in shards('quest'):
@@ -117,7 +118,7 @@ def main(write):
     H = read(os.path.join(PUB, 'data/npcs.json'))['n']
     def person(w, side):
         if isinstance(w, str): return {k: v for k, v in near[w][side].items() if k != 'dg'}
-        return {'n': w['n'], 'k': w.get('k', 'n'), **({'id': w['id']} if w.get('id') else {}), 'd': K.get(w['n'], 0), **({'h': 1} if str(w.get('id')) in H else {}), 'z': w.get('in') or w.get('z') or '', **({'in': 1} if w.get('in') else {})}
+        return {'n': w['n'], 'k': w.get('k', 'n'), **({'id': w['id']} if w.get('id') else {}), 'd': face(w.get('id')), **({'h': 1} if str(w.get('id')) in H else {}), 'z': w.get('in') or w.get('z') or '', **({'in': 1} if w.get('in') else {})}
     for f in shards('quest'):
         d = read(f); n = len(bad)
         for q, (i, z, um, x, y, pin, fly) in P.items():

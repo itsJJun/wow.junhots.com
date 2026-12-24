@@ -50,6 +50,8 @@
   var rurl = function (id, sl) { return '/recipe/' + id + '/' + (sl || ''); };
   // on two lines the count stays right behind the last word, and no line starts with "-" ("Formula: Enchant Bracer -" / "Greater Intellect")
   function dash(n) { return esc(n).replace(/ - /g, '\u00a0- '); }
+  // a title too long for one line breaks after its dash, never inside "2H Weapon" (24 Dec, designer: "Formula: Enchant 2H Weapon -" / "Mighty Spell Power")
+  function title(n) { var p = dash(n).split('\u00a0- '); return p.length < 2 ? p[0] : p.map(function (s, i) { return '<span class="hd-tw">' + s + (i < p.length - 1 ? '\u00a0-' : '') + '</span>'; }).join(' '); }
   function nameOf(n, extra) { return '<span>' + dash(n) + (/<em>/.test(extra || '') ? extra.replace(/^ /, '\u00a0') : '') + '</span>' + (/<em>/.test(extra || '') ? '' : extra || ''); }
   function ilink(c, extra) {   // c = [id, name, quality, icon]
     // (an item the game files don't name, e.g. "Item 23567" in Crystal Infused Bandage, has no page: no link to a 404, 12 Dec sweep)
@@ -143,11 +145,11 @@
     if (histIds) prices().then(function (P) { if (P) setTimeout(function () { if (!full) draw(P); }, 1500); });
   }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
-  // what selling one brings: today's cheapest listing, or its usual price when that listing stands above it (one lone listing
-  // is no price: 22 Dec, board). -> {c, now, us} or null. sure(): are its sales known? (site.js wsSells; null = can't tell)
+  // what selling one brings: today's cheapest listing, or what people pay for it (its usual price, or less: site.js wsWorth) when that listing stands above it (one lone listing
+  // is no price: 22 Dec, board). -> {c, now, us, w} or null. sure(): are its sales known? (site.js wsSells; null = can't tell)
   function sellAt(P, id) {
-    var now = nowPrice(P, id), us = P && P.hist && window.wsUsual ? wsUsual(P.hist, id) : null;
-    return now ? { c: us && us < now ? us : now, now: now, us: us } : null;
+    var now = nowPrice(P, id), us = P && P.hist && window.wsUsual ? wsUsual(P.hist, id) : null, w = us ? wsWorth(P.hist, id) : null;
+    return now ? { c: w && w < now ? w : now, now: now, us: us, w: w } : null;
   }
   function sure(P, id) { return P && P.hist && window.wsSells ? wsSells(P.hist, id) : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
@@ -292,6 +294,13 @@
       '<path class="hd-ca" d="' + line + ' L' + x(pts.length - 1) + ' ' + H + ' L' + x(0) + ' ' + H + ' Z"/><path class="hd-cl2" d="' + line + '"/></svg>' + dots + '</div>' +
       '<div class="hd-cax"><span>' + (pts.length - 1) + ' days ago</span><span>low ' + coin(Math.min.apply(null, pts)) + ' · high ' + coin(Math.max.apply(null, pts)) + '</span><span>' + (now ? 'now' : 'today') + '</span></div>';
   }
+  // a vendor of your side who never runs out sells it for less than the auction house (24 Dec: Coarse Thread "24c, 50% dearer than usual", a vendor asks 10c): his price for one, else 0
+  function vendorFor(x, now) {   // (worth reading only when it saves a tenth and more than 2 copper on a whole stack: board, 24 Dec)
+    var me = myFac(), v = (x.src || {}).v || [], one = x.buy ? Math.ceil(x.buy / (x.bs || 1)) : 0;
+    if (!one || x.cu || x.nr || x.pr || !v.some(function (r) { return !r[7] && !away(r) && !(me && theirs(r, me)); })) return 0;
+    return now && now - one >= now / 10 && (now - one) * (x.stk || 1) > 2 ? one : 0;
+  }
+  window.wsSellers = { cheaper: vendorFor, place: function (r) { return vplace(r); } };   // (site check)
   function pricePanel(x, P) {
     if (x.bd === 1 || x.bd === 4) return '';   // binds when picked up: never on the auction house (the tooltip says so)
     var id = String(x.id), t = P && window.WSTREND ? WSTREND.of(P.raw, P.hist, id) : null;
@@ -299,10 +308,10 @@
     if (P === null) return '<div class="hd-pp ws-load">' + head + '<p class="hq-q">Loading prices…</p></div>';
     if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Today\'s prices can\'t be reached right now.</p></div>';
     if (!t || (!t.now && !(t.pts && t.pts.length))) return '<div class="hd-pp">' + head + '<p class="hd-none">None listed in the last 14 days.</p></div>';
-    var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
+    var ven = vendorFor(x, t.now), chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 900 ? 'far above the usual price' : t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
     return '<div class="hd-pp">' + head +
       '<div class="hd-big">' + (t.now ? coin(t.now) + '<small>each, cheapest now</small>' : '<span class="hd-none">None listed right now</span>') + '</div>' +
-      '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + chart(t.pts, !!t.now) + '</div>';
+      '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + (ven ? '<p class="hd-ven"><img src="/assets/ui/vendor.png" alt=""><span>Cheaper from <a href="#sold-by">a vendor</a>: ' + coin(ven) + ' each' + (x.bs > 1 ? ', ' + x.bs + ' at a time' : '') + '</span></p>' : '') + chart(t.pts, !!t.now) + '</div>';
   }
 
   // ------------------------------------------------------------------ upgrade for you? (same scoring as Gear upgrades)
@@ -360,10 +369,10 @@
     var g = (W.gx || {})[x.id] || [0, 0, 0, 0];
     return { id: x.id, inv: x.inv, v: x.inv, c: x.c, s: x.s, st: x.st || {}, dps: x.w && x.w[0], speed: x.w && x.w[1], r: x.rl || 0, cm: x.cm, u: g[0], rs: g[1] ? [g[1], g[2]] : null, rm: g[3] || 0 };
   }
-  // the one-handers and off-hand items in your bags (a pair is weighed as one against a two-hander: G.compare's ctx.bags)
+  // the one-handers and off-hand items in your bags (a pair is weighed as one against a two-hander, and so are the two weapons of a set: G.compare's ctx.bags)
   function bagData(W, WORN) {
     if (!GAME || !WORN || !W) return Promise.resolve([]);
-    return GAME.bagP || (GAME.bagP = WSGEAR.bagItems(GAME.bagB, W.hands, WORN, function (x) { return Object.assign(vItem(x, W), { nm: x.n, sl: x.sl }); }).then(function (l) { GAME.bagI = l; return l; }));
+    return GAME.bagP || (GAME.bagP = WSGEAR.bagItems(GAME.bagB, W.hands, WORN, function (x) { return Object.assign(vItem(x, W), { nm: x.n, sl: x.sl }); }, W.sets).then(function (l) { GAME.bagI = l; return l; }));
   }
   function upData() { return Promise.all([verdictData(), wornData()]).then(function (r) { return bagData(r[0], r[1]).then(function () { return r; }); }); }
   function vWho(me) {
@@ -447,13 +456,13 @@
     if (J.two) return no('<span>Goes beside a one-hander. You hold a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.</span>');
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var vs = J.vs, mine = J.mine;
-    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
+    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : J.mate && J.mate.over ? ' alone' : '') : 'an empty slot';
     // one hand against your two-hander: what the verdict hangs on comes first (the partner in your bags, or none: jj
     // Gear's words, designer 22 Dec)
-    var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>:</span> ' : J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
+    var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>' + (J.mate.over ? ' in the ' + J.mate.over + ' hand' : '') + ':</span> ' : J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
     var cap = function (t) { return pre ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
     var lab = J.lab, mine0 = ownedHere(x);
-    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
+    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && !J.mate.over && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + pre +
       (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : lab === 'big upgrade' && vs.e ? '<b class="hd-upl">' + cap('Big upgrade') + '</b> over ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + (J.c.fx === 'old' || J.c.fx === 'both' ? ' <span class="hd-lv">(its effect not counted)</span>' : '') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + WSGEAR.scorePair(mine, vs.sc) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
@@ -479,32 +488,37 @@
 
   // ------------------------------------------------------------------ item page
   function asks(x) { return x.nr ? esc(x.nr[1]) + ' with ' + esc(x.nr[0]) : 'PvP rank ' + x.pr[0] + ', ' + esc(x.pr[1]); }   // what the game asks for first (scripts/item_needs.py)
+  // what a seller asks who takes no gold (scripts/vendor_ask.py): cu = [how many (0 = not known), coin's item id (0 = Merchant's Favor), its name, standing he asks]
+  function takes(c) { return (c[0] ? 'Costs <b>' + nf(c[0]) + '</b> ' : 'Costs ') + '<a href="' + (c[1] ? '/item/' + c[1] : '/waylaid-crates/') + '">' + esc(c[2]) + (c[1] && c[0] > 1 ? 's' : '') + '</a>'; }
+  function hub(c) { return c && c[3] ? '<p class="hd-foot">Needs ' + (c[3] > 1 ? 'Honored' : 'Friendly') + ' with Durotar Supply and Logistics (Horde) or the Azeroth Commerce Authority (Alliance)</p>' : ''; }
   function box(title, count, body, more, cls, right, order) {
     return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">best first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
   function shown(list, n) { return n > list.length ? '<p class="hd-foot">' + list.length + ' of ' + nf(n) + ' listed</p>' : ''; }   // a long list keeps its best rows only
-  // The Darkmoon Faire's own people are only there while the fair is, a week at a time (the game's Holidays table, build 1.60.1.71619: 263 Elwynn Forest, 264 Mulgore)
-  var FAIRE = [10445,14822,14823,14827,14828,14829,14832,14833,14841,14844,14845,14846,14847,14849,14860,14864,14865,14866,14868,14869,14871],
-    FAIRE_AT = [['2026-12-07', 'Mulgore'], ['2027-01-04', 'Elwynn Forest'], ['2027-02-08', 'Mulgore'], ['2027-03-08', 'Elwynn Forest'], ['2027-04-05', 'Mulgore'], ['2027-05-03', 'Elwynn Forest'], ['2027-06-07', 'Mulgore'],
-      ['2027-07-05', 'Elwynn Forest'], ['2027-08-09', 'Mulgore'], ['2027-09-06', 'Elwynn Forest'], ['2027-10-04', 'Mulgore'], ['2027-11-08', 'Elwynn Forest'], ['2027-12-06', 'Mulgore'], ['2028-02-07', 'Mulgore']];
+  // The Darkmoon Faire's own people are only there while the fair is, a week at a time
+  var FAIRE = [10445,14822,14823,14827,14828,14829,14832,14833,14841,14844,14845,14846,14847,14849,14860,14864,14865,14866,14868,14869,14871];
   function atFaire(r) { return FAIRE.indexOf(r[0]) >= 0; }
-  function faire() {   // -> 'In Elwynn Forest from January 4, for a week'
-    var day = function (d) { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }, now = Date.now(), w = 7 * 864e5;
-    for (var i = 0; i < FAIRE_AT.length; i++) {
-      var a = new Date(FAIRE_AT[i][0] + 'T04:00:00'), e = new Date(+a + w);
-      if (now < +e) return now >= +a ? 'Now in ' + FAIRE_AT[i][1] + ', until ' + day(e) : 'Only while the fair is there: next in ' + FAIRE_AT[i][1] + ' from ' + day(a) + ', for a week';
-    }
-    return 'Only while the fair is there';
+  function faire() { var w = window.wsWhen ? wsWhen('df') : {}; return !w.when ? 'Only while the fair is there' : w.now ? 'Now ' + w.when.replace(/^now /, '') : 'Only while the fair is there: next ' + w.when; }   // (the dates: site.js WHEN)
+  // sellers who are only there during a holiday (CMaNGOS game_event_creature; the dates: site.js WHEN). Orgrimmar's Penney Copperpinch stood there all year (24 Dec)
+  var FEAST = { wv: [13418,13420,13429,13430,13431,13432,13433,13434,13435,13436], cw: [14480,14481], hf: [15011,15012], he: [15197,15353,15354], lf: [15898], fe: [15078] };
+  function feast(r) { for (var k in FEAST) if (FEAST[k].indexOf(r[0]) >= 0) return k; return ''; }
+  function away(r) { var k = feast(r); return atFaire(r) || !!k && !(window.wsWhen && wsWhen(k).now); }   // not there today, or not every day
+  function stay(r) {   // when a holiday's seller is there
+    var k = feast(r), w = k && window.wsWhen ? wsWhen(k) : null;
+    return w ? '<span class="hd-fair" title="' + esc(w.name + (w.when ? ': ' + w.when : '')) + '">' + (k === 'fe' ? 'contest Sundays only' : w.now ? w.when.replace(/^now,? /, '') : 'only for ' + (k === 'cw' || k === 'he' ? '' : 'the ') + esc(w.name)) + '</span>' : '';
   }
-  function vplace(r) { return atFaire(r) ? '<span class="hd-fair" title="' + faire() + '">Darkmoon Faire</span>' : esc(r[4]); }
+  function vplace(r, said) {
+    if (atFaire(r)) return '<span class="hd-fair" title="' + faire() + '">Darkmoon Faire</span>';
+    var s = said ? '' : stay(r); return esc(r[4]) + (s ? ' · ' + s : '');
+  }
   function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none" title="Nobody has counted this one yet">—</span>';
     var t = v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v >= 0.1 ? v.toFixed(2) + '%' : '<0.1%';
-    return '<span class="hd-pc"' + (classic ? ' title="Chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
+    return '<span class="hd-pc"' + ' title="' + (classic ? 'Chance from Classic 1.12 data: on Forever it may differ' : 'Counted on Forever (Dungeon Journal addon)') + '"' + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
   }
-  function chance(l, r, k) { k = k || 4; return l.some(function (y) { return y[k] != null; }) ? pct(r[k], r.length < 9 || r[8]) : ''; }   // (no chance known in the whole list: no column of dashes)
+  function chance(l, r, k) { k = k || 4; return l.some(function (y) { return y[k] != null; }) ? pct(r[k], r[8] !== 2) : ''; }   // (no chance known in the whole list: no column of dashes)
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
     n = n || 6; if (list.length === n + 1) n++;   // (one more row takes no more room than "Show 1 more")
@@ -516,6 +530,22 @@
     var me = myFac(); if (!me) return list;
     var k = function (r) { var f = r[fi]; return f === me ? 0 : f && f.indexOf(me) < 0 ? 2 : 1; };   // then everybody's, then the other side's
     return list.slice().sort(function (a, b) { return k(a) - k(b); });
+  }
+  // Sellers: your own capitals, your side's places, everybody's, and last the other side's cities and camps, whoever stands there (board, 24 Dec: the holiday goblins of Stormwind belong to no side)
+  var CAPS = { 'Stormwind City': 'A', 'Ironforge': 'A', 'Darnassus': 'A', 'Orgrimmar': 'H', 'Undercity': 'H', 'Thunder Bluff': 'H' },
+    HOME = { 'Elwynn Forest': 'A', 'Dun Morogh': 'A', 'Teldrassil': 'A', 'Durotar': 'H', 'Mulgore': 'H', 'Tirisfal Glades': 'H' };
+  function ground(r) { return atFaire(r) ? '' : CAPS[r[4]] || HOME[r[4]] || ''; }
+  function theirs(r, me) { var g = ground(r); return !!r[5] && r[5].indexOf(me) < 0 || !!g && g !== me; }
+  function sortSell(list) {
+    var me = myFac(); if (!me) return list;
+    var k = function (r) { return theirs(r, me) ? 3 : CAPS[r[4]] ? 0 : r[5] === me || ground(r) === me ? 1 : 2; };
+    return list.slice().sort(function (a, b) { return k(a) - k(b); });
+  }
+  function soldBy(list, n, foot, right) {   // the box; what is true of every seller (until when a holiday's are there) stands once, in its head
+    var l = sortSell(list), all = l.map(stay), one = l.length > 1 && all[0] && all.every(function (s) { return s === all[0]; }) ? all[0] : '';
+    return box('Sold by vendors' + (n > 1 ? ' <span>' + nf(n) + '</span>' : '') + (one ? ' <span class="hd-stay">· ' + one + '</span>' : ''), '', rowsOf(l, function (r) {
+      return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r, one) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
+    }), shown(l, n) + foot, 'hd-vend', right).replace('<section ', '<section id="sold-by" ');
   }
   // Three fish go by the clock too: El's Anglin' tables and Legacy WoW's count by six-hour blocks agree (Classic). Their one chance for the whole day would be wrong most of it: not shown
   var BY_CLOCK = { 13759: ['midnight to 6 AM', 'none from noon to 6 PM'], 13422: ['midnight to 6 AM', 'hardly any from noon to 6 PM'], 13760: ['noon to 6 PM', 'none from midnight to 6 AM'] };
@@ -536,14 +566,17 @@
   }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
+    if (s.nd) t.push('<span class="hd-need">' + s.nd[0] + s.nd[1].map(function (r, i) { return (!i ? ' ' : (i === s.nd[1].length - 1 ? ' or ' : ', ') + (/ the$/.test(s.nd[0]) ? 'the ' : '')) + (r[3] ? '<a class="hd-ql" href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : '<b>' + esc(r[2]) + '</b>'); }).join('') + (s.nd[2] && ' ' + s.nd[2]) + (s.nd[3] && window.wsWhen && wsWhen(s.nd[3]).when ? ': ' + wsWhen(s.nd[3]).when : '') + '.</span>');   // (scripts/drop_needs.py)
     if (s.wd) t.push(worldDrop(s));
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
-    var cl = (s.d || []).some(function (r) { return r[8] && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });
+    var cl = (s.d || []).some(function (r) { return r[8] !== 2 && r[7] != null; }) || (s.sk || []).some(function (r) { return r[7] != null; }) || (s.o || []).some(function (r) { return r[3] != null; }) || (s.ct || []).some(function (r) { return r[4] != null; });
     if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
-    if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
+    if (cl) t.push('<span class="hd-cln">Drop chances ' + (s.nd ? 'and rules ' : '') + 'come from Classic 1.12 data; on Forever they may differ.</span>');
+    else if (s.nd) t.push('<span class="hd-cln">That rule comes from Classic 1.12 data; on Forever it may differ.</span>');
     else if (s.f) t.push('<span class="hd-cln">' + (BY_CLOCK[x.id] ? 'Where it bites comes' : 'Catch chances come') + ' from Classic 1.12 data; on Forever ' + (BY_CLOCK[x.id] ? 'it' : 'they') + ' may differ.</span>');
     if ((s.de || []).some(function (r) { return r[7]; })) t.push('<span class="hd-cln">What purple gear gives comes from Classic 1.12 data; on Forever it may differ.</span>');
-    t.sort(function (a, b) { return /^<span class="hd-cln/.test(b) - /^<span class="hd-cln/.test(a); });   // (whose data it is: always the first line under the head)
+    var first = function (x) { return /^<span class="hd-need/.test(x) ? 0 : /^<span class="hd-cln/.test(x) ? 1 : 2; };
+    t.sort(function (a, b) { return first(a) - first(b); });   // (what the drop asks of you first, then whose data it is)
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
   function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
@@ -585,7 +618,7 @@
     return box(all ? 'Dungeon boss' : 'Dungeon', all && l.length > 1 ? l.length : '', rowsOf(l, function (b) {
       var r = b[3];
       return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (b[1] === 'Trash Drops' ? (all ? 'Other monsters' : 'Any monster') : b[2] ? '<span class="hd-np" data-npc="' + b[2] + '" tabindex="0">' + esc(b[1]) + '</span>' : esc(b[1])) + (r ? lvl(r[2], 0) : '') +
-        '<span class="hd-rt">' + dunLink(b[0]) + '</span>' + (any ? pct(r ? r[7] : null, r && r[8]) : '');
+        '<span class="hd-rt">' + dunLink(b[0]) + '</span>' + (any ? pct(r ? r[7] : null, r && r[8] !== 2) : '');
     }), '', 'hd-boss');
   }
   function sources(x) {
@@ -595,10 +628,7 @@
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.gq) { var gq = sortFac(oneQ(s.gq), 5); out.push(box('Comes with a quest', gq.length > 1 ? gq.length : '', rowsOf(gq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">when you take it · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
-      var vl = sortFac(s.v, 5);
-      out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
-        return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
-      }), shown(vl, s.vn) + (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : ''), 'hd-vend', x.buy ? costs(x.buy, x.bs) : ''));
+      out.push(soldBy(s.v, s.vn, (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : '') + hub(x.cu), x.buy ? costs(x.buy, x.bs) : x.cu ? takes(x.cu) : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
@@ -657,13 +687,13 @@
     var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price. The verdict on it is the first card at the right on every page: designer 22 Dec)
     var h = '<div class="hq hd">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
-      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + esc(x.n) + '</h1>' +
+      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + title(x.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + iurl(x.id, x.sl)) + findBox() + '</span></header>' +
       '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + byLevel(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
       (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : x.nr || x.pr ? 'We don\'t know who sells it yet. It needs ' + asks(x) + '.'
         : 'We don\'t know a source for this item yet.') + '</p>') +
       (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
-      '<p class="hq-srcs"><a href="/about/" title="Item data: the game\'s own files and Blizzard\'s Forever item data. Who drops or sells it: QuestieDB (Forever) and the Forever Dungeon Journal. Drop chances marked C, vendor stock and trainer prices: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
+      '<p class="hq-srcs"><a href="/about/" title="Item data: the game\'s own files and Blizzard\'s Forever item data. Who drops or sells it: QuestieDB (Forever) and the Forever Dungeon Journal. A dungeon boss\'s drop chance: counted on Forever (Dungeon Journal addon). Drop chances marked C, vendor stock and trainer prices: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever · jjWoW';
     wireFind(); wireMore();
@@ -692,7 +722,7 @@
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     var bs = bosses(s.b, s.d, s.o), nb = bs.l.filter(function (b) { return b[1] !== 'Trash Drops'; }).length, nm = (s.dn || 0) - (s.d || []).length + bs.left.length, tr = bs.l.length > nb;
     add(s.wd ? 1 : nm + nb || (tr ? 1 : 0), s.wd ? 'World drop' : nm + nb > 1 ? (nm || tr ? 'monsters drop it' : 'bosses drop it') : nb && !tr ? 'A boss drops it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
-    if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    if (s.v && !(s.vn <= s.v.length && s.v.every(away))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
     add(s.f ? 1 : 0, 'You can fish it', '/assets/ui/p-fishing.webp', 'hd-get');
     add(s.mk ? 1 : 0, 'Made with ' + (s.mk || [''])[0], '/assets/ui/profession.png', 'hd-get');
     add(s.pt ? 1 : 0, 'You put it together', '/assets/ui/profession.png', 'hd-get');
@@ -706,9 +736,14 @@
     add(u.q ? oneQ(u.q).length : 0, u.q && oneQ(u.q).length > 1 ? 'quests need it' : 'A quest needs it', '/assets/ui/hl-turnin.png', 'hd-use');
     return c.length ? '<div class="hd-gls">' + c.join('') + '</div>' : '';
   }
+  var OWN = null;
   function sideFacts(x) {
-    var h = '';
-    if (x.rt) h += '<div class="hd-fact"><img src="/assets/ui/hl-quest.png" alt=""><span>On our <a href="/level-route/">Level route</a>: reward from ' + qlink(x.rt) + ' at level ' + x.rt[3] + '</span></div>';
+    var h = '', t = x.rt && 'On our <a href="/level-route/">Level route</a>: reward from ' + qlink(x.rt) + ' at level ' + x.rt[3];
+    if (OWN && x.rt) {   // your own route: when you hand the quest in (site.js wsRoute)
+      var l = ((x.src || {}).q || [x.rt]).filter(function (r) { return OWN.q[r[0]]; }).map(function (r) { var v = OWN.q[r[0]]; return [v.pop ? v[1] : v, r]; }).sort(function (a, b) { return a[0] - b[0]; })[0];
+      t = l ? 'On your <a href="/level-route/">Level route</a>: reward from ' + qlink(l[1]) + ' at level ' + l[0] : 'Not on your <a href="/level-route/">Level route</a>, only on others: reward from ' + qlink(x.rt);
+    }
+    if (t) h += '<div class="hd-fact"><img src="/assets/ui/hl-quest.png" alt=""><span>' + t + '</span></div>';
     return h;
   }
   function have(x) {
@@ -781,7 +816,7 @@
     if (r.ibop) return out + '<p class="hd-none">Binds when picked up, so you make it for yourself.</p></div>';
     if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
     if (back) out += '<div class="hd-ctot"><span>Auction house' + made + ' <i title="The auction house keeps 5% of the sale">after the 5% cut</i></span><b>' + coin(back) + '</b></div>' +
-      (sell < at.now ? '<p class="hd-none">Counted at its usual price, ' + coin(sell) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
+      (sell < at.now ? '<p class="hd-none">Counted at ' + (at.w < at.us ? 'what people pay' : 'its usual price') + ', ' + (at.w < at.us ? '<span title="' + esc(wsWorthSay(at.us, at.w)) + '">' + coin(sell) + '</span>' : coin(sell)) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
     if (ven) out += '<div class="hd-ctot"><span>A vendor pays' + made + '</span><b>' + coin(ven) + '</b></div>';
     var best = Math.max(back, ven);   // sell where it pays more
     if (best && known && P !== null) {
@@ -822,10 +857,10 @@
         (h.wd ? '<p class="hd-foot hd-wd">' + worldDrop(h) + (h.wd[3] ? ' Which monsters: Classic data, on Forever it may differ.' : '') + '</p>' : '') +
         (noSource(h) ? '<p class="hd-foot">We don\'t know where the recipe item comes from yet.</p>' : ''), '', 'hd-wide'));
       if (h.c) out.push(box('The recipe item is crafted', '', rowsOf(h.c, craftedRow)));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), shown(h.v, h.vn), 'hd-vend', h.buy ? costs(h.buy) : ''));
+      if (h.v) out.push(soldBy(h.v, h.vn, hub(h.cu), h.buy ? costs(h.buy) : h.cu ? takes(h.cu) : ''));
       var hb = bosses(h.b, h.d, h.o), hd = hb.left, hn = (h.dn || 0) - (h.d || []).length + hd.length;
       if (hb.l.length) out.push(bossBox(hb.l));
-      if (hd.length) out.push(box(h.wd ? 'Drops' : 'Dropped by', !h.wd && hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4], r[0]) + (r[7] != null ? pct(r[7], r[8]) : ''); }), h.wd ? '' : shown(hd, hn), 'hd-drop'));
+      if (hd.length) out.push(box(h.wd ? 'Drops' : 'Dropped by', !h.wd && hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4], r[0]) + (r[7] != null ? pct(r[7], r[8] !== 2) : ''); }), h.wd ? '' : shown(hd, hn), 'hd-drop'));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
       if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span>' + at(r[2]) + chance(h.o, r, 3); })));
       if (h.ct) out.push(box('Comes in', '', rowsOf(h.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
@@ -848,7 +883,7 @@
     else if (h.t === 'trainer') txt = anyTrainer(r) + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
     else if (h.it) {
       var bits = [];
-      if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
+      if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '') + (h.cu && h.cu[0] ? ' for ' + h.cu[0] + '\u00a0' + esc(h.cu[2]) : '')); }
       if (h.wd) bits.push('drops from any of ' + nf(h.wd[0]) + ' monsters, ' + wdLv(h.wd));
       else if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
       if (h.b && (h.wd || !h.d)) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
@@ -874,7 +909,7 @@
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
     var h = '<div class="hq hd hd-rec"' + (ART[r.p] ? ' style="--art:url(/assets/prof-art/' + r.p + '.webp)"' : '') + '>' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '</div>' +
-      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + q + '">' + ic(made ? made[3] : r.ic, 'hd-cimg') + '</span><div><h1>' + esc(r.n) + '</h1>' +
+      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + q + '">' + ic(made ? made[3] : r.ic, 'hd-cimg') + '</span><div><h1>' + title(r.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + rurl(r.id, r.sl)) + findBox() + '</span></header>' + learnLine(r) +
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +
@@ -1383,6 +1418,11 @@
         cmp: cx && B.lv >= (myLv() || 0) ? function (c) { return WSGEAR.compare(Object.assign(vItem(Object.assign({}, c.x, { st: c.e[0], w: [c.e[1], c.e[2]], cm: c.e[3] }), VW), { rs: null }), cx); } : null });   // (a profession you have still grows: weighed as if you could wear it, as the picks are)
       var hasPr = !!PRI;
       if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
+      // (a set's row where the other choices' icons have no room, tablet and phone: the best piece on its own by name, .hd-balt says it elsewhere)
+      var orHtml = function (r) {
+        var a = (r.alt || []).filter(function (x) { return x.alone; })[0];
+        return a ? '<i class="hd-bor">or <a class="q' + a.x.q + 't" href="' + iurl(a.x.id, a.x.sl) + '" title="Best on its own">' + esc(a.x.n) + '</a></i>' : '';
+      };
       var body = rows.map(function (r) {
         var c = r.c, pk = c && c.s ? placeOf(c) : ['', '', ''];
         if (!c) return '<tr class="none"><td class="sl">' + r.name + '</td><td class="nm" colspan="' + (3 + (showYou ? 1 : 0) + (hasPr ? 1 : 0)) + '"><span class="hq-q">Nothing yet at this level</span></td></tr>';
@@ -1415,7 +1455,7 @@
         return '<tr data-pl="' + esc(pk[0]) + '"' + (hl && hl !== pk[0] ? ' class="dim"' : hl ? ' class="hl"' : '') + '><td class="sl">' + r.name + '</td>' +
           '<td class="nm"><span class="hd-bnm"><a class="hd-la q' + c.x.q + 't" href="' + iurl(c.x.id, c.x.sl) + '">' + ic(c.x.ic, 'hd-ic s', c.x.q) + '<span>' + dash(c.x.n) + '</span></a>' +
             (o ? '<span class="hd-own ' + o + '" title="' + OWN[o] + '">' + TICK + '</span>' : '') + alts + '</span>' + (r.beside ? besideHtml(r.beside, r) : '') + '</td>' +
-          '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + (r.whole ? '<i class="hd-bset">' + esc(r.whole.name) + '</i>' : '') + '</span>' + (r.beside ? besidePlace(r.beside.c, c) + besideHtml(r.beside, r) : '') + '</td>' +
+          '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + (r.whole ? '<i class="hd-bset">' + esc(r.whole.name) + '</i>' + orHtml(r) : '') + '</span>' + (r.beside ? besidePlace(r.beside.c, c) + besideHtml(r.beside, r) : '') + '</td>' +
           (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '<span class="hd-nop" title="Not on the auction house now (most dungeon and quest gear is soulbound)">—</span>') + '</td>' : '') + '</tr>';
       }).join('');
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
@@ -1604,6 +1644,9 @@
     var x = d[mm[1]];
     if (!x) { root.innerHTML = '<div class="hq hd"><h1 class="hq-404">Nothing with the number ' + esc(mm[1]) + '</h1><span class="hd-findwrap">' + findBox() + '</span></div>'; wireFind(); return; }
     var want = '/' + KIND + '/' + x.id + '/' + x.sl; if (location.pathname.replace(/\/$/, '') !== want) history.replaceState(null, '', want + location.search + location.hash);
-    if (KIND === 'item') itemPage(x); else recipePage(x);
+    if (KIND !== 'item') { recipePage(x); return; }
+    if (!x.rt || !window.wsRoute) { itemPage(x); return; }
+    var go = function () { if (go) { go = null; itemPage(x); } };   // (your own route is a small file; not longer than a moment)
+    wsRoute().then(function (d) { OWN = d; if (go) go(); }); setTimeout(function () { if (go) go(); }, 900);
   }).catch(function () { root.innerHTML = '<div class="hq"><p>Could not load this page. Check your connection and reload.</p></div>'; });
 })();

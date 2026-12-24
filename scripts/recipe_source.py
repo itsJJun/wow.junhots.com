@@ -11,7 +11,7 @@ A recipe page's how (scripts/db_pages.py) becomes Profession leveling's:
     engineers of one kind
   talk to an NPC     how {np [[name, place]], nd what they ask first}
   quest              how {qr [names]}
-  recipe item        how {pat, pid, rep} + sold {v, vb price} / quest {qr} / drop {dr where, empty = a world drop} / found {fo where} / nothing known {u}
+  recipe item        how {pat, pid, rep} + sold {v, vb price, or cu [how many, 0, "Merchant's Favor", standing]: the trade hubs take no gold} / quest {qr} / drop {dr where, empty = a world drop} / found {fo where} / nothing known {u}
 A price the planner already uses (buy: a vendor you can always buy from, or the auction house) stays as it is."""
 import glob, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +20,7 @@ import recipe_skill as RS
 PUB, SRC = RS.PUB, RS.SRC
 # the one kind of engineer a Classic trainer with this title teaches
 ONLY = {'Master Goblin Engineer': 'Goblin Engineer', 'Master Gnome Engineer': 'Gnomish Engineer'}
-WHERE = ('v', 'vb', 'qr', 'dr', 'fo', 'u', 'np', 'nd', 'tr', 'sp', 'drop', 'bop')
+WHERE = ('v', 'vb', 'cu', 'qr', 'dr', 'fo', 'u', 'np', 'nd', 'tr', 'sp', 'drop', 'bop')
 
 
 def only_for(titles):
@@ -69,7 +69,7 @@ def leveling_how(r, x):
             r['tp'] = h['cost']   # what the trainer asks for it: the planner counts it
             if not h.get('cf'): r['tc'] = 1   # a Classic price: Forever's is not known, and the page says so
         return json.dumps(r, sort_keys=True) != before
-    if r.get('buy') and not h.get('sp') and t == 'item':   # bought: the planner has its price and seller
+    if r.get('buy') and not h.get('sp') and t == 'item' and not h.get('cu'):   # bought: the planner has its price and seller
         if old.get('v') and h.get('v') and not old.get('ah'): old['v'] = both(old['v'], h['v'])
         return json.dumps(r, sort_keys=True) != before
     if old.get('ah'): return False
@@ -87,6 +87,7 @@ def leveling_how(r, x):
         if h.get('v'):
             n['v'] = both(list(dict.fromkeys(v[1] for v in h['v']))[:3], h['v'])
             if h.get('buy'): n['vb'] = h['buy']
+            if h.get('cu'): n['cu'] = h['cu']
         elif h.get('q'): n['qr'] = list(dict.fromkeys(q[1] for q in h['q']))[:3]
         elif h.get('b'): n['dr'] = '%s (%s)' % (h['b'][0][1], h['b'][0][0]) + (' and others' if max(h.get('dn') or 0, len(h['b'])) > 1 else '')
         elif h.get('d') and (h.get('dn') or len(h['d'])) <= 3: n['dr'] = first(h['d'], 1, 4) + (' and others' if (h.get('dn') or len(h['d'])) > 1 else '')
@@ -119,7 +120,8 @@ def finder_source(r, x):
     if o.get('ah'): e.update(k='a', b=r.get('buy'), q=o.get('q', 0))
     if h.get('v') and not o.get('ah'):
         z = {v[1]: v[4] for v in h['v']}   # (a page lists 20 vendors at most: one Profession leveling names may not be among them)
-        e.update(k='v', v=both(o.get('v') or list(z)[:3], h['v'])[:3], b=r.get('buy') or h.get('buy')); e['z'] = [z[n] for n in e['v']]
+        e.update(k='v', v=both(o.get('v') or list(z)[:3], h['v'])[:3], b=r.get('buy') or h.get('buy') or None); e['z'] = [z[n] for n in e['v']]
+        if h.get('cu'): e.pop('b'); e['cu'] = h['cu']
         f = {v[1]: v[5] for v in h['v']}; f = [f[n] if f[n] in 'AH' else '' for n in e['v']]
         if 'A' in f and 'H' in f: e['f'] = f   # the page names your own side's when it knows it
     elif h.get('q'): e.update(k='q', qs=list(dict.fromkeys(q[1] for q in h['q']))[:3])
@@ -181,8 +183,11 @@ def enchant_sellers(e, x):
     # (another formula item than the page's: two Thorium Brotherhood cloaks have one of Classic's and one of Forever's: left alone)
     if f['kind'] not in ('vendor', 'favor', 'rep') or not v or x['how']['it'][0] != f['pid']: return False
     n = sorted(([r[0], r[1], r[4], r[5] or 'AH'] for r in v), key=lambda r: (r[2] not in CITY, len(r[3]), r[2], r[1]))
-    if f.get('v') == n and 'where' not in f: return False
-    f['v'] = n; f.pop('where', None); return True
+    c = x['how'].get('cu'); c = c[0] if c and f['kind'] == 'favor' and c[0] else f.get('favor')
+    if f.get('v') == n and 'where' not in f and f.get('favor') == c: return False
+    f['v'] = n; f.pop('where', None)
+    if c: f['favor'] = c
+    return True
 
 
 def fix_enchants(D, pg):

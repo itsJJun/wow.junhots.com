@@ -22,7 +22,7 @@
 .hd .hq-head h1.q0t, .hd .hq-head h1.q2t, .hd .hq-head h1.q3t, .hd .hq-head h1.q4t, .hd .hq-head h1.q5t { color: inherit !important; }
 .hd .hq-head h1.q2t { color: #1eff00 !important; } .hd .hq-head h1.q3t { color: #4d9dff !important; } .hd .hq-head h1.q4t { color: #c27cf2 !important; } .hd .hq-head h1.q5t { color: #ff8000 !important; } .hd .hq-head h1.q0t { color: #9d9d9d !important; }
 .hd .hq-meta .hd-pi { margin-right: 4px; }
-.hd-new { font-size: 11.5px; font-weight: 600; padding: 1px 6px; border-radius: 3px; color: #7fd36a; border: 1px solid #7fd36a55; }
+.hd-new { font-weight: 600; color: var(--ws-new); }
 /* top: tooltip | price + upgrade */
 .hd-top { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 26px; align-items: start; }
 .hd-tcol { display: grid; gap: 12px; align-content: start; }
@@ -42,6 +42,7 @@
 .hd-big { display: flex; align-items: baseline; gap: 10px; font-size: 26px; font-weight: 600; color: var(--hink); }
 .hd-big small { font-size: 12.5px; font-weight: 400; color: var(--hquiet); }
 .hd-pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--hquiet); }
+.hd-ven { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: 14px; color: var(--hink); } .hd-ven img { width: 16px; height: 16px; } .hd-ven a { text-decoration: underline dotted; text-underline-offset: 3px; color: inherit; } #sold-by { scroll-margin-top: 16px; } .hd-box h3 .hd-stay, .hd-box h3 .hd-stay span { font-weight: 400; }
 .hd-vs { font-weight: 600; color: var(--hbody); } .hd-vs.dn { color: #7fd36a; } .hd-vs.up { color: #e8a35c; } html[data-theme="light"] .hd-vs.dn { color: #237431; } html[data-theme="light"] .hd-vs.up { color: #9c4a14; }
 .hd-none { margin: 0; color: var(--hquiet); font-size: 13.5px; }
 .hd-chart { display: block; width: 100%; height: 74px; overflow: visible; }
@@ -170,7 +171,7 @@
 .hd-qc { font-weight: 600 !important; }
 .hd-srcl { font-size: 13px; color: var(--hquiet); }
 .hd-la { display: inline-flex !important; align-items: center; gap: 9px; } .hq-tbl:not(:has(.hd-bt)) td.nm > .hd-la { vertical-align: middle; }   /* a name level with the numbers of its row */
-.hd-la.q0t, .hd-bsd a.q0t { color: #9d9d9d !important; } .hd-la.q1t, .hd-bsd a.q1t { color: #fff !important; } .hd-la.q2t, .hd-bsd a.q2t { color: #1eff00 !important; } .hd-la.q3t, .hd-bsd a.q3t { color: #4d9dff !important; } .hd-la.q4t, .hd-bsd a.q4t { color: #c27cf2 !important; } .hd-la.q5t, .hd-bsd a.q5t { color: #ff8000 !important; }
+.hd-la.q0t, .hd-bsd a.q0t, .hd-bor a.q0t { color: #9d9d9d !important; } .hd-la.q1t, .hd-bsd a.q1t, .hd-bor a.q1t { color: #fff !important; } .hd-la.q2t, .hd-bsd a.q2t, .hd-bor a.q2t { color: #1eff00 !important; } .hd-la.q3t, .hd-bsd a.q3t, .hd-bor a.q3t { color: #4d9dff !important; } .hd-la.q4t, .hd-bsd a.q4t, .hd-bor a.q4t { color: #c27cf2 !important; } .hd-la.q5t, .hd-bsd a.q5t, .hd-bor a.q5t { color: #ff8000 !important; }
 .hd-la:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .hq-tbl td.ty { color: var(--hquiet); font-size: 13px; white-space: nowrap; } .hq-tbl td.ty .hd-pi { margin-right: 7px; }
 .hq-tbl td.pr { color: var(--hink); }
@@ -214,7 +215,7 @@ html.ws-site[data-theme="light"] .dkb .b3, html.ws-site[data-theme="light"] .dke
 }
 html.ws-site[data-theme="light"] .hd-pp, html.ws-site[data-theme="light"] .hd-up, html.ws-site[data-theme="light"] .hd-cost { background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
 html.ws-site[data-theme="light"] .hd-qc.q0t { color: #6d6d6d; } html.ws-site[data-theme="light"] .hd-qc.q1t { color: var(--ink); } html.ws-site[data-theme="light"] .hd-qc.q2t { color: #138a00; } html.ws-site[data-theme="light"] .hd-qc.q3t { color: #1f5fbf; } html.ws-site[data-theme="light"] .hd-qc.q5t { color: #b35900; }
-html.ws-site[data-theme="light"] .hd-la.q1t, html.ws-site[data-theme="light"] .hd-bsd a.q1t { color: var(--ink) !important; } html.ws-site[data-theme="light"] .hd-la.q2t, html.ws-site[data-theme="light"] .hd-bsd a.q2t { color: #138a00 !important; }
+html.ws-site[data-theme="light"] .hd-la.q1t, html.ws-site[data-theme="light"] .hd-bsd a.q1t, html.ws-site[data-theme="light"] .hd-bor a.q1t { color: var(--ink) !important; } html.ws-site[data-theme="light"] .hd-la.q2t, html.ws-site[data-theme="light"] .hd-bsd a.q2t, html.ws-site[data-theme="light"] .hd-bor a.q2t { color: #138a00 !important; }
 .hd-profit i { font: 400 12.5px var(--body); font-style: normal; opacity: .75; margin-left: 4px; }
 .hd-many { font-style: normal; font-size: 12px; color: var(--hquiet); white-space: nowrap; flex: none; }
 .hd-fds { display: inline-flex; align-items: center; gap: 3px; flex: none; } .hd-rows:has(.hd-fds > i + i) .hd-fds { min-width: 17px; }   /* (one dot or two: the names start in one column) */
@@ -241,7 +242,7 @@ html.ws-site[data-theme="light"] .hd-la.q1t, html.ws-site[data-theme="light"] .h
 .hd-rows li > * { min-width: 0; }
 .hd-pc { min-width: 74px; flex: none; }
 .hd-intro { margin: -4px 0 2px; font-size: 13.5px; color: var(--hbody); } .hd-intro b { color: var(--hink); }
-.hd-cln { color: var(--hquiet); font-size: 12.5px; } .hd-intro .hd-cln { display: block; }
+.hd-cln { color: var(--hquiet); font-size: 12.5px; } .hd-intro :is(.hd-cln, .hd-need) { display: block; } .hd-need .hd-ql { white-space: normal; }
 .hd-pc[title] { cursor: help; }
 .hd-clw { font: 400 11.5px var(--body); font-style: normal; color: var(--hquiet); margin-left: 6px; }
 .hd-tt { background: linear-gradient(180deg, #0b0f26f2, #060818f5); border: 2px solid; border-color: #9a9a9a #5f5f5f #565656 #8e8e8e; border-image: none; border-radius: 5px;
@@ -306,7 +307,8 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hd-yq { color: var(--hquiet); }   /* a set's piece whose number stands on another row of it: "same set", "with 2 more" */
 .hd-ystep { margin-left: 5px; font-size: 11px; white-space: nowrap; } .you:has(.hd-ystep, .hd-yset) { white-space: nowrap; } .hd-bt:has(.hd-ystep, .hd-yset) .c-you { width: 176px; }   /* "+57% with 2 more" on one line */
 .hd-setsay { margin: 8px 0 0; }
-.hd-bs > .hd-bset { margin: 0; } .hd-bs > .hd-bset::before { content: "\00b7"; margin: 0 5px 0 4px; }   /* "Ruins of Lordaeron · Rotmender's Raiment" */ @container hd-list (max-width: 960px) { .hd-bs > .hd-bset { display: block; } .hd-bs > .hd-bset::before { display: none; } }
+.hd-bs > .hd-bset { margin: 0; } .hd-bs > .hd-bset::before { content: "\00b7"; margin: 0 5px 0 4px; }   /* "Ruins of Lordaeron · Rotmender's Raiment" */ @container hd-list (max-width: 1080px) { .hd-bs > .hd-bset { display: block; } .hd-bs > .hd-bset::before { display: none; } }
+.hd-bs > .hd-bor { display: none; } @container hd-list (max-width: 1080px) { .hd-bs > .hd-bor { display: block; margin: 0; } .hd-bor a { padding: 7px 0; } }   /* "or Wolfmane Wristbands": the best piece on its own, by name where the icons don't fit */
 .hd-ywith { display: block; font-size: 11px; line-height: 1.3; } /* one number for a pair of weapons, on the main hand's row */
 .hd-bsrc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 0 2px; } .hd-bsrc > .hd-bp { align-self: stretch; }
 .hd-bsrc:empty { display: none; }
@@ -425,7 +427,6 @@ html.ws-site:not([data-theme="light"]) .hd-mapbox .ws-npc-inl { border: 8px soli
 html.ws-site[data-theme="light"] .hd .hd-il.q1t { color: var(--ink); } html.ws-site[data-theme="light"] .hd .hd-il.q0t { color: #6d6d6d; }
 html.ws-site[data-theme="light"] .hd .hd-il.q2t { color: #138a00; } html.ws-site[data-theme="light"] .hd .hd-il.q3t { color: #1f5fbf; }
 html.ws-site[data-theme="light"] .hd .hd-il.q4t { color: #7b2fb0; } html.ws-site[data-theme="light"] .hd .hd-il.q5t { color: #b85c00; }
-html.ws-site[data-theme="light"] .hd-new { color: #2f7a3a; border-color: #2f7a3a66; }
 /* light theme: paper tones for the divider, the VENDOR tag and the empty skill bar (board 5 Dec) */
 
 html.ws-site[data-theme="light"] .hq-tbl td.pf.up, html.ws-site[data-theme="light"] .hd-ctag.mk { color: #237431; } html.ws-site[data-theme="light"] .hq-tbl td.pf.dn { color: #b0392a; } html.ws-site[data-theme="light"] .hd-lvt b { color: #8a5a1c; }
@@ -486,3 +487,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
   :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) ~ .hd-rt { white-space: nowrap; flex-shrink: 0; }
 }
 .hd-rows:not(:has(.hq-fd:not([class="hq-fd "]))) :is(.hd-fds, .hq-fd) { display: none; }   /* no row says a side: no empty place for its dot */
+h1 .hd-tw { display: inline-block; text-wrap: balance; }

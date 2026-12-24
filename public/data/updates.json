@@ -1,11 +1,131 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "fix",
+    "title": "A weapon can be better with yours in the other hand",
+    "text": "If you fight with two weapons, a new one can be the better buy because the one you hold moves to your off hand. An item page used to say \"worse than\" there. With your game files it now looks at both hands: \"With your Prison Shank in the off hand: +40% better\". jj Gear 0.2.72 says the same in the game, and Equip best makes the move.",
+    "link": "/item/790",
+    "linkText": "See Forester's Axe"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Two weapons of one set count as a pair",
+    "text": "Both of Dal'Rend's swords in your bags: an item page used to say each one alone is worse than what you hold. With your game files it now looks at the two together with their bonus: \"With your Dal'Rend's Tribal Guardian: +5% better\". jj Gear 0.2.71 says the same. Its Equip best now finds your best two weapons in one press: some pairs used to swap back and forth each time you pressed it.",
+    "link": "/item/12940",
+    "linkText": "See Dal'Rend's Sacred Charge"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "jj Gear 0.2.72: drop chances counted on Forever",
+    "text": "416 dungeon drops in jj Gear now show the chance players counted on Forever, the same as on the item pages: Mantle of Doan is 47%, not Classic's 25%. A chance that is still Classic's says so. Raid drops count every roll of a boss, as the site does. Quests with a giver on each side name yours, on the Quests and the Dungeons page, and 66 more rares have their mark.",
+    "link": "/dungeons/",
+    "linkText": "Open Dungeons"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Best gear on a phone: a set piece's other choice",
+    "text": "Where a slot's best piece comes from a set, a phone or tablet now names the best piece on its own under the set's name, for when you don't have the rest of the set yet.",
+    "link": "/item/?v=best&cl=shaman&sp=restoration&lv=20",
+    "linkText": "See a Shaman's list at 20"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Cheaper from a vendor? The item page says so",
+    "text": "When a vendor of your side sells an item for less than the auction house asks, the price box names the vendor's price. On the Horde PvP house that was so for about 400 items on December 24. Sellers with only a few in stock say \"limited\" (1,100 were missing it), and holiday sellers say until when they are there. Sellers in the other side's cities stand last.",
+    "link": "/item/17407/graccus-homemade-meat-pie",
+    "linkText": "See Graccu's Homemade Meat Pie"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Sellers in your own capital come first",
+    "text": "Coarse Thread has 122 sellers and the page keeps 20 of them, picked by the alphabet: nobody from Thunder Bluff was among them. Lists of sellers now start with the people in your side's capitals, one in each city that sells it.",
+    "link": "/item/2320/coarse-thread",
+    "linkText": "See who sells Coarse Thread"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Quest pages know your own route",
+    "text": "\"On the route at level 45\" was the middle of all 56 routes. With your race and class known, a quest page now says at what level your own route takes the quest, and when it doesn't, why: how many minutes it would cost, or what else is in the way. The Quests list filters by your route too, and items say when your route hands in the quest that gives them.",
+    "link": "/quest/?k=32",
+    "linkText": "See the quests on your route"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Class quests send you to your own trainer",
+    "text": "63 quests for both sides showed only one side's person: The Islander sent every warrior to Thunder Bluff, Mor'zul Bloodbringer sent Horde warlocks to Stormwind. Now you get your own side's, or both when you have no character loaded. Where someone in another city gives the same quest, the page names them, and the battleground officers stand in the capitals instead of at one battleground's gate. And 195 small pictures on quest pages showed another creature or none, now everyone has their own.",
+    "link": "/quest/1718/the-islander",
+    "linkText": "See The Islander"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Level route: shorter routes for every race and class",
+    "text": "All 56 routes were worked out again with the XP the game lists for each quest. By our own estimate they now take about 95 hours to level 60, 11 hours less than before; the time and XP per kill in it are assumed. Skyborne now start with the quests of their own isle. A dungeon run without quests waits until you have the dungeon's level, and quests that only told you their goal in words now have a step for it. If you are halfway through a route, you keep your place. Download jj Guide again to get the new routes in game.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "new",
     "title": "Best gear counts set bonuses",
     "text": "A set's bonus needs enough of its pieces on, so a list that looks at one slot at a time never found it. Now it takes the whole set where that is at least 1% better: healers at 20 get three pieces of Rotmender's Raiment for 10 Intellect, Shadow priests at 60 six of the Vestments of the Virtuous. With your game files one number says what all of it does for you, and the best single piece stands among the slot's other choices. jj Gear 0.2.70 does the same in the game, and Equip best puts the whole set on once you have it.",
     "link": "/item/?v=best&cl=priest&sp=holy&lv=20",
     "linkText": "See a healer's list at 20"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Holiday quests lead you to your own city",
+    "text": "The presents of Winter Veil lie in Ironforge and in Orgrimmar, but our pages sent the Horde to Ironforge. 44 quests whose people stand in both sides' lands now show your side's place, or both when you have no character loaded. The Darkmoon Faire's people stand where the fair is now or next."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Holiday quests say when you can do them",
+    "text": "200 quests belong to a holiday, and their pages now say which one and when, from the game's own calendar: Great-father Winter's until January 2, the presents under the tree from December 25, the Darkmoon Faire in Elwynn Forest from January 4. The Winter Hats and other holiday drops say it too."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "When a drop asks for something, the page says so",
+    "text": "Scourgestones drop only while you wear the Argent Dawn Commission or the Seal or Rune of the Dawn, E'ko only with a Cache of Mau'ari in your bags, the Winter Hats only during the Feast of Winter Veil, some plans only for players with the profession. 88 item pages and the steps of 37 quests now say it. And bosses that roll their loot two or three times count every roll in the drop chance: Hammer of Bestial Fury from Emeriss is 13.8%, we said 7.1%. All of this is from Classic's data."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Profits closer to what people pay",
+    "text": "For about 1 item in 6, people pay clearly less than its usual price. Craft finder, Flips and deals, Farm finder, recipe pages and what Profession leveling sells now count with what they pay: Scroll: PEATCHY ATTAX usually costs 4s 99c, people pay about 4s 19c. It is our own estimate, from the lowest prices of the last 7 days, tested on real sales. Hover or tap the price to see both. What you buy is counted as before. And the usual price is worked out the same way on every page and in jj Market."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Profession leveling finds cheaper routes",
+    "text": "Leatherworking plans can be cheaper now, and Engineering plans can show a higher, correct cost. The plan could stop at a good route and miss a better one: Leatherworking on one auction house costs about 23g 49s, it said 26g 26s. And Engineering counted parts it makes for skill points as free when no later step used them, so it promised up to 2g 60s less than you would pay. Both are fixed for all professions."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Trade hub recipes cost Merchant's Favor",
+    "text": "318 recipes and schematics said a price in gold, but the sellers at Three Corners and outside the Crossroads take Merchant's Favor. Item and recipe pages now show how much, and the standing you need: 240 and Honored for Enchant 2H Weapon - Mighty Spell Power. Leveling plans never used them, so no plan was wrong; they can join yours once you know them."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "One drop chance for boss loot",
+    "text": "Mantle of Doan said 47% on the Dungeons page and 25% on its own page. 423 boss drops now show the same chance on both, the one counted on Forever; 123 of them had none on their own page. A chance from Classic says so. Waylaid Crates now counts the same sellers as the item pages, and the words \"New\" and \"Changed\" have one color each on every page."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "What vendors ask for gear",
+    "text": "70 pieces of gear said another price than the vendor asks. The Darkspear Voodoo Seal said 3g 45s, Creeg Bothunk asks 7g 5s. The price now follows the game's own rule; prices players saw at vendors fit it to the copper. Pix Xizzix in Booty Bay takes no gold at all: his 35 items now show their price in Tarnished Undermine Reals. And three centaur quests of Desolace said \"Alliance only\", though Horde quests need them: they are for both sides."
   },
   {
     "date": "2026-12-24",
@@ -134,6 +254,14 @@
     "text": "44 quests named the wrong place for the person who gives or takes them: Lokhtos Darkbargainer was \"in Molten Core\" instead of Blackrock Depths, and Bodley was in whatever zone the quest was about. A giver inside a dungeon now has the dungeon's door on the map too. Item pages no longer list the makers' test monsters, or the same monster twice.",
     "link": "/quest/6645/",
     "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Level route: less running back for quests you skipped",
+    "text": "When quests behind you are still open, the page now compares whole trips and takes the shorter one. Each stop on that trip says Catch-up 1, 2, 3, in the order you go. The parts of a route show as equal tiles, and Coming up lists only stops where you still have something to do. If a new version of your route drops early quests, one line tells you which.",
+    "link": "/level-route/",
+    "linkText": "See your route"
   },
   {
     "date": "2026-12-23",

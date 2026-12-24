@@ -167,6 +167,24 @@ function GAME.Explore(name)
   end
   local saved = GAME.current
   GAME.current = name
+  -- the mouse on each thing once, as soon as it shows (a tip's error comes only then: jj Guide 0.3.166, Jun's log 24 Dec)
+  local seen = {}
+  local function hover()
+    local todo = {}
+    for _, f in ipairs(GAME.Frames()) do
+      if not seen[f] and f.__scripts and f.__scripts.OnEnter and owner(f) == name and GAME.Visible(f) then todo[#todo + 1] = f end
+    end
+    for _, f in ipairs(todo) do
+      seen[f] = true
+      if GAME.Visible(f) then
+        (GAME.SVAround or function(_, _, fn) fn() end)("mouse on", f, function()
+          GAME.Run("OnEnter", f.__scripts.OnEnter, f, true)
+          if f.__scripts.OnLeave then GAME.Run("OnLeave", f.__scripts.OnLeave, f, true) end
+        end)
+      end
+    end
+  end
+  hover()
   local list = rawget(G, "SlashCmdList")
   if type(list) == "table" then
     local cmds = {}
@@ -174,7 +192,7 @@ function GAME.Explore(name)
     table.sort(cmds, function(a, b) return tostring(a[1]) < tostring(b[1]) end)
     for _, c in ipairs(cmds) do
       (GAME.SVAround or function(_, _, fn) fn() end)("slash", "/" .. tostring(c[1]):lower(), function() GAME.Run("/" .. tostring(c[1]):lower(), c[2], "") end)
-      GAME.Timers(0.3); GAME.AnchorLint(name)
+      GAME.Timers(0.3); GAME.AnchorLint(name); hover()
     end
   end
   local pressed, n = {}, 0
@@ -190,7 +208,7 @@ function GAME.Explore(name)
         (GAME.SVAround or function(_, _, fn) fn() end)("button", f, function()
           GAME.Run("OnClick", f.__scripts.OnClick, f, "LeftButton", false); GAME.Timers(0.2)
         end)
-        GAME.AnchorLint(name)
+        GAME.AnchorLint(name); hover()
       end
     end
   end

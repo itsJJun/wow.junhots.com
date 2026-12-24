@@ -764,7 +764,7 @@ window.wfStale = function (when, maxDays, what) {
       // usual price: median daily price of the 7 days before the scan day (3+ days needed, item seen on the scan day)
       var h = e.h || {}, l = e.l || {}, u = 0, prev = [];
       if (h[today] || l[today]) for (var d = today - 7; d < today; d++) { var v = h[d] || l[d]; if (v > 0) prev.push(v); }
-      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = prev[prev.length >> 1]; }
+      if (prev.length >= 3) { prev.sort(function (x, y) { return x - y; }); u = Math.floor((prev[(prev.length - 1) >> 1] + prev[prev.length >> 1]) / 2); }
       out[id] = u ? [e.m, a, u] : [e.m, a];
     });
     var scan = Math.floor(Date.now() / 1000), ts = findBytes(buf, '["TimeOfLastBrowseScan"] = ');
@@ -1206,7 +1206,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
       </select></label>
   </div>
   <div class="settings">
-    <label class="tog"><input type="checkbox" id="patterns"> <span>Buy <span id="patLab">patterns</span> (vendor or auction house)</span></label>
+    <label class="tog"><input type="checkbox" id="patterns"> <span>Buy <span id="patLab">patterns</span> (<span class="abt" title="What the trade hubs sell for Merchant's Favor joins the plan once you know it.">vendor or auction house</span>)</span></label>
     <span class="kn" id="knownRec" title="Marks patterns you already know, so the route doesn't buy them"></span>
     <span id="rodBox" class="settings" style="gap:10px 16px"></span>
   </div>
@@ -1517,25 +1517,26 @@ const ENGINE = (function () {
       }
       const perCraft = opts.perCraft || 0;
       for (let s = from; s < to; s++) {
-        let bx = null, be = 0, bp = 0, bn = 0, bf = false;
+        let bx = null, be = 0, bp = 0, bn = 0, bf = false, bt = 1;
         const row = byLevel[s] || [];
         for (let j = 0; j < row.length; j++) {
           const x = row[j];
           if (gate[x.i] > s) continue;
           const p = s < x.y ? 1 : s >= x.g ? 0 : (x.g - s) / (x.g - x.y); if (p <= 0) continue;   // = chance(x.r, s)
-          let net = x.paid, free = false;
+          let net = x.paid, free = false, part = 1;
           if (x.bolt && cr[x.bolt] > 0) {
-            const u = unit(x.bolt); net = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) : 0)); free = true;
-            if (!opts.profit && net < 0) net = 0;
-            net += perCraft;
+            const u = unit(x.bolt), q = Math.min(1, cr[x.bolt] * p / (x.r.cnt || 1));   // (the last craft may make more than is still needed: only what is counts)
+            const own = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) * q : 0)) + perCraft;
+            // (when next to nothing is still needed, making and selling it is the cheaper way: the last point of Cured Light Hide went to a Kodo Hide Bag, 24 Dec)
+            if (q === 1 || own < net) { net = own; part = q; free = true; }
           }
           const e = net / p;
-          if (!bx || e < be - 1e-9 || (Math.abs(e - be) < 1e-9 && p > bp)) { bx = x; be = e; bp = p; bn = net; bf = free; }
+          if (!bx || e < be - 1e-9 || (Math.abs(e - be) < 1e-9 && p > bp)) { bx = x; be = e; bp = p; bn = net; bf = free; bt = part; }
         }
         if (!bx) { steps.push({ s, none: true }); continue; }
         if (bf) cr[bx.bolt] -= 1 / bp * (bx.r.cnt || 1);
         total += be;
-        steps.push({ s, x: bx, p: bp, e: be, net: bn, free: bf });
+        steps.push({ s, x: bx, p: bp, e: be, net: bn, free: bf, part: bt });
       }
       total -= smooth(steps, unlocked);
       return { steps, total, missing: steps.some(z => z.none) };
@@ -1587,16 +1588,26 @@ const ENGINE = (function () {
       if (solved.has(key)) return solved.get(key);
       const res = solve1(from, to, unlocked); solved.set(key, res); return res;
     }
+    // Parts a route makes for points ("free": it uses them later) only count as free as far as it really uses them. Two sets of steps can
+    // take turns here, each making what only the other one uses (24 Dec: Engineering made 72 Heavy Blasting Powder for nobody, and the
+    // route looked 2g 60s cheaper than it is): then what counts as free only goes down, until the route uses all it makes.
     function solve1(from, to, unlocked) {
-      let credits = {}, res = null;
-      for (let it = 0; it < 6; it++) {
-        res = simulate(from, to, unlocked, credits);
-        // bolts consumed by paid steps (bolt crafts themselves don't consume bolts)
-        const need = boltNeeds(res.steps);
-        const same = Object.keys(need).every(k => Math.abs((credits[k] || 0) - need[k]) < 0.5) && Object.keys(credits).every(k => need[k] !== undefined);
-        credits = need; if (same && it > 0) break;
+      const none = simulate(from, to, unlocked, {}); none.credits = {};
+      let credits = {}, res = none, need = boltNeeds(res.steps), ok = false;
+      const made = r => { const o = {}; for (const st of r.steps) if (st.free) o[st.x.bolt] = (o[st.x.bolt] || 0) + (st.x.r.cnt || 1) / st.p; return o; };
+      for (let it = 0; it < 24 && !ok; it++) {
+        const next = {};
+        for (const k in need) { const n = it < 5 ? need[k] : Math.min(need[k], credits[k] || 0); if (n > 0) next[k] = n; }
+        const same = Object.keys(next).every(k => Math.abs((credits[k] || 0) - next[k]) < 0.5) && Object.keys(credits).every(k => next[k] !== undefined);
+        if (same) { ok = true; break; }
+        credits = next; res = simulate(from, to, unlocked, credits); need = boltNeeds(res.steps);
+        // (the last craft of a run may make a few more than the route needs)
+        if (it >= 5) { const m = made(res); ok = Object.keys(m).every(k => m[k] <= (need[k] || 0) + 5); }
       }
-      res.credits = credits; return res;
+      if (!ok) res = none;
+      const left = r => r.steps.filter(z => z.none).length;
+      if (res !== none && (left(none) < left(res) || left(none) === left(res) && none.total < res.total)) res = none;
+      res.credits = res === none ? {} : credits; return res;
     }
     // the trainer's recipes a route uses, and what they cost together
     function taught(res) { if (!res.fees) { res.fees = new Set(); res.steps.forEach(st => { if (!st.none && st.x.fee) res.fees.add(st.x); }); } return res.fees; }
@@ -1693,24 +1704,37 @@ const ENGINE = (function () {
       // one step at a time can end in a corner: a pattern looks needed because the trainer's recipes that would replace it were left
       // out while it was there. So try once more without each pattern or rod the route uses, with every trainer's recipe back in: only
       // when the materials could be cheap enough with every other pattern there for free, and for at most about 300 more routes (a phone)
-      const cap = solved.size + 300;
-      for (const k of [...unlocked].filter(k => k[0] !== "-")) {
+      // A route within 5% goes along (near): priced at its own amounts it can be the cheaper one, see best()
+      const cap = solved.size + 300, near = [];
+      for (const k of [...unlocked].filter(k => k[0] !== "-").sort((a, b) => unlockCost(b) - unlockCost(a))) {
         const was = [...unlocked], wasCur = cur, wasScore = curScore;
         if (!was.includes(k) || solved.size > cap) continue;
-        if (!was.some(z => z[0] === "-")) break;
         const others = cands.filter(z => z !== k), best = solve(from, to, new Set(others));
-        if (score(best) - feeSum(best) >= wasScore - 1) continue;
-        unlocked.clear(); was.forEach(z => { if (z !== k && z[0] !== "-") unlocked.add(z); });
-        tries = others; settle(); tries = cands;
-        if (curScore < wasScore - 1) continue;
+        if (score(best) - feeSum(best) >= wasScore * 1.05) continue;
+        let own = null;   // the best without k; and once more without what took its place, which can be a corner of its own
+        for (let n = 0, not = others; n < 2; n++) {
+          unlocked.clear(); was.forEach(z => { if (z !== k && z[0] !== "-") unlocked.add(z); });
+          tries = not; settle();
+          const now = [[...unlocked], cur, curScore]; near.push(now); if (!own || curScore < own[2]) own = now;
+          const other = [...unlocked].filter(z => z[0] !== "-" && !was.includes(z)).sort((a, b) => unlockCost(b) - unlockCost(a))[0];
+          if (!other || curScore > wasScore * 1.1) break;
+          not = not.filter(z => z !== other);
+        }
+        tries = cands; unlocked.clear(); own[0].forEach(z => unlocked.add(z)); cur = own[1]; curScore = own[2];
+        if (curScore < wasScore - 1) { near.push([was, wasCur, wasScore]); continue; }
         unlocked.clear(); was.forEach(z => unlocked.add(z)); cur = wasCur; curScore = wasScore;
       }
-      // prune unlocks that ended unused
-      const used = new Set();
-      cur.steps.forEach(st => { if (st.none) return; const r = st.x.r; if (r.buy) used.add("p" + r.id); (r.tools || []).forEach(t => used.add("t" + t)); });
-      const unl = [...unlocked].filter(k => used.has(k));
-      return { from, to, res: cur, unlocks: unl.map(k => ({ key: k, cost: unlockCost(k), rec: k[0] === "p" ? P.recipes.find(z => "p" + z.id === k) : P.recipes.find(z => z.id === rods[k.slice(1)]), rod: k[0] === "t" ? k.slice(1) : null }))
-        .concat([...taught(cur)].map(x => ({ key: "p" + x.r.id, cost: x.fee, rec: x.r, rod: null }))), unit, matCost, credit };
+      const out = (set, cur) => {
+        // prune unlocks that ended unused
+        const used = new Set();
+        cur.steps.forEach(st => { if (st.none) return; const r = st.x.r; if (r.buy) used.add("p" + r.id); (r.tools || []).forEach(t => used.add("t" + t)); });
+        const unl = [...set].filter(k => used.has(k));
+        return { from, to, res: cur, unlocks: unl.map(k => ({ key: k, cost: unlockCost(k), rec: k[0] === "p" ? P.recipes.find(z => "p" + z.id === k) : P.recipes.find(z => z.id === rods[k.slice(1)]), rod: k[0] === "t" ? k.slice(1) : null }))
+          .concat([...taught(cur)].map(x => ({ key: "p" + x.r.id, cost: x.fee, rec: x.r, rod: null }))), unit, matCost, credit };
+      };
+      const pl = out(unlocked, cur);
+      pl.near = near.filter((z, i) => z[1] !== cur && z[2] < curScore * 1.05 && near.findIndex(y => y[1] === z[1]) === i).sort((a, b) => a[2] - b[2]).slice(0, 4).map(z => out(z[0], z[1]));
+      return pl;
     }
     // how many of each material a route takes: bought, or (for one it makes itself or doesn't use) what it would take
     function amounts(steps, unlocks) {
@@ -1735,8 +1759,8 @@ const ENGINE = (function () {
         if (st.none) { steps.push(st); continue; }
         const x = byId.get(st.x.r.id); if (!x) return null;
         let net = x.paid;
-        if (st.free) { const u = unit(x.bolt); net = x.cost - (u ? u.c * (x.r.cnt || 1) : 0); if (net < 0) net = opts.profit ? net : 0; net += opts.perCraft || 0; }
-        steps.push({ s: st.s, x, p: st.p, e: net / st.p, net, free: st.free }); total += net / st.p;
+        if (st.free) { const u = unit(x.bolt); net = x.cost - (u ? u.c * (x.r.cnt || 1) * (st.part || 1) : 0); if (net < 0) net = opts.profit ? net : 0; net += opts.perCraft || 0; }
+        steps.push({ s: st.s, x, p: st.p, e: net / st.p, net, free: st.free, part: st.part }); total += net / st.p;
       }
       return { steps, total, missing: k.missing, credits: k.credits };
     }
@@ -1745,12 +1769,20 @@ const ENGINE = (function () {
   // The cheapest route when each material costs what the route's own amount of it costs. Recipes are chosen at the amounts of a quick first
   // look, with a few cheap pieces counted at the price behind them, and the route is then priced to the piece at its own amounts. So
   // 20 cheap pieces never turn a route around: they save what those 20 save (23 Dec, board). -> {m, pl}
+  // The routes that came close (near) are priced at their own amounts too and the cheapest wins: a pattern can look cheap at the first
+  // look's amounts and be dear at its own (24 Dec, board: more to choose from must never give a dearer plan).
   function best(DATA, prof, opts, from, to) {
-    const m0 = make(DATA, prof, opts, {}, true), m = make(DATA, prof, opts, m0.amounts(m0.first(from, to).steps), true), pl = m.plan(from, to);
-    // (a part can turn out cheaper to buy than to make once its real amount is priced, which changes the amounts: until they stay the same)
-    let own = m.amounts(pl.res.steps, pl.unlocks), m2;
-    for (let i = 0; i < 3; i++) { m2 = make(DATA, prof, opts, own); const a = m2.amounts(pl.res.steps, pl.unlocks); if (Object.keys(a).every(k => Math.abs(a[k] - (own[k] || 0)) <= 0.01 * a[k])) break; own = a; }
-    return settled(m2, pl) || { m, pl };
+    const m0 = make(DATA, prof, opts, {}, true), left = b => b.pl.res.steps.filter(z => z.none).length;
+    const cost = b => b.pl.res.total + b.pl.unlocks.reduce((c, u) => c + u.cost, 0);
+    const less = (a, b) => left(b) < left(a) || left(b) === left(a) && cost(b) < cost(a) - 1 ? b : a;
+    const price = (m, pl) => {
+      // (a part can turn out cheaper to buy than to make once its real amount is priced, which changes the amounts: until they stay the same)
+      let own = m.amounts(pl.res.steps, pl.unlocks), m2;
+      for (let i = 0; i < 3; i++) { m2 = make(DATA, prof, opts, own); const a = m2.amounts(pl.res.steps, pl.unlocks); if (Object.keys(a).every(k => Math.abs(a[k] - (own[k] || 0)) <= 0.01 * a[k])) break; own = a; }
+      return settled(m2, pl) || { m, pl };
+    };
+    const m = make(DATA, prof, opts, m0.amounts(m0.first(from, to).steps), true), pl = m.plan(from, to);
+    return [pl, ...pl.near].map(z => price(m, z)).reduce(less);
   }
   // a plan's own cost at the prices of m
   function settled(m, pl) {
@@ -1774,7 +1806,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-1af6a243c70d68.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-4dd87ab889f745.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -2722,7 +2754,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       return a.c < r.buy ? P + ahTxt(a) + ", or for " + coin(r.buy) + " from " + ven + "." : P + "for " + coin(r.buy) + " from " + ven + ", or " + ahTxt(a) + "."; }
     if (h.sp) return "Learn from a " + W + " trainer for " + esc(h.sp) + "s.";
     if (h.np) return "Taught by " + h.np.map(n => npc(n[0]) + (n[1] ? " (" + esc(n[1]) + ")" : "")).join(" or ") + (h.nd ? ", " + esc(h.nd) : "") + ".";
-    if (h.v) return pat + " from " + vendList(h.v) + (h.vb ? " for " + coin(h.vb) : "") + rep + ".";
+    if (h.v) return pat + " from " + vendList(h.v) + (h.vb ? " for " + coin(h.vb) : h.cu ? (h.cu[0] ? " for " + h.cu[0] : ", who takes") + "\u00a0" + esc(h.cu[2]) + (h.cu[3] ? ", needs " + (h.cu[3] > 1 ? "Honored" : "Friendly") + " standing" : "") : "") + rep + ".";
     if (h.qr) return "Quest reward: " + (pat ? pat + " from " : "") + h.qr.map(esc).join(" or ") + rep + ".";
     if (h.dr) return pat + " drops from " + esc(h.dr) + rep + ".";
     if (h.dr === "") return pat + " is a world drop" + rep + ".";
@@ -3185,7 +3217,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
-  const usual7 = id => { const u = ((HIST && HIST.items[id]) || []).filter(d => d[0] < HIST.today && d[2]).slice(-7).map(d => d[2]).sort((a, b) => a - b); return u.length >= 3 ? u[u.length >> 1] : null; };
+  const usual7 = id => HIST && window.wsUsual ? wsUsual(HIST, id) : null;
   // the timing tags (Buy now / Wait) go by today's prices too, the same as on Mat timing: price now against the middle of the
   // last 7 days' usual prices. Their hover text still quoted scans of 9-15 Nov (22 Dec)
   function tagsNow() {

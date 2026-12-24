@@ -49,7 +49,7 @@
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
     if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="' + far(f[i]) + '">' + yd(f[i][1]) + '</i></span></span>';
     if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="' + far(f[0]) + '">' + yd(f[0][1]) + '</i></span></span>';
-    return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span>';
+    return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt">' + [1, 0].filter(function (j) { return f[j]; }).map(function (j, k) { return '<span class="hq-2l">' + (k ? 'or' : 'Fly to') + ' <b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'Alliance' : 'Horde') + ')</i></span>'; }).join(' ') + '</span></span>';
   }
 
   // ------------------------------------------------------------------ data
@@ -65,7 +65,9 @@
     if (Q) (Q.o || []).forEach(function (o) { if (o.src) o.src = o.src.filter(function (s, i, l) { return l.findIndex(function (t) { return t.n === s.n; }) === i; }); });   // (a name once: "Bernard Gump, Felicia Gump, Bernard Gump")
     if (!Q) { root.innerHTML = '<div class="hq"><h1 class="hq-404">No quest ' + esc(mm[1]) + '</h1>' + findBox() + '</div>'; wireFind(); return; }
     var want = qurl(Q.id, Q.n); if (location.pathname.replace(/\/$/, '') !== want) history.replaceState(null, '', want + location.search + location.hash);
-    render(); game();
+    // (your own route is a small file: the page waits for it a moment, so the line doesn't change under your eyes)
+    var go = function () { if (go) { go = null; render(); game(); ownRoute(); } };
+    if (window.wsRoute) { wsRoute().then(function (r) { OWN = r; if (go) go(); }); setTimeout(function () { if (go) go(); }, 900); } else go();
   }).catch(function () { root.innerHTML = '<div class="hq"><p>Could not load this quest. Check your connection and reload.</p></div>'; });
 
   // ------------------------------------------------------------------ steps
@@ -158,8 +160,18 @@
   function dotKind(o) { return (o.src || []).some(function (x) { return x.o; }) && !(o.src || []).some(function (x) { return !x.o; }) ? 'herb' : (o.k === 'e' || o.k === 'o' ? 'spot' : 'mob'); }
 
   // ------------------------------------------------------------------ page
+  // Somebody who stands in both sides' lands (scripts/quest_lands.py): your side's place; both without a character; the fair's people where the fair is now or next
+  function land(w) {
+    if (!w || !w.os) return w;
+    var r = Object.assign({}, w), me = myFac(), at = Q.wh === 'df' ? (window.wsWhen ? wsWhen('df').land : '') : me === 'H' ? 'M' : me === 'A' ? 'E' : '';
+    if (at === 'M') { delete r.al; return Object.assign(r, w.os); }
+    if (!at) { r.fly = [w.os.fly && w.os.fly[0], w.fly && w.fly[1]]; r.two = w.os; }
+    return r;
+  }
   function render() {
     var q = Q;
+    if (!q.raw) q.raw = [q.s, q.t];
+    q.s = land(q.raw[0]); q.t = land(q.raw[1]);
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
     var dn = q.dn, tags = [], DPARTS = dn ? partsOf(q) : null, ONE = !dn && q.ty === 'Dungeon' ? oneDun(q) : '';
@@ -174,7 +186,7 @@
     if (q.e && !dn) tags.push('<span class="hq-elite">Group quest</span>');
     var h = '<div class="hq">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dslug(DPARTS[0])) + '">' + esc(partNames(DPARTS)) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + '</div>' +
-      '<header class="ws-ph hq-head hq-one"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n) + '</h1>' +
+      '<header class="ws-ph hq-head hq-one"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n).replace(/[\w’']+(?:-[\w’']+)+/g, function (w) { return w.length < 15 ? '<span class="hq-nw">' + w + '</span>' : w; }) + '</h1>' +
       '<p class="hq-meta ws-pl">' + tags.map(function (t) { return t.length < 60 || t.charAt(0) === '<' ? '<span class="hq-t1">' + t + '</span>' : t; }).join(' <i>·</i> ') + '</p></div>' +
       '<span class="hq-acts"><button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button>' + findBox() + '</span></header>' +
       '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
@@ -190,29 +202,35 @@
       if (all) all.textContent = c ? 'Show all ' + l.querySelectorAll('.hq-crow').length + ' quests' : 'Show fewer'; }); });
     document.querySelectorAll('.hq-map').forEach(drawMap);
   }
+  // somebody else for each side, or one person in both lands, and no character: both names, "your city" (scripts/quest_lands.py)
+  var CITIES = /^(Stormwind City|Ironforge|Darnassus|Orgrimmar|Thunder Bluff|Undercity)$/;
+  function names(w) { if (!w.two || !w.two.n) return w.n; var a = w.n.split(' ')[0] + ' ', b = w.two.n; return w.n + ' or ' + (b.indexOf(a) === 0 ? b.slice(a.length) : b); }
+  function zoneOf(x) { var o = x.w && x.w.two; return !o || !o.z || o.z === x.zone ? x.zone : CITIES.test(o.z) && CITIES.test(x.zone) ? 'your city' : x.zone.replace(/ City$/, '') + ' or ' + o.z.replace(/ City$/, ''); }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function summary() {
     var q = Q, st = STEPS, h = '';
     var zones = [], dunIn = 0, out = 0;
-    st.forEach(function (x) { if (x.dun) dunIn++; else out++; if (x.zone && zones.indexOf(x.zone) < 0) zones.push(x.zone); });
+    st.forEach(function (x) { if (x.dun) dunIn++; else out++; if (x.zone && zones.indexOf(zoneOf(x)) < 0) zones.push(zoneOf(x)); });
     var home = st[0] && st[0].same ? st[0] : st[st.length - 1] || {}, ans, obs = st.filter(function (x) { return x.kind === 'ob'; });
     var bgs = obs.map(function (x) { return x.o && Array.isArray(x.o.it) ? x.o.it[0] : ''; }).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
     if (bgs.length) zones = [bgs.length > 1 ? bgs.length + ' battlegrounds' : bgs[0]].concat(zones.length > 2 ? [zones.length + ' zones'] : zones);   // (a mark is won in a battleground, handed in elsewhere)
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
       ans = !oout ? inName(partNames(partsOf(q))) : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
-    } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? 'Just a talk' : 'Not much known yet';
+    } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(zoneOf(st[1])) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(names(st[1].w))) : st.some(function (x) { return x.w && x.w.n; }) ? (st[0].same && st[0].w && st[0].w.k === 'o' ? (/\b(present|gift)\b/i.test(st[0].w.n) ? 'Just open it' : 'Just a click') : 'Just a talk') : 'Not much known yet';
     else if (oneDun(q) && obs.every(function (x) { return x.o.dg; })) ans = inName(oneDun(q));   // (one form for every dungeon quest: the work is in there, who gives it may stand outside)
-    else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? st[st.length - 1].zone : en.n || 'someone we don’t know yet'); }
+    else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? zoneOf(st[st.length - 1]) : names(en) || 'someone we don’t know yet'); }
     else if (home.w && home.w.n && obs.every(function (x) { return x.o.k === 'i' && (x.o.it === 1 || x.o.it === 2 || x.o.bu || x.o.mk) && !x.zone && !x.ins; }))   // ("All in Ironforge": the axes are made or bought elsewhere)
-      ans = 'Bring ' + (obs.length > 1 || obs[0].o.c > 1 ? 'them' : 'it') + ' to ' + esc(home.w.n);
+      ans = 'Bring ' + (obs.length > 1 || obs[0].o.c > 1 ? 'them' : 'it') + ' to ' + esc(names(home.w));
     else if (!zones.length) ans = 'We don’t know where yet';   // (no place on any step: it said "0 zones")
     else if (bgs.length) ans = 'In ' + zones.map(esc).join(' and ');
-    else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
+    else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? cap(esc(zones[0])) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p>' +
       // (36 quests, the Hinterlands and Feralas Missions. Board, 23 Dec, twice: they stay listed, because only Questie's data says this; Blizzard's own file holds them with text, XP and rewards)
-      (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + '<dl class="hq-dl">';
+      (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + (q.ig ? '<p class="hq-gone hq-ig">Get it as <a href="/quest/' + q.ig[1] + '/' + q.ig[3] + '">' + esc(q.ig[2]) + '</a> from ' + esc(q.ig[4]) + '. ' + esc(q.ig[0]) + ' did not give this one in the game (seen ' + q.ig[5] + ').</p>' : '') + '<dl class="hq-dl">';
     var kl = killTotal(q), k = kl.n, est = kl.est, elite = kl.elite;
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
+    if (q.wh && window.wsWhen) { var wh = wsWhen(q.wh); h += '<dt>Only during</dt><dd class="hq-wh">' + esc(wh.name) + (wh.when ? '<br><span class="hq-q">' + wh.when + '</span>' : '') + '</dd>'; }   // (scripts/quest_when.py)
     if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
     if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + nf(k) + '</dd>';
     if (zones.length > 1 && bgs.length < 2 && !/^\d+ (places|zones)$/.test(ans)) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
@@ -221,9 +239,29 @@
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
     if (q.rp) h += '<dt>Reputation</dt><dd>' + q.rp.map(function (r) { return esc(r[0]) + ' ' + (r[1] < 0 ? '−' : '+') + nf(Math.abs(r[1])); }).join('<br>') + '</dd>';
     h += '</dl>';
-    if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
-    else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
-    return h;
+    if (q.wh === 'wg') h += '<p class="hq-gone hq-src">The December 25 start comes from Classic 1.12 data; on Forever it may differ.</p>';
+    return h + '<div class="hq-you">' + routeLine() + '</div>';
+  }
+  // your own route's level, or why it leaves the quest out (site.js wsRoute, scripts/quest_route_own.py); without a character the middle of all our routes
+  var OWN = null;
+  function routeLine() {
+    var q = Q, r = OWN && !(q.f && q.f !== myFac()) ? OWN : null, i = String(q.id), go = '<a class="hq-go" href="/level-route/">Open in route ›</a>';
+    if (r && r.q[i]) { var l = r.q[i]; return '<span><b>On your route</b> at level ' + (l.pop ? l[0] + ', done at ' + l[1] : l) + '</span>' + go; }
+    if (r) {
+      var ql = function (n, id) { return '<a href="' + (id ? qurl(id, n) : '/quest/?q=' + encodeURIComponent(n)) + '">' + esc(n) + '</a>'; };   // (one of several of that name: the list shows them)
+      var m = r.m[i], w = m && m.pop ? m : null, x = r.x[i] != null ? r.t[r.x[i]] : null, need = typeof x === 'string' && /^Needs (.+) (\d+), the route/.exec(x), why = '';
+      if (w) m = w[0];
+      if (m != null && m >= 0) why = (w ? 'Together with ' + ql(w[1], w[2]) + (w[3] ? ' and the quests before it,' : ',') + ' it' : 'It') + (m ? ' would make the way to 60 about ' + m + '\u00a0min longer' : ' would not get you to 60 sooner');
+      else if (x && x.pop) why = x[0] + ql(x[1], x[2]) + esc(x[3]);
+      else if (x && !(need && GAME && skill(need[1]) >= +need[2])) why = esc(x);
+      return '<span class="hq-q">Not on your route' + (why ? '<br>' + why : '') + '</span>';
+    }
+    if (q.rt) return '<span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span>' + go;
+    return '<span class="hq-q">Not on our level route</span>';
+  }
+  function skill(n) { return +(GAME.skills || {})[n] || 0; }
+  function ownRoute() {
+    if (window.wsRoute) wsRoute().then(function (d) { if (d === OWN || !d && !OWN) return; OWN = d; var e = document.querySelector('.hq-you'); if (e) e.innerHTML = routeLine(); });
   }
   function standing(r) {   // [faction, points needed] -> "Honored with X", and how far into it when that is not its start
     var S = [[42000, 'Exalted', 1000], [21000, 'Revered', 21000], [9000, 'Honored', 12000], [3000, 'Friendly', 6000], [0, 'Neutral', 3000]], v = r[1], s = S.filter(function (x) { return v >= x[0]; })[0];
@@ -271,7 +309,7 @@
       var srcs = (o.src || []).slice(0, 3), name = (o.c && o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var card = '<span class="hq-ch">' + ic(o.ic) + '<span><b class="w">' + esc(o.n) + '</b><small>' + (o.qi ? 'Quest item' : o.k === 'i' ? 'Item' : '') + '</small></span></span>' +
         (srcs.length ? '<span class="hq-cl">' + (o.k === 'i' ? 'From ' : '') + srcs.map(function (s) { return esc(s.n); }).join(', ') + '</span>' : '');
-      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' && !(o.nk && (!(o.src[0] || {}).d || o.dg)) ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
+      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' && !(o.nk && (!(o.src[0] || {}).d || o.dg || /\b(Credit|Marker|Trigger)\b/.test(o.src[0].n))) ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
       var title = o.k === 'i' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + hv(esc(o.n), card) : o.k === 'k' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + (srcs[0] ? who(Object.assign({}, srcs[0], { n: o.n })) : esc(o.n)) : (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
@@ -305,19 +343,22 @@
       if (el.length) w.push(warn('Elite ' + esc(el.map(function (s) { return s.lv; }).filter(Boolean).sort()[0] || '')));
       if (kk && kk.qo) w.push(warn('Drops only while on the quest'));
       if (w.length) facts.push(w.join(' '));
+      if (o.nd) facts.push('<span class="hq-nd">' + warn('<span>' + o.nd[0] + o.nd[1].map(function (r, i) { return (!i ? ' ' : (i === o.nd[1].length - 1 ? ' or ' : ', ') + (/ the$/.test(o.nd[0]) ? 'the ' : '')) + (r[3] ? '<a href="/' + (r[0] === 'q' ? 'quest' : 'item') + '/' + r[1] + '/' + r[3] + '">' + esc(r[2]) + '</a>' : esc(r[2])); }).join('') + (o.nd[2] && ' ' + o.nd[2]) + '</span>') + '</span>');   // (scripts/drop_needs.py)
       if (x.gate) facts.push(doorOf(x.ins));
       var zs = obPts(o);
       if (zs.length > 1 && !x.ins) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + (z[1].length > 2 || !(o.src || []).every(function (s) { return s.v; }) ? ' <i>' + z[1].length / 2 + '</i>' : '') + '</button>'; }).join('') + '</span>');
     } else {
       var wv = x.w, isItem = wv.k === 'i';
       var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
+      if (wv.two && wv.two.n) nm += ' or ' + (function (n) { return wv.two.h ? who({ n: n, id: wv.two.id, h: 1 }) : esc(n); })(names(wv).slice(wv.n.length + 4));   // (somebody else for each side)
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">We don’t know who ' + (x.kind === 'give' ? 'gives' : 'takes') + ' it yet</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       else if (wv.qt) nm = '<span title="Named in the quest\'s own text">' + nm + '</span>';
-      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? '</span> <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
+      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? '</span> <span class="hq-at' + (wv.two ? ' hq-2l">Alliance: ' + esc(wv.z.replace(/ City$/, '')) : '">' + esc(wv.z)) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '') + (wv.two ? '</span> <span class="hq-at hq-2l">Horde: ' + esc(wv.two.z) + ' <span class="hq-num">' + Math.round(wv.two.x) + ',\u00a0' + Math.round(wv.two.y) + '</span></span>' : '');
       top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? /hq-at/.test(sb) ? '<p class="hq-flyt"><span>' + sb + '</p>' : '<p>' + sb + '</p>' : '') + '</div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
+      if (wv.al && !wv.two) facts.push('<span class="hq-q hq-al">Also ' + (wv.al[0].pop ? '' : 'in ') + wv.al.map(function (o) { return o.pop ? '<span class="hq-t1">' + (o[3] ? who({ n: o[1], id: o[0], h: 1 }) : esc(o[1])) + ' in ' + esc(o[2].replace(/ City$/, '')) + '</span>' : esc(o); }).join(', ').replace(/, ([^,]*)$/, ' and $1') + '</span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
       if (x.ins && x.ins.ent) facts.push(doorOf(x.ins));
       if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + (wv.mob ? wv.mob.map(who).join(', ') + (wv.mn ? ' <a href="/item/' + wv.id + '">and ' + wv.mn + ' more</a>' : '') : esc(wv.src.join(', '))) + '</span>');
@@ -394,7 +435,7 @@
   // there are and what sets the others apart (23 Dec, scripts/quest_twins.py)
   function twins() {
     if (!Q.w) return '';
-    var z = Q.w[0], w = Q.w.slice(1), one = w.length === 1, a = function (r, t) { return '<a href="/quest/' + r[0] + '/' + r[1] + '">' + esc(t) + '</a>'; };
+    var z = Q.w[0] && Q.raw[0].os && !Q.s.two ? Q.s.z : Q.w[0], w = Q.w.slice(1), one = w.length === 1, a = function (r, t) { return '<a href="/quest/' + r[0] + '/' + r[1] + '">' + esc(t) + '</a>'; };
     return '<p class="hq-twins">There are ' + (w.length + 1) + (z ? '' : Q.f ? ' ' + FAC[Q.f] : '') + ' quests with this name' + (z ? ' in ' + esc(z) : '') + '. ' +
       (one ? (w[0][2] ? 'The other one: ' + a(w[0], w[0][2]) : a(w[0], 'See the other one')) : 'The others: ' + w.map(function (r) { return a(r, (r[2] || 'one more').replace(/\blevel (\d)/g, 'level\u00a0$1')); }).join(' · ')) + '</p>';
   }
@@ -721,7 +762,7 @@
       if (!qs) return;
       var fac = db.faction || (db.char && db.char.faction) || '';
       if (!fac) fac = /^(orc|undead|scourge|tauren|troll)$/i.test(db.race || '') ? 'Horde' : /^(human|dwarf|night ?elf|gnome)$/i.test(db.race || '') ? 'Alliance' : '';
-      GAME = { name: db.name || '', cls: db['class'] || '', race: db.race || '', fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null, level: +db.level || 0,
+      GAME = { name: db.name || '', cls: db['class'] || '', race: db.race || '', fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null, level: +db.level || 0, skills: db.skills || {},
                done: new Set(list(qs.done).map(Number)), log: {} };
       list(qs.log).forEach(function (x) { GAME.log[+x.id] = { ready: !!x.ready, obj: list(x.obj) }; });
       showGame();
@@ -730,6 +771,7 @@
   function showGame() {
     if (GAME && !Q && listRefresh) { listRefresh(); return; }
     if (!GAME || !Q) return;
+    var rl = document.querySelector('.hq-you'); if (rl) rl.innerHTML = routeLine();   // (your side and professions)
     var who = document.getElementById('hqWho'), lg = GAME.log[Q.id], done = GAME.done.has(Q.id);
     // the fly lines and quest text now know your faction and name
     var keep = { s: scrollY }; render(); scrollTo(0, keep.s);
@@ -750,21 +792,23 @@
       if (obs.length) { var dt = document.getElementById('hqDoneT'), dd = document.getElementById('hqDoneD'); dt.hidden = dd.hidden = false; dd.textContent = nd + ' of ' + obs.length; }
     }
   }
-  addEventListener('ws-files', function () { game(); });
+  addEventListener('ws-files', function () { game(); }); addEventListener('ws-char', ownRoute);
 
   // ------------------------------------------------------------------ Find: any quest by name
   function findBox() { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="Find any quest" autocomplete="off" aria-label="Find any quest"><span class="hq-res" hidden></span></label>'; }
   // index rows: [name, level, where, faction, slug, req level, kinds, classes, xp]. Level -1 or 0 = the quest takes your
   // level: the list sorts and filters those by their required level (el).
   function loadIndex() {
-    return INDEX ? Promise.resolve(INDEX) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
+    return INDEX ? Promise.resolve(INDEX = own(INDEX)) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
       INDEX = Object.keys(d.q).map(function (k) {
-        var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
+        var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', wa: v[2], wh: v[9], f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
         x.el = x.lv > 0 ? Math.max(x.lv, x.rl) : x.rl; return x;   // (a level 1 quest at the end of a level 12 chain stands with the level 12 ones, 23 Dec)
       });
-      return INDEX;
+      return own(INDEX);
     });
   }
+  // (somebody gives it in each land: the zone of your side's, scripts/quest_lands.py)
+  function own(l) { var h = myFac() === 'H'; l.forEach(function (x) { if (x.wh) x.w = h ? x.wh : x.wa; }); return l; }
   function search(t, max) {
     t = t.trim().toLowerCase(); if (!t) return [];
     var me = myFac(), out = INDEX.filter(function (x) { return x.l.indexOf(t) >= 0 || String(x.id) === t; });
@@ -944,15 +988,15 @@
 
     // Zones by level (4 Dec, after wowf.io's chart): worked out from our own quest data, so Forever's new zones and
     // changed levels are in it. Each zone gets a small bar per level (how many quests of that level it has) and its
-    // main range: the narrowest run of levels that holds three quarters of its quests. Cities, dungeon, raid, class
-    // and PvP quests and level 60 quests (Darkmoon Faire turn-ins, crafting) are left out: they don't tell where to level.
+    // main range: the narrowest run of levels that holds three quarters of its quests. Cities, dungeon, raid, class,
+    // holiday and PvP quests and level 60 quests (Darkmoon Faire turn-ins, crafting) are left out: they don't tell where to level.
     // With a faction picked, the other faction's zones are left out (a few neutral quests don't make Duskwood a Horde zone).
     var CITY = { 'Orgrimmar': 1, 'Stormwind City': 1, 'Ironforge': 1, 'Darnassus': 1, 'Thunder Bluff': 1, 'Undercity': 1, 'Moonglade': 1, 'City of Dalaran': 1 };
     function zoneRanges(fac) {
       var by = {}, side = {}, low = {};   // low: quests of level 1 and 2, class quests too. Five or more: characters start there, so the zone begins at 1 (jj Map 0.2.83, same rule)
       INDEX.forEach(function (x) {
         if (x.lv > 0 && x.lv < 3) low[x.w] = (low[x.w] || 0) + 1;
-        if (!x.w || CITY[x.w] || !(x.lv > 0 && x.lv < 60) || x.k & 23) return;
+        if (!x.w || CITY[x.w] || !(x.lv > 0 && x.lv < 60) || x.k & 87) return;
         var s = side[x.w] = side[x.w] || { A: 0, H: 0, N: 0 }; s[x.f || 'N']++;
         if (fac && x.f && x.f !== fac) return;
         (by[x.w] = by[x.w] || []).push(x.lv);
@@ -1113,7 +1157,9 @@
     THIN.addEventListener('change', function () { if (INDEX && !F.v) draw(); });
     // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
     var loaded = function () { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
-    loadIndex().then(function () { loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
+    // "On your route" is your own class and race's, as on the quest's page (without a character: on any of our routes)
+    var mine = window.wsRoute ? wsRoute().then(function (d) { if (d) { OWN = d; KINDS[5][1] = 'On your route'; } }) : null;
+    Promise.all([loadIndex(), mine]).then(function () { if (OWN) INDEX.forEach(function (x) { x.k = x.k & ~32 | (OWN.q[x.id] ? 32 : 0); }); loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
       .catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
     game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
   }

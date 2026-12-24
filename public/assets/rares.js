@@ -58,7 +58,7 @@
       var it = D.i[i], u = UPS[i];
       return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span>' +
         (u && u.own ? '<em class="rr-up" title="An upgrade you already have: ' + esc(u.where) + '">▲ ' + esc(u.own) + (u.lv ? ' at level ' + u.lv : '') + '</em>'
-          : u ? '<em class="rr-up" title="' + (u.wi ? 'With your ' + esc(u.wi) + ': how much better the two are than the two-hander you hold' : u.emp ? 'You wear nothing in this slot now' : 'How much better it is than what you wear in that slot (the same number as Gear upgrades)') + '">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
+          : u ? '<em class="rr-up" title="' + (u.ov ? 'With your ' + esc(u.wi) + ' in the ' + u.ov + ' hand: how much better the two are than what you hold' : u.wi ? 'With your ' + esc(u.wi) + ': how much better the two are than the two-hander you hold' : u.emp ? 'You wear nothing in this slot now' : 'How much better it is than what you wear in that slot (the same number as Gear upgrades)') + '">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
         '<span class="rr-ln"><span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? ' <em>and ' + (r[8].length - 1) + ' more</em>' : '') + '</span>' +
@@ -75,7 +75,7 @@
     var on = r[0] === S.r;
     return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Gray to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
-      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
+      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' · <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
       (on ? '<div class="rr-more"><p class="rr-where">' + where(r) + '</p>' + door(r) + loot(r, true) + '</div>' : '') + '</li>';
   }
@@ -368,14 +368,14 @@
       });
       var SKL = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
       var who = { cid: cid, race: YOU.race, faction: YOU.faction, wskills: YOU.wskills, skill: function (l) { var n = SKL[l]; return +YOU.skills[n] || +(YOU.recipes[n] && YOU.recipes[n].rank) || 0; } };
-      return G.bagItems(YOU.bagB, r[1] && r[1].h, worn, ofFile).then(function (bags) {
+      return G.bagItems(YOU.bagB, r[1] && r[1].h, worn, ofFile, r[2]).then(function (bags) {
         var ctx = { L: YOU.level, race: YOU.race, w: function (lv) { return G.weights(W.W, YOU.cls, sp, lv); }, wear: function (x, L) { return G.wearLevel(x, L, who, W); }, worn: worn, sets: r[2], cls: YOU.cls, spec: sp, bags: bags };
         UPS = {};
         Object.keys(D.i).forEach(function (id) {
           var x = D.i[id][5]; if (!x || !SLOTS[x[3]]) return;
           for (var k in worn) if (worn[k].id === +id) return;   // (you wear it)
           var c = G.compare(it(id, { inv: x[3], c: x[4], s: x[5], st: x[0], dps: x[1], speed: x[2], r: x[7] || 0, cm: x[6] }), ctx), t = G.gainLabel(c);
-          if (t) UPS[id] = { t: t, emp: c.empty, lv: c.level || 0, wi: c.with ? c.with.nm : '' };
+          if (t) UPS[id] = { t: t, emp: c.empty, lv: c.level || 0, wi: c.with ? c.with.nm : '', ov: c.with && c.with.over || '' };
         });
         return own(G);
       });

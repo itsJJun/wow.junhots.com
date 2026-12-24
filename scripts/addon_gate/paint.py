@@ -117,7 +117,8 @@ function M:SetAtlas(a, use) oldTex(self); self.__tex = a; self.__atlas = a
   if use and a then local w, h = PYATLAS(a); if w then self:SetSize(w, h) end end return true end
 function M:SetColorTexture(r, g, b, a) oldTex(self); self.__color = { r, g, b, a or 1 } end
 function M:SetGradient(d, a, b) self.__grad = { d, { a.r, a.g, a.b, a.a or 1 }, { b.r, b.g, b.b, b.a or 1 } } end
-function M:SetTexCoord(...) self.__tc = { ... } end
+local oTC = M.SetTexCoord
+function M:SetTexCoord(...) oTC(self, ...); self.__tc = { ... } end
 function M:SetVertexColor(r, g, b, a) self.__vc = { r, g, b, a or 1 } end
 function M:SetBlendMode(b) self.__blend = b end
 function M:SetDesaturated(v) self.__desat = v and true or false end

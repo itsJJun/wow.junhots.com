@@ -7,6 +7,9 @@ WALK=warrior, priest    the second evening of a level 60 (evening.py, evening.lu
 WxH = the screen in the game's own units (height 768 / UI scale). Opens each moment the way the game does (window rules and
 sizes from Forever's own files: blizzard.lua) and writes every jj window with its place, layer and words, and what was said;
 judge.py reads that. The stand-in is the gate's, not the game: a place marked approx in blizzard.lua is a guess.
+HOVER=1 puts the mouse on every visible jj frame that listens for it at each moment, for the errors its tip gives (no places).
+OPEN=1 opens every window of every jj addon instead (its chat commands, then its buttons) and writes how much of each is off the screen;
+LOCALE=deDE plays that in another language.
 SHOT=folder paints each moment (only where the project's picture files are, see paint.py), MOMENT="1 3b" only those."""
 import importlib, json, os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +26,54 @@ PLACED = '  w.__l, w.__b, w.__r, w.__t = L, B, R, T\n'
 LEVELS = '''function M:SetFrameLevel(l) local up, x = 0, self; while type(x) == "table" and x.__kind do if x.__raise then up = x.__raise; break end; x = x.__parent end; self.__level = (tonumber(l) or 1) - up; self.__levelSet = true end
 function M:SetClampedToScreen(v) self.__clamp = v and true or false; touch() end
 '''
+# the mouse on each frame that shows something then, and off again (what it opened by itself stays: a menu is a frame like any)
+HOVERS = '''function(GAME)
+  local all = {}
+  for _, f in ipairs(GAME.Frames()) do
+    local o = f.__scripts and f.__scripts.OnEnter
+    if o and tostring(f.__addon):find("^Junhots") or o and f.__addon == "GearSnapshot" then if GAME.Visible(f) then all[#all + 1] = f end end
+  end
+  for _, f in ipairs(all) do
+    if GAME.Visible(f) then
+      GAME.Run("OnEnter", f.__scripts.OnEnter, f, true)
+      if f.__scripts.OnLeave then GAME.Run("OnLeave", f.__scripts.OnLeave, f, true) end
+    end
+  end
+  return #all
+end'''
+# every window that a chat command or a button opens: the most it ever stood off the screen (a clamped one: what does not fit)
+OPENS = '''function(GAME, names)
+  local G, off = GAME.G, {}
+  local U = G.UIParent
+  GAME.AnchorLint = function(name)
+    for _, w in ipairs(GAME.Frames()) do
+      local p = w.__parent
+      if w.__addon == name and (not p or p == U) and w.__kind ~= "GameTooltip" and next(w.__pts or {}) and GAME.Visible(w) and GAME.Alpha(w) > 0.05 then
+        local l, b, r, t = GAME.Rect(w)
+        if l and r - l > 60 and t - b > 30 and not (r - l >= U.__w and t - b >= U.__h) then   -- (over the whole screen: what catches a click outside)
+          local o, k = math.max(-l, -b, r - U.__w, t - U.__h), tostring(w.__name or w.__by or w.__at)
+          if not off[k] or o > off[k].off then off[k] = { w = r - l, h = t - b, off = o } end
+        end
+      end
+    end
+  end
+  local list = G.SlashCmdList
+  for _, name in ipairs(names) do
+    local cmds = {}
+    for k, f in pairs(list) do
+      local i = type(f) == "function" and debug.getinfo(f, "S")
+      if i and i.source:find("/AddOns/" .. name .. "/", 1, true) then cmds[#cmds + 1] = { tostring(k), f } end
+    end
+    table.sort(cmds, function(a, b) return a[1] < b[1] end)
+    GAME.Explore(name)
+    for _, c in ipairs(cmds) do for _, word in ipairs({ "settings", "options", "list", "runs" }) do
+      local was = GAME.current; GAME.current = name
+      GAME.Run("/" .. c[1]:lower() .. " " .. word, c[2], word); GAME.Timers(0.4); GAME.AnchorLint(name)
+      GAME.current = was
+    end end
+  end
+  return off
+end'''
 LINE = 'M.CreateLine = child("Line")'
 
 
@@ -57,6 +108,8 @@ def main():
     dirs = [os.path.join(set_dir, n) for n in sorted(os.listdir(set_dir)) if os.path.isdir(os.path.join(set_dir, n))]
     ST.swap(PLACED, CLAMP + PLACED)
     ST.swap(LINE, LEVELS + LINE)
+    if os.environ.get('LOCALE'):
+        ST.swap('GetLocale = function() return "enUS"', f'GetLocale = function() return "{os.environ["LOCALE"]}"')
     MO = importlib.import_module(module)
     extra, svs = lua_file('blizzard.lua'), ()
     if module == 'evening':
@@ -78,6 +131,7 @@ def main():
         s.fire('ADDON_LOADED', a)
     if big:
         do(f'local K = GAME.G.JunhotsKit; if K and K.SetSize then K.SetSize({float(big)}) end')
+    hovers, hovered = s.lua.eval(HOVERS) if os.environ.get('HOVER') else None, [0]
     listed = s.lua.eval('function(GAME) return GAME.LIST() end')
     moments, told = [], [0]
 
@@ -96,6 +150,10 @@ def main():
     def look(name):
         if want and name.split()[0] not in want:
             return
+        if hovers:
+            hovered[0] += int(hovers(game))
+            game.Timers(0.3)
+            return moments.append({'name': name, 'boxes': [], 'said': []})
         boxes = [plain(x) for x in listed(game).values()]   # (sorted: Lua lists them in any order, a run must say the same twice)
         moments.append({'name': name, 'boxes': sorted(boxes, key=lambda b: (b['name'], b['l'], b['b'], b['r'], b['t'])), 'said': said()})
         if pics:
@@ -107,14 +165,21 @@ def main():
     if save_to:
         MO.yesterday(s, play, set_dir, walk, dirs, save_to)
         return
-    MO.run(s, play, look, walk)
+    opened = None
+    if os.environ.get('OPEN'):
+        opened = plain(s.lua.eval(OPENS)(game, s.lua.table_from(sorted(n for n in map(os.path.basename, dirs) if n.startswith(('Junhots', 'GearSnapshot'))))))
+        if os.environ['OPEN'] == 'show':
+            for k, o in sorted(opened.items()):
+                print('%4d x %4d  %s%s' % (o['w'], o['h'], k, '  OFF %d' % o['off'] if o['off'] > 2 else ''))
+    else:
+        MO.run(s, play, look, walk)
     errors = [[str(a), str(k)] for a, k, _ in ST.TG.errors_of(game)] + [['fight', t] for _, t in FI.blocked_of(game)]
     with open(out_file, 'w') as f:
         gd = next((os.path.join(x, 'Data.lua') for x in dirs if os.path.basename(x) == 'JunhotsGear' and os.path.exists(os.path.join(x, 'Data.lua'))), None)
         # (from jj Gear 0.2.66 a Warrior's scores hold what Hand of Justice's extra attacks are worth: its "29%" is then a real one)
         counted = bool(gd and re.search(r'\bWARRIOR=\{.*?\[11815\]=[1-9]', open(gd, encoding='utf-8').read()))
-        json.dump({'effects_counted': counted, 'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
-    print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors')
+        json.dump({'opened': opened, 'effects_counted': counted, 'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
+    print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors' + (f', {hovered[0]} times the mouse on something' if hovers else ''))
     for e in errors[:12]:
         print('  LUA', *e)
 

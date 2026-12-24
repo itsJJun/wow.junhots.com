@@ -25,6 +25,12 @@ CAP = 40
 HUB = 2
 
 
+def zone(r):
+    """where a quest starts; "Stormwind or Orgrimmar" when somebody gives it in each land (quest_lands.py)"""
+    s = r.get('s') or {}; z = s.get('z') or ''; h = (s.get('os') or {}).get('z')
+    return z if not h or h == z else z.replace(' City', '') + ' or ' + h.replace(' City', '')
+
+
 def add_chains(recs):
     prev, nxt = collections.defaultdict(set), collections.defaultdict(set)    # led here / leads to (the game's chain links)
     need, needed = collections.defaultdict(set), collections.defaultdict(set)  # needs first / is needed by
@@ -81,7 +87,7 @@ def add_chains(recs):
         rows = []
         for x in sorted(nodes, key=lambda x: (depth[x], recs[x]['lv'] or 0, x)):
             rx = recs[x]
-            where = (rx.get('s') or {}).get('z') or ''
+            where = zone(rx)
             dn = (rx.get('dn') or {}).get('n') or ''
             out = asks(x, nodes, f0, c0)
             rows.append([x, rx['n'], rx['sl'], rx['lv'], steps[depth[x]], where, dn, out, rx.get('f') or '', ','.join(rx.get('c') or [])])

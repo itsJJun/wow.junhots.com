@@ -1016,10 +1016,12 @@ print(json.dumps([
       for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
       {   // 23 Dec: two Horde quests said "Alliance only", and Horde Shamans were sent to Dun Morogh (scripts/quest_sides.py)
         const bad = [], pins = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8')).L.find(l => l[0] === 'quest')[4];
-        for (const [id, f, z] of [[1518, 'H', 'Durotar'], [1521, 'H', 'Mulgore'], [94468, 'A', 'Loch Modan'], [8870, 'A', 'Ironforge'], [8828, 'H', 'Durotar'], [99199, 'H', 'Mulgore'], [79362, 'A', '']]) {
+        for (const [id, f, z] of [[1518, 'H', 'Durotar'], [1521, 'H', 'Mulgore'], [94468, 'A', 'Loch Modan'], [8870, 'A', 'Ironforge'], [8828, 'H', 'Durotar'], [99199, 'H', 'Mulgore'], [79362, 'A', ''], [92846, '', 'Desolace'], [92841, '', 'Desolace'], [93044, '', 'Desolace']]) {
           const q = Q[id] || {}, st = q.s || {};
           if (q.f !== f || (z && st.z !== z)) bad.push(`${id} ${q.n}: ${q.f} in ${st.z}, not ${f} in ${z}`);
         }
+        // no quest is "Alliance only" when a Horde quest needs it (24 Dec: Orgrul's Outcast Necromancers)
+        for (const q of Object.values(Q)) { const foe = p => q.f && (Q[p[0]] || {}).f && Q[p[0]].f !== q.f, one = q.po || []; for (const p of (q.pa || []).filter(foe).concat(one.length && one.every(foe) ? one : [])) bad.push(`${p[1]} is for the other side only, ${q.n} needs it`); }
         if (pins.some(p => p[0] === 1426 && /\|1518\//.test(p[4]))) bad.push('the world map shows the Horde Call of Earth in Dun Morogh');
         if (!pins.some(p => /\|6585\//.test(p[4]))) bad.push('the world map misses The Test of Skulls: run python3 scripts/world_map.py quests');
         bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'a quest names its side, and its giver stands where your side goes');
@@ -1093,7 +1095,7 @@ print(json.dumps([
     const zok = Object.keys(zs).length >= 35 && zr('Durotar')[0] <= 8 && zr('Durotar')[1] <= 14 && zr('Westfall')[0] >= 8 && zr('Westfall')[1] <= 22 && zr('Felwood')[0] >= 48 && !zs['Orgrimmar'];
     zok ? ok('quests', '/quest/?v=zones', `${Object.keys(zs).length} zones, Durotar ${zs['Durotar']}, Westfall ${zs['Westfall']}, Felwood ${zs['Felwood']}`) : fail('quests', '/quest/?v=zones', 'ranges: ' + JSON.stringify(zs).slice(0, 300));
     // where characters start, a zone begins at 1 (23 Dec: Durotar said 6-12), nowhere else; the numbers are jj Map's
-    const START = { 'Durotar': '1–12', 'Mulgore': '1–10', 'Tirisfal Glades': '1–13', 'Elwynn Forest': '1–10', 'Dun Morogh': '1–10', 'Teldrassil': '1–12', 'Zephras Isle': '1–12' }, offS = Object.keys(zs).filter(z => (zr(z)[0] === 1 || START[z]) && zs[z] !== START[z]).concat(Object.keys(START).filter(z => !zs[z]));
+    const START = { 'Durotar': '1–12', 'Mulgore': '1–10', 'Tirisfal Glades': '1–13', 'Elwynn Forest': '1–10', 'Dun Morogh': '1–10', 'Teldrassil': '1–11', 'Zephras Isle': '1–12' }, offS = Object.keys(zs).filter(z => (zr(z)[0] === 1 || START[z]) && zs[z] !== START[z]).concat(Object.keys(START).filter(z => !zs[z]));
     !offS.length ? ok('quests', '/quest/?v=zones', 'the seven starting zones begin at level 1, no other zone does') : fail('quests', '/quest/?v=zones', 'starting zones: ' + offS.map(z => z + ' ' + zs[z]).join(', '));
     await pg.click('#hqFlt [data-fac="H"]'); await until(pg, async () => !(await zones())['Elwynn Forest']);
     zs = await zones();
@@ -2529,6 +2531,18 @@ print(json.dumps([
       // 6 Dec on the build machine: 5.5 s before, 1.3 s after; 3.5 s leaves room for a slow runner and still catches the old cost
       all < 3500 ? ok('profspeed', '/' + p, `every profession's route with patterns in ${all} ms (${per.join(', ')})`)
         : fail('profspeed', '/' + p, `route math took ${all} ms, over 3.5 s (${per.join(', ')}): something made the planner slow again`);
+      // (24 Dec) what a route makes for points and counts as free, it uses; and no plan gets cheaper by leaving out a pattern it buys
+      const bad = [], cost = b => b.pl.res.total + b.pl.unlocks.reduce((c, u) => c + u.cost, 0);
+      for (const seed of [3571, 611, 2887]) for (const prof of ['engineering', 'leatherworking', 'alchemy']) {
+        const pr = id => { const c = id * seed % 5000 + 100; return { c, src: 'ah', cv: Object.assign([[c * 0.6, 20], [c, 300], [c * 1.5, Infinity]], { mid: c }) }; };
+        const run = ban => ENGINE.best(DATA, prof, { price: pr, sell: true, de: false, deFactor: 1, patterns: true, profit: false, perCraft: 20, ownedRods: new Set(), known: new Set(), banned: new Set(ban), deFull: new Set() }, 1, 300);
+        const b = run([]), made = {}, used = {}; let waste = 0;
+        for (const st of b.pl.res.steps) if (!st.none) { if (st.free) made[st.x.bolt] = (made[st.x.bolt] || 0) + (st.x.r.cnt || 1) / st.p * (st.part || 1); st.x.r.r.forEach(([id, n]) => { used[id] = (used[id] || 0) + n / st.p; }); }
+        for (const id in made) waste += Math.max(0, made[id] - (used[id] || 0) - 0.6) * b.m.unit(id).c;
+        if (waste > cost(b) * 0.005) bad.push(`${prof}: ${(waste / 1e4).toFixed(2)}g of parts count as free, but no step uses them`);
+        for (const u of b.pl.unlocks.filter(u => !u.rod && u.rec.src === 'recipe').sort((a, c) => c.cost - a.cost).slice(0, 4)) { const z = cost(run([u.rec.id])); if (z < cost(b) * 0.988) bad.push(`${prof}: ${((1 - z / cost(b)) * 100).toFixed(1)}% cheaper without ${u.rec.n}`); }
+      }
+      bad.length ? fail('profspeed', '/' + p, 'the plan misses a cheaper one: ' + bad.slice(0, 5).join('; ')) : ok('profspeed', '/' + p, 'nine plans use all they make, and none is cheaper with a pattern less');
     }
   }
 
@@ -2596,6 +2610,87 @@ print(json.dumps([
     // what a vendor asks for ONE: 18 prices were 10% low (read with a reputation discount) and vials, sold by the 5, cost five times too much on recipe pages (22 Dec)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_buy.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/recipe/', 'what vendors ask: the same price for one on every page, no discount in it, and item pages say when it is sold by the 5') : fail('recipeskill', '/recipe/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // a dungeon boss's loot has one chance on the Dungeons page and the item pages (24 Dec: Mantle of Doan 47% there, 25% here)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'boss_chance.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/item/', 'a boss drop has the Dungeons page\'s chance') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // loot a boss rolls two or three times: the chance to see it in one kill counts every roll, on the item page and in Farm finder (24 Dec: Hammer of Bestial Fury 7% from Emeriss, really 14%)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'loot_rolls.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/item/', 'a boss that rolls its loot more than once has every roll in its drop chance') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // a drop with a condition says it (24 Dec: Minion's Scourgestone "47 monsters drop it, 50%" and nothing of the trinket you must wear; Winter Hats 100%, all year)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'drop_needs.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), p = await newPage(), said = [];
+      for (const [u, sel, want] of [['item/12840', '.hd-need', 'Drops only while you wear the Argent Dawn Commission, the Seal of the Dawn or the Rune of the Dawn.'], ['item/16305', '.hd-need', 'Drops only after the quest The Ashenvale Hunt.'], ['quest/5402', '.hq-nd', 'Drops only while you wear the Argent Dawn Commission, the Seal of the Dawn or the Rune of the Dawn']]) {
+        await p.goto(BASE + u, { waitUntil: 'load' }); const t = await p.locator(sel).first().textContent({ timeout: 8000 }).catch(() => ''); if (t.trim() !== want) said.push(u + ' says "' + t + '"');
+        if (await p.locator(sel).first().evaluate(e => e.getBoundingClientRect().right > (e.closest('.hq-step, .hd-intro') || e.parentElement.parentElement).getBoundingClientRect().right + 1 || document.documentElement.scrollWidth > innerWidth).catch(() => true)) said.push(u + ': the line runs over the edge');
+      }
+      await p.close();
+      g.status === 0 && !said.length ? ok('recipeskill', '/item/', 'a drop that asks for something says so: what to wear or carry, a quest first, a profession, a side, a holiday') : fail('recipeskill', '/item/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // a holiday's quest says so, with the dates of the game's own calendar (24 Dec: Great-father Winter's quests looked the same in July)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_when.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), p = await newPage(), said = [];
+      await p.goto(BASE + 'quest/6962', { waitUntil: 'load' }); const wh = await p.locator('.hq-wh').textContent({ timeout: 8000 }).catch(() => '');
+      if (!/^Feast of Winter Veil(now, until January 2|December 15 to January 2)$/.test(wh)) said.push('quest/6962 says "' + wh + '"');
+      const D = await p.evaluate(() => [['wv', '2026-12-24'], ['wv', '2027-01-01'], ['wv', '2027-01-03'], ['wg', '2026-12-24'], ['wg', '2026-12-26'], ['df', '2026-12-24'], ['df', '2027-02-10'], ['dfE', '2027-02-10'], ['he', '2027-10-31'], ['cw', '2027-05-01']].map(x => window.wsWhen(x[0], +new Date(x[1] + 'T12:00')).when)).catch(e => [String(e)]);
+      const W = ['now, until January 2', 'now, until January 2', 'December 15 to January 2', 'December 25 to January 2', 'now, until January 2', 'in Elwynn Forest, January 4 to 11', 'now in Mulgore, until February 15', 'in Elwynn Forest, March 8 to 15', 'now, until November 2', ''];
+      W.forEach((w, i) => { if (D[i] !== w) said.push('"' + D[i] + '" instead of "' + w + '"'); });
+      // the page works it out from the visitor's own clock: before, during and after, and at midnight on both ends of the world
+      for (const [zone, at, want] of [['America/Chicago', '2026-12-14T12:00:00Z', 'December 15 to January 2'], ['Pacific/Auckland', '2026-12-31T11:30:00Z', 'now, until January 2'], ['America/Los_Angeles', '2027-01-01T08:30:00Z', 'now, until January 2'], ['Asia/Seoul', '2027-01-03T03:00:00Z', 'December 15 to January 2']]) {
+        const cx = await browser.newContext({ timezoneId: zone, viewport: { width: 1280, height: 900 } }), g2 = await cx.newPage();
+        await g2.addInitScript(t => { const D = Date, off = t - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }, +new Date(at));
+        await g2.goto(BASE + 'quest/6962', { waitUntil: 'load' }); const s = await g2.locator('.hq-wh span').textContent({ timeout: 8000 }).catch(() => '');
+        if (s !== want) said.push(zone + ' ' + at + ' says "' + s + '" instead of "' + want + '"'); await cx.close();
+      }
+      await p.goto(BASE + 'item/21524', { waitUntil: 'load' }); const it = await p.locator('.hd-need').textContent({ timeout: 8000 }).catch(() => '');
+      if (!/^Drops only during the Feast of Winter Veil: (now, until|December 15 to) January 2\.$/.test(it)) said.push('item/21524 says "' + it + '"');
+      await p.close();
+      g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'holiday quests and drops say when, by the game\'s own calendar') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // sellers: the capitals first, one in each of your side's (24 Dec: Coarse Thread's 20 of 122 were picked by the alphabet)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'seller_order.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(); await p.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: 2, level: 40 })));
+      await p.goto(BASE + 'item/2320', { waitUntil: 'load' }); await p.waitForSelector('.hd-vend .hd-rt', { timeout: 8000 }).catch(() => 0);
+      const z = (await p.locator('.hd-vend .hd-rt').allTextContents()).slice(0, 3).join(', ');
+      // the holiday goblins of Stormwind belong to no side, a Horde character can't shop there all the same; what is true of all of them stands once, in the head
+      await p.goto(BASE + 'item/17407', { waitUntil: 'load' }); await p.waitForSelector('.hd-vend .hd-rt', { timeout: 8000 }).catch(() => 0);
+      const g5 = (await p.locator('.hd-vend .hd-rt').allTextContents()).join(', '), hd = await p.locator('.hd-vend h3').textContent({ timeout: 5000 }).catch(() => ''); await cx.close();
+      /^(Orgrimmar|Undercity|Thunder Bluff), (Orgrimmar|Undercity|Thunder Bluff), (Orgrimmar|Undercity|Thunder Bluff), (Stormwind City, Ironforge|Ironforge, Stormwind City)$/.test(g5) && /^Sold by vendors 5 · (until January 2|only for the Feast of Winter Veil)/.test(hd) ? ok('recipeskill', '/item/', 'sellers in the other side\'s cities stand last') : fail('recipeskill', '/item/', `Graccu's Homemade Meat Pie for an Orc: "${hd}", ${g5}`);
+      g.status === 0 && z === 'Orgrimmar, Undercity, Thunder Bluff' ? ok('recipeskill', '/item/', 'sellers: your own capitals first') : fail('recipeskill', '/item/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : 'Coarse Thread, an Orc reads first: ' + z); }
+    // a vendor who asks less than the auction house is named beside its price, never one who is away, has only a few or is the other side's; holiday sellers say when (24 Dec)
+    { const pv = await newPage(); await pv.goto(BASE + 'item/2320', { waitUntil: 'load' }); await pv.waitForFunction(() => window.wsSellers, null, { timeout: 8000 }).catch(() => 0);
+      const v = await pv.evaluate(() => { const T = r => ({ buy: 50, bs: 5, stk: 20, src: { v: [r] } }), r = (id, f, few) => [id, 'X', '1', 0, 'Orgrimmar', f, 1, few], c = wsSellers.cheaper, txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+        const real = Date.now, at = (d, f) => { Date.now = () => +new Date(d); try { return f(); } finally { Date.now = real; } };
+        return [c(T(r(1, 'AH', 0)), 12), c(T(r(1, 'AH', 0)), 11), c(T(r(1, 'AH', 0)), 9), c(T(r(1, 'AH', 2)), 12), at('2026-12-24T12:00', () => c(T(r(13418, 'AH', 0)), 12)), at('2027-03-01T12:00', () => c(T(r(13418, 'AH', 0)), 12)),
+          at('2026-12-24T12:00', () => txt(wsSellers.place(r(13418, 'AH', 0)))), at('2027-03-01T12:00', () => txt(wsSellers.place(r(13418, 'AH', 0))))].join('|'); }).catch(e => e.message);
+      await pv.close(); const want = '10|0|0|0|10|0|Orgrimmar · until January 2|Orgrimmar · only for the Feast of Winter Veil';
+      v === want ? ok('recipeskill', '/item/', 'a cheaper vendor is named beside the auction price; holiday sellers say when') : fail('recipeskill', '/item/', `cheaper vendor and holiday sellers: ${v}, not ${want}`); }
+    // your own route's level on quest and item pages and in the Quests list (24 Dec: "On the route at level 45" was the middle of 56 routes, the Orc Warlock's takes that quest at 60)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_route_own.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), said = [], D = JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/route/Orc-Warlock.json'), 'utf8'));
+      const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(); await p.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', spec: 'demonology', race: 2, level: 40 })));
+      const line = async q => { await p.goto(BASE + 'quest/' + q, { waitUntil: 'load' }); return (await p.locator('.hq-you').innerText({ timeout: 8000 }).catch(() => '')).replace(/[\s\u00a0]+/g, ' '); };
+      const m = v => Object.keys(D.m).find(q => v(D.m[q])), on = Object.keys(D.q).find(q => !D.q[q].pop), off = m(v => v > 1), long = m(v => v === -1), no = m(v => v === 0), two = m(v => v.pop && v[0] > 0 && v[3]), x = f => Object.keys(D.x).find(q => f(D.t[D.x[q]])), first = x(v => v.pop), prof = x(v => /professions$/.test(v)), F = D.t[D.x[first]];
+      for (const [q, want] of [[on, 'On your route at level ' + D.q[on] + ' Open'], [off, 'Not on your route It would make the way to 60 about ' + D.m[off] + ' min longer'], [long, 'Not on your route'], [no, 'Not on your route It would not get you to 60 sooner'],
+        [two, `Not on your route Together with ${D.m[two][1]} and the quests before it, it would make the way to 60 about ${D.m[two][0]} min longer`], [first, 'Not on your route ' + F[0] + F[1] + F[3]], [prof, 'Not on your route ' + D.t[D.x[prof]]]]) { const s = await line(q); if (!s.startsWith(want) || q === long && /60/.test(s)) said.push('quest/' + q + ': "' + s + '", not "' + want + '"'); }
+      await p.goto(BASE + 'quest/?k=32', { waitUntil: 'load' }); const n = await p.locator('.hq-cnt b').first().textContent({ timeout: 8000 }).catch(() => ''), b = await p.locator('[data-k="32"]').textContent().catch(() => '');
+      if (+n.replace(/,/g, '') !== Object.keys(D.q).length || b !== 'On your route') said.push('the list: "' + b + '" shows ' + n + ' of ' + Object.keys(D.q).length); await cx.close();
+      g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'your own route: the level it takes a quest at, or why it leaves it out') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // the round picture is that person's or monster's own (24 Dec: 195 on 103 quests showed another creature)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_faces.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/quest/', 'people and monsters have their own picture') : fail('recipeskill', '/quest/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // the same person or thing in both sides' lands: your side's place, both without a character, the fair's where the fair is (24 Dec: the Winter Veil presents sent the Horde to Ironforge)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_lands.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), said = [];
+      for (const [q, who, day, want] of [[8744, 0, '2026-12-24', /Alliance: Ironforge 34, 66 ?Horde: Orgrimmar 52, 70.*Ironforge \(Alliance\) or Orgrimmar \(Horde\)/], [8744, 2, '2026-12-24', /^(?!.*Ironforge).*Orgrimmar 52, 70/], [8744, 1, '2026-12-24', /^(?!.*Orgrimmar).*Ironforge 34, 66/], [1718, 2, '2026-12-24', /^Sorek (?!.*Stormwind).*Orgrimmar 80, 32.*Also Torm Ragetotem in Thunder Bluff and Baltus Fowler in Undercity/], [1718, 1, '2026-12-24', /^Wu Shen .*Stormwind City 81, 60.*Also Kelv Sternhammer in Ironforge/], [84402, 0, '2026-12-24', /^Jennea Cannon or Oran Snakewrithe .*Alliance: Stormwind \d+, \d+ ?Horde: Undercity/], [8388, 2, '2026-12-24', /Orgrimmar 81, 31.*Also in Thunder Bluff and Undercity/], [7893, 2, '2027-01-02', /Elwynn Forest 41, 70/], [7893, 1, '2027-02-01', /Mulgore 39, 46/]]) {
+        const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage();
+        await p.addInitScript(([t, r]) => { if (r) localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: r, level: 60 })); const D = Date, off = t - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; }, [+new Date(day + 'T18:00:00Z'), who]);
+        await p.goto(BASE + 'quest/' + q, { waitUntil: 'load' }); await p.waitForSelector('.hq-at', { timeout: 8000 }).catch(() => 0); await p.waitForTimeout(400);
+        const s = await p.evaluate(() => { const e = document.querySelector('.hq-at'), c = e && (e.closest('.hq-step') || e.closest('div').parentElement.parentElement); return c ? c.innerText.replace(/[\s\u00a0]+/g, ' ') : ''; });
+        if (!want.test(s)) said.push('quest/' + q + ' for ' + ['nobody', 'the Alliance', 'the Horde'][who] + ' on ' + day + ': "' + s.slice(0, 160) + '"'); await cx.close();
+      }
+      { const p = await browser.newPage(); await p.goto(BASE + 'quest/84402', { waitUntil: 'load' }); const a = await p.locator('.hq-ans').textContent({ timeout: 8000 }).catch(() => ''); if (a !== 'Your city and Western Plaguelands') said.push('quest/84402 for nobody is headed "' + a + '"'); await p.close(); }
+      for (const [r, want] of [[2, 'Orgrimmar'], [1, 'Stormwind City']]) {   // (the list names your side's zone too)
+        const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(); await p.addInitScript(r => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: r, level: 60 })), r);
+        await p.goto(BASE + 'quest/?q=The%20Islander', { waitUntil: 'load' }); const z = await p.locator('td.zn').first().textContent({ timeout: 8000 }).catch(() => ''); if (z.trim() !== want) said.push('the list has The Islander in "' + z + '", not ' + want); await cx.close();
+      }
+      g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'somebody in both sides\' lands stands in yours, the fair\'s people where the fair is') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // what a vendor asks for gear: the game's own rule, checked with prices players saw at vendors; Pix Xizzix takes no gold (24 Dec: "Costs 25g", he takes 100 Reals)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_ask.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), x = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i40.json'), 'utf8'))[272440] || {};
+      g.status === 0 && !x.buy && (x.cu || [])[0] === 125 ? ok('recipeskill', '/item/', 'what vendors ask for gear follows the game\'s own rule, Pix Xizzix asks for Reals and the trade hubs for Merchant\'s Favor') : fail('recipeskill', '/item/', `${few[few.length - 1]}, such as ${few[0]}; Defender's Grip Stabilizer ${JSON.stringify([x.buy, x.cu])}`); }
     // a cooldown is the game's own on every page (23 Dec: the Alchemy route said to make Transmute: Iron to Gold 187 times; it works once an hour)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_cd.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), cds = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => r.cd).length;
       g.status === 0 && cds > 10 ? ok('recipeskill', '/profession-leveling/', `cooldowns: the game's own on every page, and the planner leaves those ${cds} crafts out`) : fail('recipeskill', '/profession-leveling/', `cooldowns: ${few[few.length - 1]}, such as ${few[0]} (${cds} in the planner's data)`); }
@@ -3046,6 +3141,8 @@ print(json.dumps([
         : fail('rares', '/rares/ zones', `EK: ${ek.slice(0, 80)} | Kalimdor: ${ka.slice(0, 80)} | ${nul.slice(0, 2)}`);
       await pz.close();
     }
+    // the words "New" and "Changed" have one color each on every page, site.css --ws-new and --ws-chg (24 Dec: purple on Rares, green on recipes, "Changed" blue on Hunter pets)
+    for (const [f, re] of [['rares.css', /\.rr-new \{[^}]*var\(--ws-new\)/], ['db.css', /\.hd-new \{[^}]*var\(--ws-new\)/], ['spells.css', /--chg: var\(--ws-chg\); --new: var\(--ws-new\)/], ['gather.css', /\.gm-sk\.new \{ color: var\(--ws-new\)/], ['who.css', /--nw: var\(--ws-new\)/], ['hunter-pets.css', /\.hp-chg \{[^}]*var\(--ws-chg\)/]]) if (!re.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'))) bad.push(f + ': "New" or "Changed" has a color of its own');
     // a rare's loot is what the item pages say (24 Dec: 70 rares "No loot of its own", Mazzranache drops the Sleek Feathered Tunic)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'rares.py'), '--loot', '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop()); }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
@@ -4477,6 +4574,7 @@ print(json.dumps([
       ? ok('crates', '/waylaid-crates/', `vendor price only from a named seller with steady stock (${s.vend.length} tiles); Peacebloom's 1-at-a-time sellers named, not priced`) : fail('crates', '/waylaid-crates/', `bad vendor tiles: ${JSON.stringify(badV).slice(0, 300)} Peacebloom: ${JSON.stringify(pb)}`);
     // a bundle of 10 can't come from a cooldown recipe: Gold Bar is smelted from Gold Ore, not transmuted from Iron Bar
     const gb = await pg.evaluate(() => { const b = [...document.querySelectorAll('.wc-b')].find(x => x.querySelector('.wc-bn').textContent === 'Gold Bar'); return b ? b.querySelector('.hq-card').textContent : ''; });
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'crates_data.py'), '--check'], { encoding: 'utf8' }); g.status ? fail('crates', '/waylaid-crates/', (g.stdout + g.stderr).trim().split('\n').slice(-2).join('; ')) : ok('crates', '/waylaid-crates/', 'who sells a material is what its item page says'); }   // (24 Dec: Copper Tube 2 sellers, its page 23)
     /Make it yourself \(Mining\): 1 Gold Ore each/.test(gb) && !/Iron Bar/.test(gb) ? ok('crates', '/waylaid-crates/', 'Gold Bar made from Gold Ore, never a cooldown transmute') : fail('crates', '/waylaid-crates/', 'Gold Bar card: ' + gb);
     const lvOk = CJ.crates.every((c, i) => s.lvs[i] === 'level ' + c.rl) && s.lvs.includes('level 35');
     lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());
@@ -4760,7 +4858,7 @@ print(json.dumps([
     }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'item_needs.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
     // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
-    { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
+    { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data')).filter(f => f.endsWith('.json'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
       const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });
       bad.length || g.status ? fail('search', '/item/data/', 'Outland chests: ' + bad.slice(0, 4).join(', ') + ' · ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/data/', 'no chests from Outland; ' + g.stdout.trim()); }
     { const bad = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/index.json'), 'utf8')).q).filter(([, v]) => /^\d+$/.test(v[2]));
@@ -5715,9 +5813,36 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     if (!old && odds) {   // the price job's score is about the same deals as the page's
       const d = fs.mkdtempSync(path.join(os.tmpdir(), 'deals-')), f = [hist, bz(MINE), bz(AWAY)].map((t, k) => { const x = path.join(d, k + '.txt'); fs.writeFileSync(x, t); return x; });
       const py = a => require('child_process').spawnSync('python3', [path.join(__dirname, 'deals.py'), '--pick', ...a], { encoding: 'utf8' }).stdout.trim(), got = py(f.slice(0, 2)) + py(f);
-      got === '[["2592", 2, 1000, 1000.0]][["2592", 2, 580, 500]]' ? ok('deals', 'scripts/deals.py', 'picks what the page picks') : fail('deals', 'scripts/deals.py', got);
+      got === '[["2592", 2, 1000, 1000]][["2592", 2, 580, 500]]' ? ok('deals', 'scripts/deals.py', 'picks what the page picks') : fail('deals', 'scripts/deals.py', got);
       if (!process.env.BASE) { const c = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_sold.py'), '--check'], { encoding: 'utf8' }); c.status ? fail('deals', 'scripts/vendor_sold.py', c.stdout + c.stderr) : ok('deals', 'scripts/vendor_sold.py', 'what vendors sell is up to date'); }
     }
+    await pg.context().close();
+  }
+
+  // What a sale really brings (24 Dec, board): where people pay clearly less than the usual price, Craft finder, Flips and deals, Farm finder and Profession
+  // leveling's selling side count what they pay. site.js wsPaid / wsWorth, the price job's paid() / worth_of() and jj Market say the same number.
+  console.log('worth: what a sale brings, the same on every page and in the price job');
+  {
+    const now = Math.floor(Date.now() / 1000), today = Math.floor((now - 1577836800) / 86400), h = (id, us, low, n, own) => 'h,' + id + ',' + Array.from({ length: n + 1 }, (_, i) => [today - n + i, low, us, 9, own, 0, 5].join(':')).join(';');
+    // 4245 Small Silk Pack: usual 10s, the cheapest 5s -> 79%; 2580: the cheapest 8s -> 93% = the usual price; 4304: 2,500 go a day; 2589: two days only; 2592: 1c of 60c -> half at least
+    const rows = [h(4245, 1000, 500, 8, 4), h(2580, 1000, 800, 8, 4), h(4304, 1000, 500, 8, 2500), h(2589, 1000, 500, 2, 4), h(2592, 60, 1, 8, 4),
+      'h,4305,' + [100, 200, 301, 400].map((u, i) => [today - 4 + i, u, u, 9, 4, 0, 5].join(':')).join(';'),
+      'h,4306,' + [900, 900, 900, 900, 900, 100, 200, 300].map((u, i) => [today - (i < 5 ? 13 : 8) + i, u, u, 9, i < 5 ? '' : 4, 0, 5].join(':')).join(';')], want =   // 4305: four days, so the usual price is the average of the two in the middle, 2s 50c. 4306: only the last 7 days count, not last week's 9s
+      { 4245: 790, 2580: 1000, 4304: 1000, 2589: null, 2592: 30 };
+    const pg = await newPage(), hist = k => '#' + now + ',' + k + ',5\n' + rows.join('\n') + '\n';
+    await pg.route(/\/api\/bliz\?/, r => r.fulfill({ contentType: 'text/plain', body: '#' + now + ',113,2\ni,4245,2000,10,3,1000,790\ni,2580,2000,10,3,1000\n' }));
+    await pg.route(/\/api\/blizhs?[/?]/, r => /blizh\?/.test(r.request().url()) ? r.fulfill({ contentType: 'text/plain', body: hist(/us-116/.test(r.request().url()) ? 116 : 113) }) : r.fulfill({ status: 404, body: '' }));
+    await pg.addInitScript(() => localStorage.setItem('ws.house', 'us-113'));
+    await pg.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows [title*="people pay"]')), 15000);
+    const grid = []; for (const us of [7, 60, 1000, 1294, 48000]) for (const f of [.02, .2, .45, .7, .72, .73, .9, 1]) for (const d of [null, 0, 4.2, 1999.9, 2000]) for (const n of [2, 3, 4]) grid.push([us, Array.from({ length: n }, (_, i) => Math.max(1, Math.round(us * f) + i)), d]);
+    const r = await pg.evaluate(async ([ids, grid]) => { const H = await wsHist('us-113'), N = await wsHist('us-116'), B = await wsRaw('us-113'), t = [...document.querySelectorAll('#rows .ma')].find(e => /people pay about/.test(e.title));
+      return { w: Object.fromEntries(ids.map(i => [i, wsWorth(H, i)])), neutral: wsWorth(N, 4245), mid: [wsUsual(H, 4305), wsUsual(H, 4306)].join(), at: [wsSellsAt(4245, 2000, B), wsSellsAt(2580, 2000, B)], say: wsWorthSay(1294, 1074), row: t && t.title, grid: grid.map(g => wsPaid(...g)) }; }, [Object.keys(want), grid]);
+    const py = JSON.parse(require('child_process').execFileSync('python3', ['-c', `import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B, deals
+t, rows = deals.read_hist(sys.argv[1]); H = {i: {d[0]: [d[1], d[2], d[3], d[4], [], d[5]] for d in l} for i, l in rows.items()}
+print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t, B.usual_of(H, t)), [B.usual_of(H, t).get(i) or B.usual_of(H, t).get(str(i)) for i in (4305, 4306)]]))`, hist(113), JSON.stringify(grid)], { encoding: 'utf8' }));
+    const two = JSON.stringify(r.w) === JSON.stringify(want) && py[1][4245] === 790 && py[1][2592] === 30 && Object.keys(py[1]).length === 2, same = JSON.stringify(r.grid) === JSON.stringify(py[0]);
+    two && same && r.mid === '250,200' && py[2].join() === '250,200' && r.neutral === 1000 && r.at.join() === '790,1000' && r.say === 'Usual price 12s 94c, people pay about 10s 74c' && /Usual price 10s, people pay about 7s 90c/.test(r.row || '')
+      ? ok('worth', '/tailoring-finder/', `what people pay counts, never under half, never at Booty Bay; ${grid.length} cases the same in the price job`) : fail('worth', '/tailoring-finder/', JSON.stringify({ ...r, grid: r.grid.findIndex((v, i) => v !== py[0][i]), py: py[1] }));
     await pg.context().close();
   }
 
@@ -6546,7 +6671,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const load = async (pg, f) => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
     const verd = pg => pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
-      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
+      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]), ONE = file('one', 'WARRIOR', 'fury', { 16: [2941, 'Prison Shank'] });
     const cases = [
       ['no partner in the bags', NONE, DAG, /^On its own: worse than Spellshifter Rod \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Spellshifter Rod\.$/],
       ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Spellshifter Rod$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Spellshifter Rod$/],
@@ -6554,6 +6679,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: (\+\d+% better than|big upgrade over) Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: (\+\d+% better than|big upgrade over) Combatant Claymore$/],
+      ['yours goes over to the off hand', ONE, [790, "Forester's Axe"], /^▲With your Prison Shank in the off hand: \+\d+% better than Prison Shank alone$/],
       ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+%\)$/]];
     const pg = await newPage(); let last = null, pairGain = 0;
     for (const [what, f, it, re] of cases) {
@@ -6649,6 +6775,25 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       for (const u of ['item/', 'recipe/']) { await nf.goto(BASE + u, { waitUntil: 'load' }); await until(nf, () => nf.evaluate(() => document.querySelectorAll('#hqList td.nm a').length > 10), 8000); await look(nf, '/' + u, '#hqList td.nm a span'); }
       await nf.context().close(); await pg.setViewportSize({ width: 1440, height: 900 });
       !cut.length && Object.values(sums).every(n => n > 10) ? ok('hands', '/item/?v=best', `every item name whole at ${W.join(', ')} px, no list off the page (${Object.keys(sums).join('; ')})`) : fail('hands', '/item/?v=best', 'names cut or lists off the page: ' + JSON.stringify(cut.slice(0, 8)) + ' ' + JSON.stringify(sums));
+    }
+    // a whole set's row names the best piece on its own too (24 Dec): in the "or" icons where they have room, else as a line of its
+    // own under the set's name, in the item name's colour. At every width exactly one of the two, never off the page
+    {
+      const sp = await newPage(), out = []; let rows = 0;
+      for (const q of ['cl=shaman&sp=restoration&lv=20&fa=H', 'cl=priest&sp=shadow&lv=60&fa=H']) {
+        await sp.setViewportSize({ width: 1440, height: 900 }); await sp.goto(BASE + 'item/?v=best&' + q, { waitUntil: 'load' }); await until(sp, () => sp.evaluate(() => document.querySelectorAll('#hqList .hd-bt .hd-bset').length > 1), 8000);
+        for (const w of [1440, 1300, 1100, 960, 820, 390, 360]) {
+          await sp.setViewportSize({ width: w, height: 900 }); await sp.waitForTimeout(150);
+          const r = await sp.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].filter(t => t.querySelector('.hd-bset')).map(t => {
+            const seen = e => !!e && e.getBoundingClientRect().height > 0, c = e => getComputedStyle(e).color, a = t.querySelector('.hd-bor a'), i = [...t.querySelectorAll('.hd-balt .hq-hv')].find(e => /Best on its own/.test(e.textContent)), set = t.querySelector('.hd-bset');
+            const probe = a && [...document.querySelectorAll('#hqList .hd-la')].find(l => l.classList.contains(a.className));
+            return { slot: t.cells[0].textContent, alone: i ? i.querySelector('a').getAttribute('aria-label') : '', line: a ? a.textContent : '', icons: seen(i), shown: seen(a), off: seen(a) && a.getBoundingClientRect().right > document.documentElement.clientWidth, tint: !!probe && c(probe) !== c(a), dot: seen(a) && getComputedStyle(set, '::before').display !== 'none' };
+          }));
+          rows += r.filter(x => x.alone).length; for (const x of r) if (x.alone !== x.line || x.alone && x.icons === x.shown || x.off || x.tint || x.dot) out.push([q, w, x]);
+        }
+      }
+      await sp.context().close();
+      rows >= 28 && !out.length ? ok('hands', '/item/?v=best', `a set's row names the best piece on its own at every width (${rows} rows)`) : fail('hands', '/item/?v=best', `a set's row and the best piece on its own, ${rows} rows: ` + JSON.stringify(out.slice(0, 4)));
     }
     // what you wear beats the pick (board 22 Dec: a row never names an item you should not get): the row is your own item with
     // one tick, "The best", the pick is the first of its other choices and says so; a two-hander that beats the pair is one row,

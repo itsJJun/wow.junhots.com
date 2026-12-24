@@ -4,9 +4,12 @@
 play.py plays five walks, each on six screens (16:9 and 4:3 at UI scale 100%, 65% and 115%), the busy one also with every
 jj window at 130% (the kit's own slider, BIG):
   busy             level 20: auction house, trainers, vendor, mailbox, bags, character, spellbook, talents, professions,
-                   world map, a dungeon fight (26 moments)
+                   world map, a dungeon fight, low health in it (28 moments)
   orc, human       the first ten minutes of a new character: quest, loot, death, level, reward, trainer, vendor
   warrior, priest  the second evening of a level 60 with every quest done
+Each walk is played once more with the mouse put on everything that shows a tip (play.py's HOVER), for Lua errors only.
+Every window that a chat command or a button opens is opened once more on small screens in German and Russian (OPENED; the
+board, 24 Dec): "big" = higher or wider than the screen, so its title, its X or its lowest buttons can't be reached.
 Fails when a jj window lies over another window or a piece of the game's screen, stands off the screen, cuts its words, two
 addons say the same words at once, or (new character, level 60) the addons send the player two ways; judge.py says what counts.
 
@@ -28,11 +31,13 @@ KNOWN = os.environ.get('JUNHOTS_BUSY_KNOWN') or '/mnt/project-files/addon-gate/t
 SCREENS = {'1365x768': '1080p/1440p', '2100x1181': '1080p at 65%', '1187x668': '1080p at 115%',
            '1024x768': '4:3', '1575x1181': '4:3 at 65%', '890x668': '4:3 at 115%'}
 BIG = {'1365x768@1.3': '1080p/1440p with windows at 130%', '1024x768@1.3': '4:3 with windows at 130%'}   # (kit 21's slider at its end; the busy walk)
-LABELS = dict(SCREENS, **BIG)
+LABELS = dict(SCREENS, **BIG, **{'1187x668@1.3': '1080p at 115% with windows at 130%'})
+# every window opened once (play.py's OPEN), on the lowest screen and in the two languages with the longest words
+OPENED = [(size, loc) for size in ('1187x668', '1187x668@1.3', '1024x768@1.3') for loc in ('deDE', 'ruRU')]
 WALKS = ('busy', 'orc', 'human', 'warrior', 'priest')
 GUIDES = ('JunhotsGuide', 'JunhotsTravel', 'JunhotsGear')
 WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut': 'words do not fit', 'twice': 'both say the same words at once',
-         'lost': 'is gone while the Guide sends you somewhere'}
+         'big': 'is bigger than the screen', 'lost': 'is gone while the Guide sends you somewhere'}
 
 
 class Played:
@@ -42,20 +47,22 @@ class Played:
     def __init__(self, set_dir, walks=WALKS):
         self.found, self.broken, self.errors, names, dirty = {}, [], [], set(), set()
         tmp = tempfile.mkdtemp(prefix='busy-')   # (TMPDIR of the runs too: what the evening before saved goes with it)
-        env = {k: v for k, v in os.environ.items() if k not in ('SHOT', 'MOMENT', 'YESTERDAY')}
+        env = {k: v for k, v in os.environ.items() if k not in ('SHOT', 'MOMENT', 'YESTERDAY', 'HOVER', 'OPEN', 'LOCALE')}
 
         def play(job):
-            walk, size = job
-            out = os.path.join(tmp, f'{walk}-{size}.json')
+            walk, size, more = job
+            out = os.path.join(tmp, f'{walk}-{size}{"-".join([""] + sorted(more.values()))}.json')
             p = subprocess.run([sys.executable, os.path.join(HERE, 'play.py'), os.path.abspath(set_dir), size, out],
-                               env=dict(env, WALK=walk, TMPDIR=tmp), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                               env=dict(env, WALK=walk, TMPDIR=tmp, **more), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             if p.returncode or not os.path.exists(out):
                 return walk, size, None, p.stdout
             with open(out) as f:
                 return walk, size, json.load(f), ''
         try:
             with ThreadPoolExecutor(6) as pool:
-                played = list(pool.map(play, [(w, s) for w in walks for s in (LABELS if w == 'busy' else SCREENS)]))
+                played = list(pool.map(play, [(w, s, {}) for w in walks for s in ({**SCREENS, **BIG} if w == 'busy' else SCREENS)]
+                                       + [(w, next(iter(SCREENS)), {'HOVER': '1'}) for w in walks]
+                                       + [('busy', s, {'OPEN': '1', 'LOCALE': loc}) for s, loc in OPENED if 'busy' in walks]))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         for walk, size, d, txt in played:
@@ -65,7 +72,12 @@ class Played:
             tag = '' if walk == 'busy' else walk + ' '
             names |= {tag + m['name'] for m in d['moments']}
             self.errors += [tuple(e) for e in d['errors'] if tuple(e) not in self.errors]
-            faults = judge.faults(d)
+            for win, o in (d.get('opened') or {}).items():
+                wide, high = o['w'] - d['screen'][0], o['h'] - d['screen'][1]
+                if o['off'] > 4:   # (under that only its thin edge)
+                    self.found.setdefault(('big ' if max(wide, high) > 0 else 'off ') + win, {}).setdefault(LABELS[size], []).append(
+                        ('opened', '%d x %d, %d off the screen' % (o['w'], o['h'], o['off'])))
+            faults = judge.faults(d) if d['moments'] else []
             always = {(k, n) for moment, k, n, _ in faults if moment.startswith('0 ')}
             dirty |= {tag + moment for moment, k, n, _ in faults if (k, n) not in always}
             for moment, k, n, text in faults:
