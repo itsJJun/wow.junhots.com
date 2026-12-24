@@ -22,6 +22,9 @@
 //                 it are still open, and moves on with Done on that line; without site.at the page works it out itself
 //   no quest      a trainer, inn, hearth or flight point line the addon saved as done shows as done (it is in no game
 //                 file, so the addon can only save it as ticked there; 23 Dec: the page stood at a trainer 98 stops back)
+//   dungeons off  the dungeons left out in the Guide (site.dun, 0.3.167) leave the page too, with their quests, and keep a
+//                 row to turn them on again; a click there brings one back, and the next game file (nothing changed in the
+//                 Guide) doesn't undo the click; "off" = all of them; "" = all back; an older save says nothing
 //   reputation    Hostile with Timbermaw Hold (site.rep, Jun 4 Dec): its givers' quests are left out, with the reason
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
@@ -50,7 +53,7 @@ function gearFile(c, t, unf) {   // unf: a quest whose objective the file says i
 }
 function guideFile(c, t) {
   const s = { repS: 'Timbermaw Hold=2', repV: 'Timbermaw Hold=-5000', rep: { 'Timbermaw Hold': 2 }, route: c.route, routeV: GJ.routes[c.route], data: GJ.data, addon: '0.3.45', v: 1, t: t, name: 'Testy', level: c.level, lines: c.lines,
-    here: c.here, ...(c.at ? { at: c.at } : {}), done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };   // (rep first: a table inside site must not cut off the rest, Guide 0.3.68)
+    here: c.here, ...(c.at ? { at: c.at } : {}), ...(c.dun != null ? { dun: c.dun } : {}), done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };   // (rep first: a table inside site must not cut off the rest, Guide 0.3.68)
   return 'JunhotsGuideCharDB = {\n["site"] = {\n' + Object.keys(s).map(k => '["' + k + '"] = ' + (k === 'rep' ? '{ ' + Object.keys(s.rep).map(f => '["' + f + '"] = ' + s.rep[f]).join(', ') + ' }' : typeof s[k] === 'number' ? s[k] : JSON.stringify(String(s[k] == null ? '' : s[k])))).join(',\n') + ',\n},\n}\n';
 }
 // a character part way along the route: what is done, in the log, and what the addon saved
@@ -197,6 +200,20 @@ function makeCase(R) {
       const c3 = Object.assign({}, c2, { at: null });
       await put('#snapFile', 'GearSnapshot.lua', gearFile(c3, t + 300)); await put('#guideFile', 'JunhotsGuide.lua', guideFile(c3, t + 305));
       o = await place(); nChk++; if (o.at != null) bad.push(id + ': same place: an older addon save without a place still moved you'); }
+    { const st = R.steps, W = { 'Scarlet Monastery': 1, 'Dire Maul': 1, 'Stratholme': 1 }, nm = d => { const m = /^(.+?): /.exec(d || ''); return m && W[m[1]] ? m[1] : d; };
+      const all = [...new Set(st.filter(s => s.in && s.dun).map(s => nm(s.dun)))], off = [all[all.length - 3], 'Scarlet Monastery'].sort();
+      const c4 = Object.assign({}, c, { gSkip: [], gHand: [], gDone: [], offQ: [], at: null });
+      let n = 400; const load = async dun => { n += 60; await put('#snapFile', 'GearSnapshot.lua', gearFile(c4, t + n)); await put('#guideFile', 'JunhotsGuide.lua', guideFile(Object.assign({}, c4, { dun }), t + n + 5));
+        return p.evaluate(() => window.__lrX(`(function () { var on = {}; rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if ((s.in || s.dq) && !doneQ.has(s.q)) on[dunName(s.dq || s.dun)] = 1; }); });
+          var b = {}; document.querySelectorAll('#duns [data-dun]').forEach(function (x) { b[x.dataset.dun] = x.checked; }); return { on: Object.keys(on), box: b, all: dunOn }; })()`)); };
+      const want = (o, out, what) => { nChk++; const bad1 = out.filter(d => o.on.includes(d) || o.box[d] !== false), miss = all.filter(d => !out.includes(d) && !o.on.includes(d) && st.some(s => s.in && nm(s.dun) === d && s.q && !c4.done.includes(s.q)) && o.box[d] !== true);
+        if (bad1.length || miss.length || !o.all) bad.push(id + ': dungeons off: ' + what + ': still on the page ' + JSON.stringify(bad1) + ', gone with them ' + JSON.stringify(miss)); };
+      want(await load(null), [], 'an older save');
+      want(await load(off.join(',')), off, off.join(' and ') + ' off in the Guide');
+      await p.evaluate(d => { document.querySelector('#duns [data-dun="' + d + '"]').click(); }, off[0]);
+      want(await load(off.join(',')), [off[1]], off[0] + ' back on with a click');
+      nChk++; if ((await load('off')).all) bad.push(id + ': dungeons off: all off in the Guide, still on the page');
+      want(await load(''), [], 'all on again in the Guide'); }
     await ctx.close();
   }
   await b.close(); srv.close();
