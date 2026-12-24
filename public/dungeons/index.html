@@ -1564,7 +1564,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
         '<span class="qr">' + (rw || (q.m ? '<span class="muted">' + esc(q.m) + '</span>' : '')) + (q.pick && rw ? '<span class="muted"> pick one</span>' : '') + '</span>' +
         '<span class="qtags">' + t.join('') + '</span><span class="bcar">▶</span></button>' +
         '<div class="qb"><p>' + esc(q.o) + '</p><p>From <b>' + giver(q.p) + '</b>' + (q.rq ? ', from level ' + q.rq : '') + '.</p>' + lead +
-        (rwTxt ? '<p class="qrw">Reward' + (q.pick ? ' (pick one)' : '') + ': ' + rwTxt + (q.m ? ' · ' + esc(q.m) : '') + '.</p>' : q.m ? '<p class="qrw">Reward: ' + esc(q.m) + '.</p>' : '') +
+        (rwTxt ? '<p class="qrw">' + (q.rl ? 'Reward later in the chain, for ' + (q.rl[1] === q.n ? 'the last part' : '<a href="/quest/' + q.rl[0] + '/' + q.rl[2] + '">' + esc(q.rl[1]) + '</a>') : 'Reward') + (q.pick ? ' (pick one)' : '') + ': ' + rwTxt + (q.m ? ' · ' + esc(q.m) : '') + '.</p>' : q.m ? '<p class="qrw">Reward: ' + esc(q.m) + '.</p>' : '') +
         (chr ? chainHtml(q, d, chr) : '') + (t.length ? '<div class="qtags">' + t.join('') + '</div>' : '') + '</div></div>';
     }).join('');
   }

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Gear the Dungeons page and Gear upgrades know the way to, while its own page said "We don't know where it comes from" (24 Dec):
-12 quests of Forever left out rewards (Claws That Rend, Tusks that Gore: three weapons to choose from) and the 46 pieces that the
+13 quests left out rewards (Claws That Rend, Tusks that Gore: three weapons to choose from) and the 46 pieces that the
 Theramore Expeditionary Force's quartermaster sells named nobody.
 
   python3 scripts/gear_source.py            # quest pages' rewards, item pages' "Quest reward" and "Sold by vendors"
   python3 scripts/gear_source.py --check    # changes nothing, lists what is missing and exits 1 (site-checks)
 
-Only a reward that NO quest page gives yet is added: the Dungeons page puts the last reward of a whole chain on an earlier quest of it
+A reward that a LATER quest of the chain gives is not added: the Dungeons page puts the last reward of a whole chain on an earlier quest
 now and then (Thrall's Resolve on The Royal Rescue; it is The Princess Saved?'s). Blizzard's own list of a quest is not always whole.
+There the Dungeons page names the quest that gives it ("rl").
 quest_pages.py calls rewards(), db_pages.py calls sellers(). After it: quest_items.py, vendor_sold.py."""
 import collections, glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,16 +30,41 @@ def rewards(recs, card):
         if isinstance(o, list):
             for v in o: walk(v)
     walk(rd('dungeons/data/dungeons.json'))
-    given = {c[0] for r in recs.values() for k in ('rg', 'rc') for c in r.get(k) or []}; out = {}
+    given, out = collections.defaultdict(set), {}
+    for q, r in recs.items():
+        for c in (r.get('rg') or []) + (r.get('rc') or []): given[c[0]].add(q)
+    def after(q):   # the quests that come after it, and its own name's other steps
+        seen, todo = {k for k, r in recs.items() if r['n'] == recs[q]['n']}, [q]
+        while todo:
+            for n in recs[todo.pop()].get('nx') or []:
+                if n[0] in recs and n[0] not in seen: seen.add(n[0]); todo.append(n[0])
+        return seen
     for q, o in sorted(dun.items()):
-        r = recs.get(q); new = [i for i in o['rw'] if i not in given]
-        if not r or not new: continue
+        r = recs.get(q); have = {c[0]: c for k in ('rg', 'rc') for c in (r or {}).get(k) or []}
+        if not r or all(i in have for i in o['rw']): continue
+        late = after(q); new = [i for i in o['rw'] if i not in have and not given[i] & late]
+        if not new: continue
         if o.get('pick') and len(o['rw']) > 1:   # one of these: what stood as the gift is one of them too
-            have = {c[0]: c for k in ('rg', 'rc') for c in r.get(k) or []}
             r['rc'] = [have.get(i) or card(i) + [1] for i in o['rw']]; r['rg'] = [c for c in r.get('rg') or [] if c[0] not in o['rw']]
             if not r['rg']: r.pop('rg')
         else: r['rg'] = (r.get('rg') or []) + [card(i) + [1] for i in new]
         out[q] = [card(i)[1] for i in new]
+    return out
+
+
+def later(recs, D):
+    """D the Dungeons page's data: "rl" [quest id, name, address words] on a quest whose reward comes with a later one of its chain; returns the names changed"""
+    out = []
+    for d in D['d']:
+        for o in d['q']:
+            r = recs.get(int(o['id'])); was = o.pop('rl', None); q, seen, new = int(o['id']), set(), None
+            got = lambda q: {c[0] for k in ('rg', 'rc') for c in recs[q].get(k) or []}
+            while r and o.get('rw') and not set(o['rw']) & got(q):
+                n = next((n[0] for n in recs[q].get('nx') or [] if n[0] in recs and n[0] not in seen), None)
+                if not n: new = None; break
+                seen.add(n); q = n; new = [q, recs[q]['n'], recs[q]['sl']]
+            if new: o['rl'] = new
+            if new != was: out.append(o['n'])
     return out
 
 
@@ -71,6 +97,8 @@ def main(write):
         for f, d in Q.items():
             if any(str(q) in d for q in new): save(d, f)
         save(qi, os.path.join(PUB, 'quest/data/index.json')); quest_official.item_pages(recs)
+    D = rd('dungeons/data/dungeons.json'); late = later(recs, D)
+    if write and late: save(D, os.path.join(PUB, 'dungeons/data/dungeons.json'))
     I = {f: json.load(open(f, encoding='utf-8')) for f in shards('item/data/i[0-9][0-9].json')}; items = {i: x for d in I.values() for i, x in d.items()}
     sold = sellers(items)
     if write and sold:
@@ -79,7 +107,7 @@ def main(write):
         for i, x in items.items():
             if i in ix['i'] and 'v' in (x.get('src') or {}): ix['i'][i][8] |= 8
         save(ix, os.path.join(PUB, 'item/data/index.json'))
-    return ['quest %d: %s' % (q, ', '.join(n)) for q, n in new.items()] + ['sold: ' + n for n in sold]
+    return ['quest %d: %s' % (q, ', '.join(n)) for q, n in new.items()] + ['later in the chain: ' + n for n in late] + ['sold: ' + n for n in sold]
 
 
 if __name__ == '__main__':
