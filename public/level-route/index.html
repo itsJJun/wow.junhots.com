@@ -2914,7 +2914,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       c.stops.forEach(function (s) { if (s.loc && s.loc.um != null && c.zones.indexOf(s.loc.um) < 0) c.zones.push(s.loc.um); });
       s0title(c);
     });
-    chaps.forEach(function (c, k) { var nx = chaps[k + 1]; c.lv2 = nx ? nx.lv1 : (R.steps[R.steps.length - 1].lv || 60); });
+    chaps.forEach(function (c, k) { var nx = chaps[k + 1]; c.lv2 = nx ? nx.lv1 : (R.steps[R.n0 - 1].lv || 60); });   // (the route's own last line, not one added from your log)
   }
   // the NPC you talk to for a line: [card key, name] (quests from an item have none)
   function rowNpc(r) {
@@ -3126,6 +3126,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if ((gr.i >= SYNC.at || (gr.more || []).some(function (m) { return m.i === SYNC.at; })) && gr.i < R.n0 && (gr.k === 'step' && gr.s.t !== 'note' && !rdRow(gr) || gr.k === 'fp') && !isDone(gr)) { here = ga; break; } }
     hereStop = null;
     for (var i = 0; i < stops.length && !hereStop; i++) if (stops[i].rows.some(function (r) { return r.n >= here; })) hereStop = stops[i];
+    // the route's end is behind you (you did its last lines before others): where you are is then the first line you can do
+    // in the last part that has any, never "no next step" (24 Dec, Orc Warlock 59 from the route before: 70 hand-ins left)
+    if (!hereStop && L) {
+      var gE = greyAt(L), has = function (q) { return doneQ.has(q) || logQ.has(q); }, can = function (s) {
+        var q = s.q, m = M.quests[q]; if (!q || !m || s.t === 'note' || rdOff(s) || doneQ.has(q) || (m[1] || 0) <= gE) return false;
+        if (logQ.has(q)) return true; var p = m[9] || [[], []];
+        return L < 60 && s.t === 'accept' && (m[2] || 0) <= L && p[0].every(has) && (!p[1].length || p[1].some(has)); },
+        lft = function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(can); };
+      for (var ce = chaps.length - 1; ce >= 0 && !hereStop; ce--) hereStop = chaps[ce].stops.find(function (st) { return st.rows.some(lft); }) || null;
+      if (hereStop) here = hereStop.rows.find(lft).n;
+    }
     catchUp(L, win);
   }
   // ---- catch-up first (24 Nov, Jun: "I haven't done Uldaman, and my upgrades are behind me"). A part behind you comes
