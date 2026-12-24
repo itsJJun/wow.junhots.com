@@ -14,6 +14,7 @@ stats), the level of 105 Craftsman's Writs and what binds, and all healing got 2
 scripts/data/item-changes.json: {"build", "i": {item id: {il, rl, bd, q, cm, cmn, tt}}}, tt = the whole tooltip. A recipe page shows the text of the thing it makes. A line changes only where the same math gives the page's own line for the old numbers (else it is printed and left).
 db_pages.py calls apply() on a rebuild. Prices: vendor_changes.py and vendor_buy.py."""
 import csv, glob, json, math, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import item_needs
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from recipe_skill import PUB, dump, put, read
 LIST = os.path.join(HERE, 'data/item-changes.json')
@@ -110,6 +111,9 @@ def rebuilt(pub):
     print(len(new), 'new items:', ', '.join(d['i'][i][0] for i in new))
 
 
+NEEDS = item_needs.rd(item_needs.DATA)
+
+
 def apply(x, w):
     """the page's record with the newest numbers. True: it changed"""
     was = json.dumps(x)
@@ -119,6 +123,7 @@ def apply(x, w):
         else:
             x.pop(k, None)
             if k == 'cm': x.pop('cmn', None)
+    if 'tt' in w and str(x.get('id')) in NEEDS: item_needs.put(x, NEEDS[str(x['id'])])   # (its "Requires ... - Honored" line)
     return json.dumps(x) != was
 
 

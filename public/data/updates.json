@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Items say what they need",
+    "text": "1,295 item pages left out lines the game shows: \"Requires Timbermaw Hold - Revered\" (456 items), a PvP rank like Knight-Captain (440), \"Requires Armorsmith\" or \"Horse Riding\", a holiday, \"Alliance only\" on mounts, how long a timed item lasts, and how many slots a quiver has. Where nobody knows the seller yet, the page says what you need instead of \"We don't know a source\".",
+    "link": "/item/19204/",
+    "linkText": "Open an item"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Quests that said \"Just a talk\" now say what to do",
     "text": "193 quests showed no task at all: \"Slay 10 Lost Ones\" and \"Kill 25 players of the enemy faction\" read \"Just a talk\". The quest's own words are a step now. 35 newer quests say how many to collect. Quests that need something first say so: 10 Barbecued Buzzard Wings and 5 Junglevine Wine to lure Negolash. And a quest whose things you make or buy says \"Bring them to\" the person, not \"All in Ironforge\".",
     "link": "/quest/93429/",
