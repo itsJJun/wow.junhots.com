@@ -7,9 +7,10 @@ Forever-only items and changed stats are right, unlike Wowhead's classic data). 
   k[name] = id (first item with that name)
 Sources: [kind, text, zone] with kind q (quest), d (drop), c (crafted), b (auction house), v (vendor: + side, "Honored with X" or "").
 
-Run: python3 scripts/item_data.py   (build_site.py runs it too)
+Run: python3 scripts/item_data.py [--check]   (build_site.py runs it too; run it after every new gear-<hash>.bin: on 24 Dec 69 new items had no card
+and 5 pieces showed the stats from before 22 December)
 """
-import gzip, json, os, re
+import gzip, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
@@ -44,11 +45,11 @@ def stat_lines(st):
         if k == 'armor' or not st[k]:
             continue
         lab = STN.get(k, k)
-        out.append(('+%s%s' if lab.startswith('%') else '+%s %s') % (num(st[k]), lab))
+        out.append((('+%s%s' if lab.startswith('%') else '+%s %s') % (num(st[k]), lab)).replace('+-', '-'))   # Heavy Gnoll War Club: "-10 Agility"
     return out
 
 
-def main():
+def main(write=True):
     page = open(os.path.join(PUB, 'gear-upgrades/index.html'), encoding='utf-8').read()
     m = re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', page)
     db = json.loads(gzip.decompress(open(os.path.join(PUB, 'data', m.group(1)), 'rb').read()))
@@ -80,9 +81,13 @@ def main():
         names.setdefault(x['n'], x['i'])
     out = {'v': 1, 'i': items, 'k': names}
     path = os.path.join(PUB, 'data/items.json')
-    open(path, 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
+    t = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
+    if not write:
+        same = open(path, encoding='utf-8').read() == t; print('hover cards: %d items%s' % (len(items), '' if same else ', and the file is old: python3 scripts/item_data.py')); return same
+    open(path, 'w', encoding='utf-8').write(t)
     print('items.json: %d items, %d KB' % (len(items), os.path.getsize(path) // 1024))
 
 
 if __name__ == '__main__':
+    if '--check' in sys.argv: sys.exit(0 if main(False) else 1)
     main()

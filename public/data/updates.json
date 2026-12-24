@@ -2,6 +2,38 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Food, drink, poisons: what they do",
+    "text": "352 item pages left out the line that says what the item does. 289 foods and drinks now say how much they restore and what \"well fed\" gives (Mightfish Steak: 2,688 health and 40 Attack Power for 15 min); poisons, armor kits and trinkets say theirs. 54 more pages still had a number from before the last game update: elixirs last 1 hour now, not 30 minutes, and heals and shields of trinkets are a quarter stronger.",
+    "link": "/item/13934/",
+    "linkText": "Open an item"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Item tooltips with every stat",
+    "text": "223 item pages left out something the item has: 167 weapons for casters and healers had no Spell Power or Healing line (Staff of Wild Beasts: +52 Spell Power), and 56 pieces, most from the new dungeons, had no slot, no armor or no \"Binds when picked up\". 69 newer items have a hover card now, and five Hyjal pieces show their stats since 22 December on it.",
+    "link": "/item/260214/",
+    "linkText": "Open an item"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Rewards and a quartermaster the pages left out",
+    "text": "13 quests of the new dungeons and Blackrock Depths left out rewards: Claws That Rend, Tusks that Gore gives one of three weapons, and Blackmaw Reclamation one of four rings. They stand on the quest pages now, and the items say which quest gives them. The 46 pieces of the Theramore Expeditionary Force name their seller, Bryanna Embreeze in The Barrens, with the price and the standing it needs.",
+    "link": "/quest/92069/",
+    "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Items say what they need",
+    "text": "1,295 item pages left out lines the game shows: \"Requires Timbermaw Hold - Revered\" (456 items), a PvP rank like Knight-Captain (440), \"Requires Armorsmith\" or \"Horse Riding\", a holiday, \"Alliance only\" on mounts, how long a timed item lasts, and how many slots a quiver has. Where nobody knows the seller yet, the page says what you need instead of \"We don't know a source\".",
+    "link": "/item/19204/",
+    "linkText": "Open an item"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Quests that said \"Just a talk\" now say what to do",
     "text": "193 quests showed no task at all: \"Slay 10 Lost Ones\" and \"Kill 25 players of the enemy faction\" read \"Just a talk\". The quest's own words are a step now. 35 newer quests say how many to collect. Quests that need something first say so: 10 Barbecued Buzzard Wings and 5 Junglevine Wine to lure Negolash. And a quest whose things you make or buy says \"Bring them to\" the person, not \"All in Ironforge\".",
     "link": "/quest/93429/",
