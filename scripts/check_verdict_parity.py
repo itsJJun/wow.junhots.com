@@ -244,6 +244,19 @@ PAGE_RUN = r'''function(ns, cs, rows, items)
   return all or "nil", lv, gu, it
 end'''
 
+# (bags, 0.2.74: more slots than the smallest one you carry; 0 = a free bag slot; 21340 a soul bag, 2101 a quiver, 11742 one you can have only once)
+CARRY = [[14046, 4240, 4240, 2101], [14046, 0, 4240, 4240], [21340, 21340, 21340, 21340], [11742, 14046, 14046, 14046], [4238, 4245, 804, 1470], [14156, 14156, 14156, 14156]]
+BAGIDS = [4238, 4240, 4245, 804, 1470, 14046, 11742, 14155, 14156, 2101, 21340, 22250]
+def bag_words(L, src, cs):
+    if 'L' not in bag_words.__dict__:
+        for f in ('DungeonData.lua', 'LootData.lua'): L.execute(open(os.path.join(src, f), encoding='utf-8').read())
+        code = open(os.path.join(src, 'Loot.lua'), encoding='utf-8').read(); a = code.index('local function bagInv'); b = code.index('\nend\n', code.index('function ns.BagWords')) + 5
+        bag_words.L = L.eval('function(src) local ns = {}; assert(loadstring("local ns = ...\\n" .. src))(ns); return ns end')(code[a:b])
+    f = L.eval('''function(ns, carry, id) C_Container = C_Container or {}; C_Container.ContainerIDToInventoryID = function(b) return 30 + b end
+      local a, b = GetInventoryItemLink, GetInventoryItemID; GetInventoryItemLink = function(_, s) local i = carry[s - 30]; return i ~= 0 and "item:" .. i or nil end; GetInventoryItemID = nil
+      local g = ns.BagState(id); GetInventoryItemLink, GetInventoryItemID = a, b; return g and ns.BagWords(g) or "" end''')
+    return [f(bag_words.L, L.table_from(cs['carry']), i) for i in cs['bagItems']]
+
 def page_cases():
     pick = [('WARLOCK', 'demonology', 40), ('WARRIOR', 'fury', 35), ('PALADIN', 'holy', 50), ('HUNTER', 'marksmanship', 25), ('ROGUE', 'combat', 60),
             ('DRUID', 'restoration', 30), ('MAGE', 'frost', 18), ('SHAMAN', 'enhancement', 45), ('PRIEST', 'shadow', 55), ('WARRIOR', 'protection', 60)]
@@ -262,6 +275,7 @@ def page_cases():
         if pair:
             worn = worn if pair[1] else {}; worn.update({int(k): v for k, v in pair[0].items()}); its = pair[1] + [i for i in its if i not in pair[1]]
         out.append({'n': n, 'cls': cls, 'spec': spec, 'level': L, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': {str(k): v for k, v in worn.items()}, 'items': its})
+        out[-1].update({'carry': CARRY[n % len(CARRY)], 'bagItems': BAGIDS})
         if pair and pair[1]: out[-1].update({'bags': pair[1], 'pair': pair[1]})
     return out
 
@@ -274,7 +288,7 @@ def check_pages(src):
         site = json.load(open(os.path.join(tmp, 'out.json')))
     L, ns = addon_env(src, best=True)
     run = L.eval(PAGE_RUN)
-    bad, n_gu, n_it, n_kept, n_panel, n_got, n_pair, n_set, n_dun = [], 0, 0, 0, {'same': 0, 'down': 0, 'unsure': 0}, 0, 0, 0, 0
+    bad, n_gu, n_it, n_kept, n_panel, n_got, n_pair, n_set, n_dun, n_bag = [], 0, 0, 0, {'same': 0, 'down': 0, 'unsure': 0}, 0, 0, 0, 0, 0
     ITEMS = {x['i']: x['n'] for x in items}
     run_score = L.eval('function(ns, cs, id) return ns.Score(ns.Item(id), cs.level) end')
     if len(site) != len(CS): return ['pages: %d characters asked, %d came back' % (len(CS), len(site))]
@@ -308,6 +322,10 @@ def check_pages(src):
             keep = g['r'][0] if sc[g['r'][0]] > sc[g['r'][1]] else g['r'][1]
             if sorted(g['after']) != sorted([keep, g['got']]):
                 bad.append('%s: "I got this" ring %d with rings %s worn: the page wears %s, should be %s' % (who, g['got'], g['r'], g['after'], sorted([keep, g['got']])))
+        if s.get('bagSays') and 'BagGain' in open(os.path.join(src, 'Loot.lua'), encoding='utf-8').read():
+            for i, mine, his in zip(cs['bagItems'], s['bagSays'], bag_words(L, src, cs)):
+                n_bag += bool(his)
+                if his != re.sub(r'^\w+: ▲?', '', mine) or mine.startswith('yes: ▲') != bool(re.search('more slot|Fills', his)): bad.append('%s carrying %s: bag %d says %r, jj Gear %r' % (who, cs['carry'], i, mine, his))
         # the panel's words (designer 22 Dec): "About the same as X" with no bracket, its exact gain in the hover;
         # "Worse than X (−24%)" says how much worse, jj Gear's own number (22 Dec: every gain and loss in percent)
         pr = (s.get('panel') or {}).pop('pair', None)
@@ -361,7 +379,7 @@ def check_pages(src):
     if n_miss > 0.02 * (n_it or 1): bad.append('pages: %d of %d items had no item page data (more than 2%%: did the item files load?)' % (n_miss, n_it))
     if not all(n_panel.values()): bad.append('pages: no item page showed an "about the same", a "worse" and an "effect not counted" verdict (%s)' % n_panel)
     if not n_kept: bad.append('pages: no character wore a list pick that is kept only because you have it (nothing checked jj Gear\'s ShownRow rule)')
-    print('verdict pages: %d characters (%d wearing a pick kept only because they have it), %% of best now each, %d Gear upgrades items, %d item page verdicts, %d panels read, %d differ' % (len(CS), n_kept, n_gu, n_it, sum(n_panel.values()), len(bad)))
+    print('verdict pages: %d characters (%d wearing a pick kept only because they have it), %% of best now each, %d Gear upgrades items, %d item page verdicts, %d panels read, %d bag verdicts, %d differ' % (len(CS), n_kept, n_gu, n_it, sum(n_panel.values()), n_bag, len(bad)))
     for b in bad[:12]: print('  ' + b)
     return bad
 
