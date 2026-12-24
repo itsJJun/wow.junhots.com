@@ -1382,6 +1382,9 @@ def busy_cases(root):
             # (at the auction house: jj Market's window is named like the Guide's stop, 23 Dec)
             ('bm_title_window', pair('Orgrimmar | 7 | Auction House | Sell 3 items', 'Auction House | Buy', ('JunhotsGuide',), 'JunhotsMarketWindow', 'JunhotsMarket'), []),
             ('bm_line_window', pair('Orgrimmar | 7 | Orgrimmar | Auction House', 'Auction House | Buy', ('JunhotsGuide',), 'JunhotsMarketWindow', 'JunhotsMarket'), [('twice', 'Auction House')]),
+            # (jj Travel's hunt box is called after the quest the Guide's step names, 24 Dec; its lines are not)
+            ('bm_hunt_name', pair("Barrens | 104 | Crossroads | Harpy Raiders | Witchwing Talon | 3/8", '|cffffffffHarpy Raiders|r | Witchwing Harpy | 90 yd', other='JunhotsTravelHuntCard'), []),
+            ('bm_hunt_line', pair("Barrens | 104 | Crossroads | Harpy Raiders | Witchwing Talon | 3/8", 'Harpy Raiders | Witchwing Talon | 90 yd', other='JunhotsTravelHuntCard'), [('twice', 'Witchwing Talon')]),
             ('bm_lost', pair(g % 120, ''), [('lost', 'the Guide says 120 yd, no arrow')]),
             ('bm_lost_near', pair(g % 20, ''), []),
             ('bm_lost_alone', pair(g % 120, '', ('JunhotsGuide',)), [])]:

@@ -44,6 +44,14 @@ def painter():
             src = src[:i] + '    ops = scene\n' + fonts + src[j:]
             src = src.replace("im = src.resize((w, h), Image.LANCZOS)", "im = src.resize((w, h), Image.LANCZOS)\n                if op.rot: im = im.rotate(math.degrees(op.rot), Image.BICUBIC)")
             src = src.replace("elif f.isdigit(): im", "elif os.path.exists(f): im = blp.load(f) if f.lower().endswith('.blp') else Image.open(f).convert('RGBA')\n        elif f.isdigit(): im")
+            # (lines that wrap: each letter in its own colour, not the colour's code in the picture. 24 Dec, jj Guide's note)
+            src = src.replace("                d.text((b[0], b[1] + k * lh), ln, font=f, fill=fill)\n", '''                x = b[0]
+                for t in TOK.split(ln):
+                    if t.startswith('|c'): fill = tuple(int(t[n:n + 2], 16) for n in (4, 6, 8)) + fill[3:]
+                    elif t == '|r': fill = tuple(int(c * 255) for c in col) + fill[3:]
+                    elif t[:2] in ('|A', '|T'): x += measure(op.path, op.size or 12, t) * S
+                    elif t: d.text((x, b[1] + k * lh), t, font=f, fill=fill); x += measure(op.path, op.size or 12, t) * S
+''')
             _ns = {'__name__': 'paint_render', '__file__': RENDER + '/render.py'}
             exec(compile(src, 'render(painter)', 'exec'), _ns)
             _ns['atlas'].info('')   # (its table of atlases)
