@@ -252,13 +252,26 @@
   function tooltip(x, extra) {
     var h = '<div class="hd-tt"><b class="hd-tn q' + x.q + 't">' + esc(x.n) + '</b>';
     var me = window.WSLV ? WSLV.me() : 0;
+    var own = me && byAt(x, me), top = own && x.by[x.by.length - 1];   // (what it gives at your level, like the game's tooltip)
     (x.tt || []).forEach(function (l) {
+      if (own && l[0].indexOf(top[1]) > 0) l = [l[0].replace(top[1], own[1]), l[1]];
       var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '', m = /^Requires Level (\d+)$/.exec(l[0] || '');
       if (m && me && +m[1] > me) cls = 'r';   // above your level: red, like the game (16 Dec)
       h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + (l[3] ? '" title="' + esc(l[3]) : '') + '">' + esc(l[0]) + '</div>' : '');
     });
     if (x.sell) h += '<div class="hd-tl hd-sell">Sell Price: ' + coin(x.sell, 1) + '</div>';
     return h + (extra || '') + '</div>';
+  }
+
+  // a camping thing gives more at a higher level (24 Dec): each step, your own marked
+  function byAt(x, lv) { var o = null; (x.by || []).forEach(function (r) { if (lv >= r[0]) o = r; }); return o; }
+  function byLevel(x) {
+    if (!x.by) return '';
+    var own = byAt(x, window.WSLV ? WSLV.me() : 0);
+    return '<div class="hd-by"><span class="hd-k">What it gives, by level</span><ul>' + x.by.map(function (r, i) {
+      var to = x.by[i + 1] ? x.by[i + 1][0] - 1 : 60;
+      return '<li' + (r === own ? ' class="on" title="Your level"' : '') + '><span>' + (to === r[0] ? r[0] : r[0] + ' to ' + to) + '</span><b>' + esc(r[2]) + '</b></li>';
+    }).join('') + '</ul></div>';
   }
 
   // ------------------------------------------------------------------ price panel with a 14 day line
@@ -642,7 +655,7 @@
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
       '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + esc(x.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + iurl(x.id, x.sl)) + findBox() + '</span></header>' +
-      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
+      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + byLevel(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
       (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : x.nr || x.pr ? 'We don\'t know who sells it yet. It needs ' + asks(x) + '.'
         : 'We don\'t know a source for this item yet.') + '</p>') +
       (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
@@ -851,7 +864,7 @@
   function recipePage(r) {
     var meta = [pic(r.p) + esc(PROF[r.p] || ''), SIDE[r.id] ? SIDE[r.id] + ' only' : '', r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill\u00a0' + r.l + ' <i class="hd-lc">(Classic\u00a0' + r.lc + ')</i></span>' : 'Skill\u00a0' + about(r.l, r.le, (r.how || {}).t === 'trainer'), r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
-    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
+    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0, by: r.by }) + byLevel(r) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
     var h = '<div class="hq hd hd-rec"' + (ART[r.p] ? ' style="--art:url(/assets/prof-art/' + r.p + '.webp)"' : '') + '>' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '</div>' +
