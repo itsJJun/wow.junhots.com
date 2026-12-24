@@ -48,12 +48,33 @@ def loot(res):
     def gear(x):   # what scores it
         if x['c'] not in (2, 4) or not x.get('inv'): return 0
         w = x.get('w') or [0, 0]
+        if not (x.get('st') or w[0] or w[1]): return 0   # Tidal Charm: its use alone, nothing to score
         return [x.get('st') or {}, w[0] or 0, w[1] or 0, x['inv'], x['c'], x.get('s') or 0, x.get('cm') or 0, x.get('rl') or 0]
     for r in res['r']:
         l = sorted(by.get(r[0], []), key=lambda x: (-x['q'], x['id'] < 200000, -x['il'], x['id']))[:6]   # (from 200000 on: made for Forever, so its own)
         if r[8] != [x['id'] for x in l]: bad.append(r[1]); r[8] = [x['id'] for x in l]
         for x in l: I[str(x['id'])] = [x['n'], x['q'], x['ic'], x['sl'], x['il'], gear(x)]
     if json.dumps(res['i'], sort_keys=True) != json.dumps(I, sort_keys=True): bad.append('the items'); res['i'] = I
+    return bad
+
+
+def sources(res, write):
+    """Every piece of gear on the list names its rare in the gear file too (Gear upgrades' and Best gear's "Rare" chip, jj Gear): 121 did
+    not when the list took the item pages' loot. -> 'item: rare' of the ones that were missing."""
+    import best_gear, gzip, hashlib, re
+    G = best_gear.gear_db(); by = {x['i']: x for x in G['items']}; Z = {v: k for k, v in G['zones'].items()}; bad = []
+    at = {s['zk']: s['z'] for x in G['items'] for s in x['src'] if s['t'] == 'r'}
+    for r in res['r']:
+        for i in r[8]:
+            g = by.get(i); zk = str(r[6])
+            if not g or not res['i'][str(i)][5] or any(s['t'] == 'r' and s['id'] == r[0] for s in g['src']): continue
+            bad.append('%s: %s' % (g['n'], r[1]))
+            g['src'].append({'t': 'r', 'npc': r[1], 'id': r[0], 'z': at.get(zk) or int(Z[res['z'][zk][0]]), 'zk': zk, 'lv': [r[2], r[3]], **({'el': 1} if r[4] == 2 else {})})
+    if write and bad:   # (as vendor_ask.py and own-weights/apply.py pack it)
+        page = os.path.join(PUB, 'gear-upgrades/index.html'); s = open(page, encoding='utf-8').read(); old = re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', s).group(1)
+        raw = gzip.compress(json.dumps(G, separators=(',', ':')).encode(), 9, mtime=0); new = 'gear-%s.bin' % hashlib.sha1(raw).hexdigest()[:14]
+        open(os.path.join(PUB, 'data', new), 'wb').write(raw); open(page, 'w', encoding='utf-8').write(s.replace(old, new)); os.remove(os.path.join(PUB, 'data', old))
+        best_gear.write(G); print(old, '->', new)
     return bad
 
 
@@ -124,5 +145,7 @@ if __name__ == '__main__':
     if '--loot' in sys.argv:
         f = os.path.join(PUB, 'rares/data/rares.json'); d = json.load(open(f, encoding='utf-8')); bad = loot(d); check = '--check' in sys.argv
         if bad and not check: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+        gear = sources(d, not check)
+        if gear: print(len(gear), 'pieces of gear', 'did not name their rare in the gear file:' if not check else 'do not name their rare in the gear file:', ', '.join(gear[:6])); bad += gear if check else []
         print(', '.join(bad[:12])); print(len(bad), 'rares have other loot than the item pages say' if check else 'rares changed'); sys.exit(1 if bad and check else 0)
     main()
