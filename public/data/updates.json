@@ -2,6 +2,12 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "21 quests know who gives or takes them",
+    "text": "\"We don't know who gives it yet\" stood on quests such as Thrall Needs to Know, though Commander Folkar in Alcaz Prison gives it. 86 more dungeon quests name their dungeon under the title instead of just \"Dungeon\". On the Dungeons page, Dead Man's Plea ends at Ysida Harmon, Dark Iron Legacy at the Monument of Franclorn Forgewright, and Sully McCleary stands where he does in the game."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Dungeon quests: inside is inside, and one count everywhere",
     "text": "25 dungeon quests, such as The Twin Bears in Blackmaw Hold, said \"Outside the dungeon\" because our data has no spot for their step. They say where it is now, with the door. The Dungeons page and a quest's own page name the same number: 15 carvings for Twisted Evils, 10 samples for The Flesh Does Not Lie, 8 Ironhide Ravasaurs for Panic at the Digsite."
   },

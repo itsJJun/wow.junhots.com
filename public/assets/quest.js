@@ -106,7 +106,13 @@
   }
   function and(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; }
   function partNames(l) { return l.length < 2 ? l[0] : /Blackrock Spire$/.test(l[0]) ? and(l.map(function (n) { return n.split(' ')[0]; })) + ' Blackrock Spire' : l[0].split(': ')[0] + ': ' + and(l.map(function (n) { return n.split(': ')[1]; })); }
-  function dslug(n) { return n === Q.dn.n ? Q.dn.s : n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-'); }
+  // a dungeon quest the Dungeons page doesn't list: the one dungeon its people and steps are in ("Alcaz Prison", it said "Dungeon")
+  function oneDun(q) {
+    var l = [];
+    [q.s].concat(q.o, [q.t]).forEach(function (w) { if (w && w.dg) [w.dg.n].concat(w.dg.m || []).forEach(function (n) { if (l.indexOf(n) < 0) l.push(n); }); });
+    return l.length === 1 ? l[0] : '';
+  }
+  function dslug(n) { return Q.dn && n === Q.dn.n ? Q.dn.s : n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-'); }
   function buildSteps() {
     var q = Q, st = [], dn = q.dn, s = q.s, t = q.t;
     var same = t && s && t.id && t.id === s.id && t.k === s.k;
@@ -155,13 +161,13 @@
     var q = Q;
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
-    var dn = q.dn, tags = [], DPARTS = dn ? partsOf(q) : null;
+    var dn = q.dn, tags = [], DPARTS = dn ? partsOf(q) : null, ONE = !dn && q.ty === 'Dungeon' ? oneDun(q) : '';
     var meLv = window.WSLV ? WSLV.me() : 0, rl = q.fr ? q.fr[0] : q.rl > 1 || q.lv < 6 ? q.rl : 0, why = q.fr ? esc(q.fr[3]) + ', a quest before this one, needs level ' + rl : '';
     // (a quest whose own level says less than what you need for it: "Level 1 · needs 12", "Level -1 · needs 20"; the Quests list says "from 12" too)
     if (rl && q.lv < rl) tags.push('<span' + (meLv && rl > meLv ? ' class="qc-red"' : '') + (why || meLv && rl > meLv ? ' title="' + (why || 'Above your level (' + meLv + ')') + '"' : '') + '>From level\u00a0' + rl + '</span>');
     else tags.push(lvs(q.lv, 'Level ' + q.lv) + (rl ? ' <i>· ' + (meLv && rl > meLv ? '<span class="qc-red" title="' + (why || 'Above your level (' + meLv + ')') + '">needs ' + rl + '</span>' : why ? '<span title="' + why + '">needs ' + rl + '</span>' : 'needs ' + rl) + '</i>' : ''));
     if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dslug(DPARTS[0])) + '">' + esc(partNames(DPARTS)) + '</a>');
-    else if (q.ty) tags.push('<span class="hq-ttag">' + esc(q.ty) + '</span>');
+    else if (q.ty) tags.push(ONE ? '<a class="hq-dtag" href="/dungeons/#' + esc(dslug(ONE)) + '">' + esc(ONE) + '</a>' : '<span class="hq-ttag">' + esc(q.ty) + '</span>');
     tags.push(q.f ? FAC[q.f] + ' only' : 'Horde and Alliance');
     if (q.c) tags.push(esc(q.c.join(', ')) + ' only');
     if (q.e && !dn) tags.push('<span class="hq-elite">Group quest</span>');
@@ -173,7 +179,7 @@
       '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
       '<div class="hq-rule"></div><div class="hq-steps">' + STEPS.map(stepHtml).join('') + '</div><div class="hq-rule"></div>' +
       rewards() + chain() + twins() + text() +
-      '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text; the steps, who gives and takes a quest, and "What to do": QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
+      '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text; the steps, who gives and takes a quest, and "What to do": QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: on foot, from our own walking map of the game\'s ground.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
       '</div><div class="hq-menu" role="menu" hidden></div><div class="hq-toast" role="status" hidden></div>';
     root.innerHTML = h;
     document.title = q.n + ' · Quest · WoW Forever · jjWoW';
@@ -306,8 +312,8 @@
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">We don’t know who ' + (x.kind === 'give' ? 'gives' : 'takes') + ' it yet</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       else if (wv.qt) nm = '<span title="Named in the quest\'s own text">' + nm + '</span>';
-      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
-      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? '<p>' + sb + '</p>' : '') + '</div>';
+      var sb = !wv.n ? '' : x.ins ? 'Inside ' + esc(x.ins.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? '</span> <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
+      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? /hq-at/.test(sb) ? '<p class="hq-flyt"><span>' + sb + '</p>' : '<p>' + sb + '</p>' : '') + '</div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');

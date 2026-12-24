@@ -40,7 +40,30 @@ def main(write):
     return bad, sorted(set(left))
 
 
+# who gives and takes a dungeon quest: the same person at the same spot on both pages. These say it another way on purpose (a trainer of any city, the thing instead of who stands by it)
+OTHER = {(98423, 's'), (92753, 's'), (79970, 't'), (2201, 't'), (95263, 's'), (96337, 't'), (3447, 't'), (4083, 's'), (4083, 't'), (4082, 's'), (4743, 's'), (4743, 't'), (5047, 's')}
+
+
+def people():
+    Q = {}; bad = []; at = lambda t: [(float(a), float(b)) for a, b in re.findall(r'\((\d+(?:\.\d+)?), (\d+(?:\.\d+)?)\)', t)]
+    for f in glob.glob(os.path.join(REPO, 'public/quest/data/q[0-9][0-9].json')): Q.update(rd(f))
+    def walk(o):
+        if isinstance(o, dict):
+            r = Q.get(str(o.get('id')))
+            for side, k in (('s', 'p'), ('t', 't')) if r and 'p' in o and 't' in o else ():
+                w = r.get(side) or {}; n = w.get('n') or 'nobody'; l = at(o[k])
+                if (r['id'], side) in OTHER or o[k].endswith(('trainers', '(mages only)', 'Not known yet')): continue
+                if n.lower() not in o[k].lower(): bad.append('%s: %s here, %s on its page' % (r['n'], o[k], n))
+                elif l and w.get('x') is not None and min(abs(w['x'] - x) + abs(w['y'] - y) for x, y in l) > 3: bad.append('%s: %s, on its page at %s, %s' % (r['n'], o[k], w['x'], w['y']))
+            for v in o.values(): walk(v)
+        elif isinstance(o, list):
+            for v in o: walk(v)
+    walk(rd(P)); return bad
+
+
 if __name__ == '__main__':
     check = '--check' in sys.argv; bad, left = main(not check)
     print(len(bad), 'counts on the Dungeons page' + (' are not the quest page\'s' if check else ' changed'), '; '.join(bad[:4]), '| other numbers:' if left else '', '; '.join(left[:40]))
-    if check and (bad or left): sys.exit(1)
+    who = people()
+    if who: print(len(who), 'people of the Dungeons page are not the quest page\'s:', '; '.join(who[:6]))
+    if check and (bad or left or who): sys.exit(1)

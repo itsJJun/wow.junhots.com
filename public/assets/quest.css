@@ -110,6 +110,7 @@
 .hq-par p { margin: 0 0 8px; } .hq-par p:last-child { margin: 0; }
 .hq-srcs { margin: 6px 0 0; font-size: 12px; color: var(--hquiet); line-height: 1.5; }
 .hq-srcs button { all: unset; cursor: pointer; color: var(--hquiet); text-decoration: underline dotted; }
+@media (min-width: 1001px) and (max-width: 1240px) { .hq-steps { gap: 22px 24px; } .hq-s { grid-template-columns: 168px minmax(0, 1fr); gap: 12px; } }   /* (the words get the room: "Marshal's Refuge" ran over the edge) */
 @media (max-width: 1000px) { .hq-steps { grid-template-columns: 1fr; } .hq-rws { grid-template-columns: 1fr 1fr; gap: 16px 10px; } }
 @media (max-width: 760px) {
   .hq-find { display: none; } .hq-head h1 { font-size: 26px !important; } .hq-crest { width: 46px; height: 46px; background-size: 38px, 46px; }
@@ -182,7 +183,7 @@
 .hq-fly img { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; } .hq-fly b { color: var(--hink); font-weight: 500; } .hq-fly i, .hq-fly b { font-style: normal; white-space: nowrap; }
 /* the dot before the distance stands in the gap: it is outside the box, so not drawn, when the distance starts a new line */
 .hq-fly:has(> .hq-flyt) { display: flex; align-items: flex-start; } .hq-fly:has(> .hq-flyt) > img { flex: none; margin-top: 3px; vertical-align: 0; }
-.hq-flyt { display: flex; flex-wrap: wrap; column-gap: 12px; min-width: 0; overflow-x: clip; } .hq-flyt > i { position: relative; } .hq-flyt > i::before { content: "·"; position: absolute; left: -8px; }
+.hq-flyt { display: flex; flex-wrap: wrap; column-gap: 12px; min-width: 0; overflow-x: clip; } .hq-flyt > i, .hq-flyt > .hq-at { position: relative; } .hq-flyt > i::before, .hq-flyt > .hq-at::before { content: "·"; position: absolute; left: -8px; }
 /* pin menu + copied toast */
 .hq-menu { position: fixed; z-index: 60; width: 250px; display: grid; gap: 2px; padding: 8px 6px 6px; font-size: 13px; color: var(--hbody);
   background: #0b0b10f5; border: 5px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; box-shadow: 0 10px 26px #000c; }
