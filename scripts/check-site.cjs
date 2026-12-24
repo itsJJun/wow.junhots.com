@@ -2113,6 +2113,11 @@ print(json.dumps([
         : fail('dungeon', '/dungeons/', 'a late route file of an earlier pick was drawn on top: ' + JSON.stringify({ early, id: s1[0], draws, same: s0.map((x, i) => x === s1[i]) }));
       await pg.unroute(/\/routes\/[^/]*-Human-[^/]*\.json/);
     }
+    // a route file that does not come: asked for again, and only then the page says so, never "Not on your route" (24 Dec)
+    { let n = 0, stop = 99; const re = /\/routes\/[^/]*-Orc-[^/]*\.json/, ans = () => pg.evaluate(() => document.getElementById('dans').innerText.replace(/\s+/g, ' ')); await pg.route(re, r => ++n <= stop ? r.abort() : r.continue());
+      await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await pg.evaluate(() => location.reload()).catch(() => {}); await until(pg, async () => /did not load/.test(await ans().catch(() => '')), 15000); const a = await ans(), asked = n; stop = 0;
+      const btn = await pg.$('#rtAgain'); if (btn) await btn.click(); await until(pg, async () => !/did not load/.test(await ans()), 8000); const b = await ans(); await pg.unroute(re);
+      /^Your route did not load\. Try again$/.test(a) && asked >= 3 && !/did not load|Not on your route/.test(b) ? ok('dungeon', '/dungeons/', 'a route that does not load says so and is there after Try again') : fail('dungeon', '/dungeons/', 'route file missing: ' + JSON.stringify([a, asked, b])); pg.errs = pg.errs.filter(e => !/ERR_FAILED/.test(e)); }
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
