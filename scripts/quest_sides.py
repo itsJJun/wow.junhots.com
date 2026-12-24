@@ -4,6 +4,7 @@ Alliance only; the Horde Shaman's Call of Earth sent you to Dun Morogh).
 - Side: Blizzard's own quest data wins where it names one (it often names none, then ours stays).
 - Place: somebody who stands in several zones is shown in the zone the quest's own words name, else, when the first place is a
   home of the other side, where the quest's other end is, else in a home of your side, else on neutral ground.
+- A quest the other side's quest needs is for both sides, unless Blizzard names one: crossed().
 - "Leads here" never names a quest only the other side can do, unless the quest needs it.
 quest_pages.py calls fix(); on its own it corrects the files that are there, the
 item pages' "Used in" and the world map's quest givers too: python3 scripts/quest_sides.py (needs PROJECT_FILES)"""
@@ -37,6 +38,17 @@ def pick(zones, now, other, side, said, story):
     if other in zones and other not in foe: return other
     ok = [z for z in zones if z in HOME[side]] or [z for z in zones if z not in foe]
     return ok[0] if ok else None
+
+
+def crossed(recs):
+    """(quest, the quest before it) where one side's quest needs one that is said to be for the other side only: both sides must be able to
+    do the first one (24 Dec: Orgrul's Corrupting Tears, Horde, needs his Outcast Necromancers, "Alliance only")"""
+    out = []
+    for q, r in recs.items():
+        foe = lambda p: r.get('f') and (recs.get(p) or {}).get('f') and recs[p]['f'] != r['f']
+        one = [p[0] for p in r.get('po') or []]
+        out += [(q, p[0]) for p in r.get('pa') or [] if foe(p[0])] + [(q, p) for p in one if all(foe(x) for x in one)]
+    return out
 
 
 def fix(recs, BS, QN, QO, TR, NPCS):
@@ -79,6 +91,9 @@ def fix(recs, BS, QN, QO, TR, NPCS):
             if z and z != w.get('z'):
                 ch.setdefault(q, []).append('%s: %s -> %s' % (w['n'], w.get('z'), z))
                 w['um'], w['x'], w['y'] = zs[z]; w['z'] = z; w['pin'], w['fly'] = spot(*zs[z])
+    for q, p in crossed(recs):
+        if official(BS.get(str(p))): continue
+        ch.setdefault(p, []).append('side %s -> both (%d %s needs it)' % (recs[p]['f'], q, recs[q]['n'])); recs[p]['f'] = ''
     for q, r in recs.items():
         need = {p[0] for k in ('pa', 'po') for p in r.get(k) or []}
         keep = [p for p in r.get('pv') or [] if p[0] in need or not (r.get('f') and (recs.get(p[0]) or {}).get('f') and recs[p[0]]['f'] != r['f'])]

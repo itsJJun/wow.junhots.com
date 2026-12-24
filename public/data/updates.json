@@ -3,13 +3,37 @@
     "date": "2026-12-24",
     "kind": "new",
     "title": "Profits closer to what people pay",
-    "text": "For about 1 item in 6, people pay clearly less than its usual price. Craft finder, Flips and deals, Farm finder, recipe pages and what Profession leveling sells now count with what they pay: Scroll: PEATCHY ATTAX usually costs 4s 99c, people pay about 4s 19c. It is our own estimate, from the lowest prices of the last 7 days, tested on real sales. Hover or tap the price to see both. What you buy is counted as before."
+    "text": "For about 1 item in 6, people pay clearly less than its usual price. Craft finder, Flips and deals, Farm finder, recipe pages and what Profession leveling sells now count with what they pay: Scroll: PEATCHY ATTAX usually costs 4s 99c, people pay about 4s 19c. It is our own estimate, from the lowest prices of the last 7 days, tested on real sales. Hover or tap the price to see both. What you buy is counted as before. And the usual price is worked out the same way on every page and in jj Market."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Profession leveling finds cheaper routes",
+    "text": "Leatherworking plans can be cheaper now, and Engineering plans can show a higher, correct cost. The plan could stop at a good route and miss a better one: Leatherworking on one auction house costs about 23g 49s, it said 26g 26s. And Engineering counted parts it makes for skill points as free when no later step used them, so it promised up to 2g 60s less than you would pay. Both are fixed for all professions."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Trade hub recipes cost Merchant's Favor",
+    "text": "318 recipes and schematics said a price in gold, but the sellers at Three Corners and outside the Crossroads take Merchant's Favor. Item and recipe pages now show how much, and the standing you need: 240 and Honored for Enchant 2H Weapon - Mighty Spell Power. Leveling plans never used them, so no plan was wrong; they can join yours once you know them."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "One drop chance for boss loot",
+    "text": "Mantle of Doan said 47% on the Dungeons page and 25% on its own page. 423 boss drops now show the same chance on both, the one counted on Forever; 123 of them had none on their own page. A chance from Classic says so. Waylaid Crates now counts the same sellers as the item pages, and the words \"New\" and \"Changed\" have one color each on every page."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "What vendors ask for gear",
+    "text": "70 pieces of gear said another price than the vendor asks. The Darkspear Voodoo Seal said 3g 45s, Creeg Bothunk asks 7g 5s. The price now follows the game's own rule; prices players saw at vendors fit it to the copper. Pix Xizzix in Booty Bay takes no gold at all: his 35 items now show their price in Tarnished Undermine Reals. And three centaur quests of Desolace said \"Alliance only\", though Horde quests need them: they are for both sides."
   },
   {
     "date": "2026-12-24",
     "kind": "fix",
     "title": "Rares: 70 more show what they drop",
-    "text": "70 rares said they have no loot of their own, though our item pages knew it. Mazzranache drops the Sleek Feathered Tunic, The Rake the Lionfur Armor. The Rares page now lists the same loot as the item pages, and \"upgrade for you\" works for it too."
+    "text": "70 rares said they have no loot of their own, though our item pages knew it. Mazzranache drops the Sleek Feathered Tunic, The Rake the Lionfur Armor. The Rares page now lists the same loot as the item pages, and \"upgrade for you\" works for it too. Gear upgrades and Best gear name the rare for 121 more pieces."
   },
   {
     "date": "2026-12-24",

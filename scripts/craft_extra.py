@@ -47,6 +47,7 @@ def main():
              'ilvl': None, 'cnt': x['it'][4] or 1, 'sell': x.get('isell') or 0}
         if h.get('v') and h.get('buy'):
             how.update(v=[v[1] for v in h['v']][:3], rep=None); e['buy'] = h['buy']
+        elif h.get('v') and h.get('cu'): how.update(v=[v[1] for v in h['v']][:3], cu=h['cu'])   # a trade hub: Merchant's Favor
         elif h.get('q'): how['qr'] = [q[1] for q in h['q']][:3]
         else: how['u'] = 1
         e['how'] = how

@@ -19,7 +19,7 @@ items marked "price set by hand" (Flags_1 0x4000). For gear without that mark th
 weapon hand x its own two factors x 0.2. scripts/vendor-prices.json = 1,353 prices the game itself showed. That file is
 our only proof: vendor_ref.py alone writes it, never this script. --check compares every one with the rule and lists each difference;
 what Blizzard changed after the game showed it stands in scripts/data/vendor-since.json: {item id: [the game showed, it is now, why]}.
-scripts/data/vendor-sell.json is the result; it wins over the list above. What a vendor ASKS for gear without the mark stays the item table's number: nothing from the game proves another."""
+scripts/data/vendor-sell.json is the result; it wins over the list above. What a vendor ASKS for such gear follows the same rule: vendor_ask.py."""
 import csv, glob, hashlib, json, os, re, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -37,26 +37,38 @@ def diff(files):
     open(LIST, 'w', encoding='utf-8').write('{\n' + rows + '\n}\n'); print(len(out), 'items changed')
 
 
-def worth(r, c, tab):
-    """what a vendor pays for an item, as the game works it out; r = its ItemSparse row, c = (class, subclass) of Item"""
-    if int(r['Flags_1']) & 0x4000: return int(r['SellPrice'])
+def ask(r, c, tab):
+    """what a vendor asks for a piece of gear without the mark, as the game works it out (None: the item table's own number counts);
+    r = its ItemSparse row, c = (class, subclass) of Item"""
+    if int(r['Flags_1']) & 0x4000: return None
     inv, q = int(r['InventoryType']), int(r['OverallQualityID']); inv = 5 if inv == 20 else inv; base = tab['ItemPriceBase'].get(int(r['ItemLevel']))
     hand = {21: 1, 22: 2, 13: 3, 17: 4, 15: 5, 26: 5, 28: 5}.get(inv)
     if hand: kind = tab['ImportPriceWeapon'][hand]['Data']
     elif inv in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 16): kind = tab['ImportPriceArmor'][inv][{2: 'LeatherModifier', 3: 'ChainModifier', 4: 'PlateModifier'}.get(c[1], 'ClothModifier')] if c[1] < 5 else 1
     elif inv == 14: kind = tab['ImportPriceShield'][2]['Data']
     elif inv == 23: kind = 1
-    else: return int(r['SellPrice'])   # (no gear)
-    ask = float(r['PriceVariance']) * float(kind) * float(base['Weapon' if inv in (13, 15, 17, 21, 22, 25, 26) else 'Armor']) * float(tab['ImportPriceQuality'][q + 1]['Data']) * float(r['PriceRandomValue'])
-    return int(ask * float(tab['ItemClass'][c[0]]['PriceModifier']) + 1e-3)
+    else: return None   # (no gear)
+    return float(r['PriceVariance']) * float(kind) * float(base['Weapon' if inv in (13, 15, 17, 21, 22, 25, 26) else 'Armor']) * float(tab['ImportPriceQuality'][q + 1]['Data']) * float(r['PriceRandomValue'])
 
 
-def table(folder):
+def worth(r, c, tab):
+    """what a vendor pays for an item"""
+    v = ask(r, c, tab)
+    return int(r['SellPrice']) if v is None else int(v * float(tab['ItemClass'][c[0]]['PriceModifier']) + 1e-3)
+
+
+def tables(folder):
+    """(item table rows, {id: (class, subclass)}, the price tables) of a build"""
     up = os.path.dirname(os.path.abspath(folder.rstrip('/'))); rows = lambda f: csv.DictReader(open(f, newline='', encoding='utf-8'))
     key = {'ItemPriceBase': 'ItemLevel', 'ItemClass': 'ClassID'}; tab = {n: {int(r[key.get(n, 'ID')]): r for r in rows(os.path.join(folder, 'prices', n + '.csv'))} for n in ('ItemPriceBase', 'ImportPriceQuality', 'ImportPriceArmor', 'ImportPriceShield', 'ImportPriceWeapon', 'ItemClass')}
     kind = {r['ID']: (int(r['ClassID']), int(r['SubclassID'])) for r in rows(os.path.join(up, 'Item.csv'))}; R = {r['ID']: r for r in rows(os.path.join(folder, 'ItemSparse.csv'))}
     here = os.getcwd(); sys.path.insert(0, up); os.chdir(up); import isparse; os.chdir(here)   # (it reads ItemSparse.dbd next to it)
     R.update((str(i), r) for i, r in isparse.load(os.path.join(folder, 'DBCache.bin')).items())   # what only the game's own cache has
+    return R, kind, tab
+
+
+def table(folder):
+    R, kind, tab = tables(folder)
     S = {}
     for f in glob.glob(os.path.join(PUB, 'item/data/i[0-9][0-9].json')):
         S.update((i, worth(R[i], kind[i], tab)) for i in read(f) if i in R and i in kind)
