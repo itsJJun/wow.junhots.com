@@ -134,14 +134,15 @@ def band(lv): return next((i for i, (a, b) in enumerate(BANDS) if a <= lv <= b),
 def rosters(tok, pool):
     """{half: {(class, band): [(region, slug)]}}: half 0 = guilds of SMALL members and more, 1 = smaller ones"""
     todo = guilds() + [(random.choice(('us', 'eu')), w) for w in words()[:TRIES]]
-    who, size, seen = ({}, {}), collections.Counter(), set()
+    who, size, seen, side = ({}, {}), collections.Counter(), set(), collections.Counter()
     for (region, g), r in zip(todo, pool.map(lambda x: call(tok, x[0], '/data/wow/guild/%s/roster' % x[1]), todo)):
         if not r: size['no such guild'] += 1; continue
+        f = ((r.get('guild') or {}).get('faction') or {}).get('type')
         M = r.get('members') or []; h = len(M) < SMALL; size['small' if len(M) < 50 else 'middle' if h else 'large'] += 1
         for m in M:
             c = m.get('character') or {}; k, b, s = CLASS.get((c.get('playable_class') or {}).get('id')), band(c.get('level') or 0), c.get('slug')
-            if k and b is not None and s and (region, s) not in seen: seen.add((region, s)); who[h].setdefault((k, b), []).append((region, s))
-    print('guilds', dict(size), 'members of level 10 and up', [sum(map(len, w.values())) for w in who]); return who
+            if k and b is not None and s and (region, s) not in seen: seen.add((region, s)); who[h].setdefault((k, b), []).append((region, s)); side[(h, k, b, f)] += 1
+    print('guilds', dict(size), 'members of level 10 and up', [sum(map(len, w.values())) for w in who], 'sides', dict(collections.Counter(x[3] for x in side.elements()))); return who, side
 
 
 STATS = {'ap': 'attack_power', 'rap': 'ranged_attack_power', 'sp': 'spell_power', 'heal': 'spell_healing', 'hit': 'melee_hit.value', 'rhit': 'ranged_hit.value', 'shit': 'spell_hit.value',
@@ -168,7 +169,8 @@ class Gear:
             if (it.get('item') or {}).get('id') and slot not in ('SHIRT', 'TABARD'): I.add((slot, it['item']['id']))
             for x in it.get('enchantments') or []:
                 if (x.get('enchantment_slot') or {}).get('type') == 'TEMPORARY' or not x.get('enchantment_id'): continue
-                E.add(((x.get('source_item') or {}).get('name') or '', slot, x['enchantment_id']))
+                nm = (x.get('source_item') or {}).get('name') or ''
+                E.add((nm, 'WEAPON' if slot in ('MAIN_HAND', 'OFF_HAND') and 'Weapon - ' in nm else slot, x['enchantment_id']))   # on both weapons is still one player
         for g in (sp or {}).get('specialization_groups') or []:
             if g.get('is_active'):
                 S = g.get('specializations') or []; pts = [s.get('spent_points') or 0 for s in S]; names = [s.get('specialization_name') or (s.get('specialization') or {}).get('name') for s in S]
@@ -248,7 +250,7 @@ def cells(cnt, keep=1):
 def count(tok, out):
     t0 = time.time()
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        who, C, G = rosters(tok, pool), (Count(), Count()), Gear()
+        (who, side), C, G = rosters(tok, pool), (Count(), Count()), Gear()
         ALL = [(k, b) for k in CLASS.values() for b in range(6)]
         for w in who:
             for v in w.values(): random.shuffle(v)
@@ -260,9 +262,11 @@ def count(tok, out):
     live = lambda h, c: C[h].n[c] / ((C[h].n[c] + C[h].old[c]) or 1)
     raw = [{c: len(who[h].get(c, [])) * live(h, c) for c in ALL} for h in (0, 1)]
     W = [sum(r[c] / (sum(r.values()) or 1) for r in raw) / 2 for c in ALL]
+    # how much of that is Horde, class by class and band by band (0 to 100)
+    horde = [round(100 * sum(side[(h, *c, 'HORDE')] * live(h, c) / (sum(raw[h].values()) or 1) for h in (0, 1)) / (sum((side[(h, *c, 'HORDE')] + side[(h, *c, 'ALLIANCE')]) * live(h, c) / (sum(raw[h].values()) or 1) for h in (0, 1)) or 1)) for c in ALL]
     T = lambda f: sum((getattr(c, f) for c in C), collections.Counter())
     n = T('n'); seen = [n[c] for c in ALL]
-    head = {'at': datetime.date.today().isoformat(), 'days': DAYS, 'n': sum(seen), 'classes': list(CLASS.values()), 'bands': BANDS, 'seen': seen, 'weight': [round(w * 1e4) for w in W]}
+    head = {'at': datetime.date.today().isoformat(), 'days': DAYS, 'n': sum(seen), 'classes': list(CLASS.values()), 'bands': BANDS, 'seen': seen, 'weight': [round(w * 1e4) for w in W], 'horde': horde}
     share = lambda cnt, N: {k: 100 * sum(W[v[i]] * v[i + 1] / N[ALL[v[i]]] for i in range(0, len(v), 2) if N[ALL[v[i]]]) for k, v in cells(cnt).items()}
     S, A, B2 = share(T('ench'), n), share(C[0].ench, C[0].n), share(C[1].ench, C[1].n)
     print('\nworn by n of 100 players: all | large guilds | small guilds')
