@@ -2810,8 +2810,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // 2 = ticked while going back: "you are here" doesn't count it, so going back can't move where you left off
     var v = pick && skipStop && (pick.all || pick.sts).some(function (st) { return st.rows.indexOf(r) >= 0; }) ? 2 : 1;
     if (on && v === 2) ls.set('lr.trip.' + R.id, JSON.stringify((pick.all || pick.sts).filter(function (st) { return st !== skipStop && !stopDone(st); }).map(stKeys)));   // (the trip as it is now: see frozen in catchUp0)
+    // (a pickup your log already had, whose other lines this trip leaves out as too far, is no new pickup: ticked, it brought them
+    // onto the trip. CI 24 Dec, Night Elf Hunter 46: Done at Stoley put MacKinley's hand-in in Booty Bay on the trip)
+    var old = function (q) { return logQ.has(q) && !(pick.all || pick.sts).some(function (st) { return st.rows.some(function (x) { return x.k === 'step' && !isDone(x) && stepsOf(x).some(function (y) { return y.q === q; }); }); }); };
     rkeys(r).forEach(function (k) {
       var m = /^(\d+):(\w+)$/.exec(k), s = m && +m[1] >= R.n0 ? R.steps[+m[1]] : null, kk = s && s.q ? 'q' + s.q + ':' + s.t : null;
+      if (on && v === 2 && m && m[2] === 'accept' && ticks[k] == null && R.steps[+m[1]].q && old(R.steps[+m[1]].q)) return;
       if (on) { ticks[k] = v; if (kk) ticks[kk] = v; } else { delete ticks[k]; if (kk) delete ticks[kk]; }
     });
   }
