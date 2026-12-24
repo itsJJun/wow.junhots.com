@@ -863,6 +863,13 @@ print(json.dumps([
       if (z[1] && !NPCMAP.has(String(z[1]))) npcBad.push(`${n[0]}: ${z[0]} map missing`);
     }
     const dw = Object.values(N.z).find(z => z[0] === 'Deadwind Pass');
+    // a quest's giver and taker stand where their own card says, and are not the other side's (24 Dec: Storm, Earth, and Fire, Alliance, was handed in to a Horde shaman; Ansirem's card had his old spot)
+    for (const q of Object.values(Q)) for (const w of [q.s, q.t]) {
+      const n = w && w.k === 'n' && N.n[w.id]; if (!n) continue;
+      if (q.f && n[2] && !n[2].includes(q.f) && !(n[2] === 'H' && w.n === 'Orgrul')) npcBad.push(`${q.n}: ${w.n} is the other side's`);
+      const at = n[3].filter(s => (N.z[s[0]] || [])[0] === w.z);
+      if (w.x && at.length && !at.some(s => Math.abs(s[1] - w.x) + Math.abs(s[2] - w.y) <= 3)) npcBad.push(`${q.n}: ${w.n} at ${w.x}, ${w.y}, the card says ${at[0].slice(1, 3)}`);
+    }
     !npcBad.length && dw && dw[1] ? ok('sweep', 'data/npcs.json', `${Object.keys(N.n).length} NPCs: every spot inside its zone map; Deadwind Pass has its map`)
       : fail('sweep', 'data/npcs.json', JSON.stringify({ bad: npcBad.slice(0, 6), deadwind: dw }));
     // 4. every item link on item and recipe pages opens an item page (1,368 "Comes in" links went to 149 boxes with no page:
