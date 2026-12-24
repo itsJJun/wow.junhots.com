@@ -107,10 +107,11 @@
         c.ah = price[c.roll];
         if (B.src & KBIT.b && !(o.has && o.has(+id))) { (by[x.inv] = by[x.inv] || []).push(c); cand[id] = c; } else sale[id] = c;
       });
+      var ban = {};   // (what the one of its kind leaves out: one(), below)
       var top = function (invs, n, key, skip) {
         var l = []; invs.forEach(function (v) { l = l.concat(by[v] || []); });
         key = key || 'sc';
-        return l.filter(function (c) { return c[key] > 0 && !(skip && skip[c.x.id]); })
+        return l.filter(function (c) { return c[key] > 0 && !(skip && skip[c.x.id]) && !ban[c.x.id]; })
           .sort(function (a, b) { return rs(b[key]) - rs(a[key]) || a.lv - b.lv || a.x.id - b.x.id; }).slice(0, n);
       };
       // weapons by score: every setup the spec uses (two-hander, two weapons, one-hander + shield or off-hand item), the best
@@ -150,6 +151,8 @@
       maybe = function (kind, t, like) {
         var pk = kind === 'off' && GR.pairKinds(B.cl, B.sp, L), mk = kind + t + (kind === 'off' && !pk && like || '');
         if (mtop[mk]) return mtop[mk];
+        // (only one of its kind at a time: the list has one for another slot already)
+        var far = {}; if (last) slotsOf(last).forEach(function (c) { var g = c && GR.oneOf(c.x.id); if (g) far[g] = rowOf(c.x.inv) || 'hands'; });
         if (!M) {
           M = { roll: {}, off: {}, sale: {}, sure: by };   // (sure: what the list has weighed, for a pair with one of the others)
           var add = function (l, inv, c) { if (c && (c.sc > 0 || c.off2 > 0)) (M[l][inv] = M[l][inv] || []).push(c); };
@@ -172,8 +175,11 @@
         }
         var dw = DW_LV[cid] && L >= DW_LV[cid], key = kind === 'off' ? 'off2' : 'sc', l = [];
         (kind === 'one' ? [13, 21] : kind === 'two' ? [17] : kind === 'off' ? (dw ? [14, 22, 23, 13] : [14, 22, 23]).filter(function (v) { return pk ? pk[v] : !like || (v === 13 || v === 22) === (like === 'weapon'); }) : BINV[kind]).forEach(function (v) { l = l.concat(M[t][v] || []); });
-        return (mtop[mk] = l.filter(function (c) { return c[key] > 0; }).sort(function (a, b) { return rs(b[key]) - rs(a[key]) || a.lv - b.lv || a.x.id - b.x.id; }).slice(0, 3));
+        return (mtop[mk] = l.filter(function (c) { var g = GR.oneOf(c.x.id); return c[key] > 0 && !ban[c.x.id] && !(g && far[g] && far[g] !== (rowOf(c.x.inv) || 'hands')); }).sort(function (a, b) { return rs(b[key]) - rs(a[key]) || a.lv - b.lv || a.x.id - b.x.id; }).slice(0, 3));
       };
+      // every slot's best, its sets taken; ban: ids left out
+      function build(b) {
+      ban = b;
       var rows = [];
       BSLOT.forEach(function (s) {
         var t = top(s[1], (s[2].length > 1 ? 2 : 1) + 2);
@@ -185,9 +191,45 @@
       rows = rows.concat(arms());
       var rg = top([15, 25, 26, 28], 3);
       if (rg[0]) rows.push({ name: rg[0].x.inv === 28 ? 'Relic' : 'Ranged', g: [18], c: rg[0], alt: rg.slice(1) });
-      rows.sets = takeSets(rows, by, L);
+      var open = {}; Object.keys(by).forEach(function (v) { open[v] = by[v].filter(function (c) { return !ban[c.x.id]; }); });
+      rows.sets = takeSets(rows, open, L);
+      rows.total = rows.sets.total != null ? rows.sets.total : rows.reduce(function (t, r) { return t + (r.c ? r.name === 'Off hand' ? r.c.off2 : r.c.sc : 0); }, 0);
+      return rows;
+      }
+      build.end = function (b) { ban = b; };
+      return one(build);
+    }
+    // "Unique-Equipped: Artisan's Tier (1)": the game lets you wear one of them, so the list has one: where it does the most for
+    // all 17 slots together. While you wear one, no other row has another (rows.other: the list with it there, where that does 1% more).
+    // 29 of 58 lists at 60 named two or three until 24 Dec. jj Gear: ns.OnlyOne, the same steps
+    var last = null;
+    function one(build) {
+      var no = {}, rows = build(no), other = null, all = {};
+      Object.keys(cand).forEach(function (id) { var g = GR.oneOf(id); if (g) (all[g] = all[g] || []).push(+id); });
+      var kind = function (id) { return rowOf(cand[id].x.inv) || 'hands'; };
+      for (var turn = 0; turn < 8; turn++) {
+        var n = {}, two = null, low = function (g) { if (two == null || +g < +two) two = g; };
+        slotsOf(rows).forEach(function (c) { var g = c && GR.oneOf(c.x.id); if (g) { (n[g] = n[g] || []).push(c.x.id); if (n[g].length > 1) low(g); } });
+        // (one you wear, where the list names another of its kind for another slot)
+        Object.keys(n).forEach(function (g) { var w = mineOf(all[g]); if (w && !no[w] && kind(n[g][0]) !== kind(w)) low(g); });
+        if (two == null) break;
+        var mine = mineOf(all[two]), best = null, own = null;
+        n[two].concat(mine && n[two].indexOf(mine) < 0 ? mine : []).forEach(function (keep) {
+          var b = Object.assign({}, no); all[two].forEach(function (id) { if (id !== keep) b[id] = 1; });
+          var r = { ban: b, rows: build(b), id: keep }; r.t = r.rows.total;
+          if (!best || rs(r.t) > rs(best.t)) best = r;
+          if (mine && kind(keep) === kind(mine) && (!own || rs(r.t) > rs(own.t))) own = r;
+        });
+        if (own && own !== best) {
+          if (own.t > 0 && best.t * LOSS > own.t) other = { rows: best.rows, id: best.id, mine: own.id };
+          best = own;
+        }
+        no = best.ban; rows = best.rows;
+      }
+      rows.other = other; last = rows; build.end(no);
       return rows;
     }
+    function mineOf(ids) { return ids.filter(function (id) { return o.worn && o.worn(id); })[0] || 0; }
     // Pieces of one set that together do more than the best single ones, their bonuses counted: the list takes the set as a whole
     // (three healing pieces at 20 beat the best singles by 5%), from 1% more score in all. One set after the other, the best
     // first. jj Gear: ns.TakeSets, the same steps
@@ -202,7 +244,7 @@
       rows.forEach(function (r) { var k = slotOf(r); at[k] = r; if (r.c) { sc[k] = k === 'offhand' ? r.c.off2 : r.c.sc; have[r.c.x.id] = 1; } });
       var ids = function (h) { return Object.keys(h).map(Number); }, worth = function (h) { return GR.setWorth(ids(h), L, ctx); };
       var sum = function () { return BSL17.reduce(function (t, k) { return t + sc[k]; }, 0) + worth(have); };
-      total = sum(); if (!(total > 0)) return taken;
+      total = taken.total = sum(); if (!(total > 0)) return taken;
       var setOf = function (c) { var s = !have[c.x.id] && S.setOf[c.x.id]; return s && !used[s] ? s : null; };
       // the pieces of each set by the slot they would go to, and what the slot loses
       function pieces() {
@@ -264,7 +306,7 @@
         have = found.h;
         BSL17.forEach(function (k) { var c = at[k] && at[k].c; if (c && S.setOf[c.x.id] === found.sid) { set.c[k] = c; set.n++; locked[k] = 1; at[k].set = set; } });
         taken.push(set);
-        total = sum();
+        total = taken.total = sum();
       }
       return taken;
     }
@@ -287,6 +329,14 @@
       var two = rows.filter(function (r) { return r.name === name; }), a = two[0], b = two[1];
       if (!a) return;
       var ws = a.g.map(function (g) { return wornSc[g]; }).filter(Boolean).sort(function (x, y) { return y.sc - x.sc; });
+      // (only one of its kind at a time, an Undermine trinket: the pick takes the place of yours of that kind, the other row your other one)
+      var kin = function (r) { var g = r && r.c && !r.whole && GR.oneOf(r.c.x.id); return g && ws.filter(function (w) { return GR.oneOf(w.w.id) === g && w.w.id !== r.c.x.id; })[0] || null; };
+      var k1 = kin(a) || kin(b);
+      if (k1 && !(a.whole || b && b.whole)) { var r1 = kin(a) ? a : b, r2 = r1 === a ? b : a; r1.you = k1; if (r2) r2.you = ws.filter(function (w) { return w !== k1; })[0] || null;
+        // (the pick is worth less than your other one and the list's other pick is the better of the two: that one takes the place, your other one stays)
+        var o1 = r2 && r2.you, q = r2 && r2.c, go = o1 && GR.oneOf(o1.w.id);
+        if (o1 && q && q.x.id !== o1.w.id && o1.sc > 0 && !(go && go === GR.oneOf(q.x.id)) && q.sc >= r1.c.sc && !(r1.c.sc > o1.sc * LOSS + 1e-9)) { r1.you = o1; r2.you = k1; }
+        return; }
       if (a.whole || b && b.whole) {   // (a set's piece stays: the other row, your best against its pick)
         two.forEach(function (r) { var s = r === a ? b : a; r.you = r.whole ? null : ws.filter(function (w) { return w.w.id !== s.c.x.id; })[0] || null; });
         return;
@@ -474,7 +524,7 @@
     setKeeps();
     // (where the set doesn't beat what you wear, its piece is still the list's pick)
     out.forEach(function (r) { var w = r.over; if (w && w.stepAt != null && r.keep !== undefined && !r.whole) { r.keep = w; r.pct = 0; r.alt = r.alt.map(function (a) { return Object.assign({}, a, { pick: 0 }); }); } });
-    out.sets = rows.sets; out.mates = mates; out.from = rows.from; out.slots = rows.slots; out.maybe = rows.maybe;
+    out.sets = rows.sets; out.other = rows.other; out.mates = mates; out.from = rows.from; out.slots = rows.slots; out.maybe = rows.maybe;
     return out;
     // the sets you wear a piece of: a row names a set's piece where all the rows together do more with it than without it, the
     // set's bonus counted once and what you wear of it kept (Best.lua ns.SetKeeps: the same steps)
@@ -588,6 +638,18 @@
       if (pct != null && GR.isUp({ pct: pct })) l.forEach(function (r) { r.all = { c: l.map(P), pct: pct }; });
     });
   }
+  // you wear the one of its kind the game allows ("Unique-Equipped: Artisan's Tier (1)") and the list keeps it, but with another one in
+  // another slot the two rows would do more: both say so, r.all as setOut's. jj Gear: ns.OtherOne
+  function otherOne(rows, o) {
+    var t = rows.other; if (!t || !o.cmp) return;
+    var L = null, P = null, at = {};
+    t.rows.forEach(function (r) { if (r.c && r.c.x.id === t.id) L = r; });
+    var i = rows.filter(function (r) { return r.c && r.c.x.id === t.mine; })[0]; if (!i || !L || !o.worn(t.mine)) return;
+    rows.forEach(function (r) { at[slotOf(r)] = r; }); t.rows.forEach(function (r) { if (slotOf(r) === slotOf(i)) P = r; });
+    var j = at[slotOf(L)]; if (!j || !j.c || j === i || i.all || j.all) return;
+    var old = i.c.sc + j.c.sc, now = L.c.sc + (P && P.c ? P.c.sc : 0), pct = old > 0 ? (now - old) / old * 100 : null;
+    if (P && P.c && pct != null && GR.isUp({ pct: pct })) i.all = j.all = { c: [L.c, P.c], pct: pct };
+  }
   // the last word on "the best" (board 22 Dec): no row may say it while something you could still get is better. Each row's
   //   beside = { c, pct }: a drop from your sources that is better if it rolls right (c.roll), or one from a source you
   //            switched off that is for sale now (c.ah its price); pct against what you wear, null with nothing to weigh it against
@@ -599,6 +661,7 @@
     if (!rows.maybe) return rows;
     setAlone(rows, o);
     setOut(rows, o);
+    otherOne(rows, o);
     // (a piece of a set the list takes whole does what it does alone and what the set loses without it)
     var on = rows.filter(function (r) { return r.c; }).map(function (r) { return r.c.x.id; });
     rows.forEach(function (r) { r.plus = r.whole && o.set ? o.set(on) - o.set(on.filter(function (i) { return i !== r.c.x.id; })) : 0; });

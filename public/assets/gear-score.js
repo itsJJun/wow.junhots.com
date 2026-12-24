@@ -292,6 +292,12 @@
   // says what beats it, by its stats. jj Gear: Gear.lua effects(). -> [whose effect: 'new' | 'old' | 'both' | null, open]
   var FX = {};
   G.setEffects = function (ids) { FX = {}; (ids || []).forEach(function (i) { FX[i] = 1; }); };
+  // "Unique-Equipped: Artisan's Tier (1)": of all the pieces with that line you wear one at a time (gx.json "one", scripts/data/
+  // limits.json: { group: [name, [ids]] }). A set's crafted pieces, the Undermine trinkets, Argent Dawn's. jj Gear: ns.OneOf
+  var ONE = {}, ONEN = {};
+  G.setLimits = function (m) { ONE = {}; ONEN = {}; Object.keys(m || {}).forEach(function (g) { ONEN[g] = m[g][0]; m[g][1].forEach(function (i) { ONE[i] = g; }); }); };
+  G.oneOf = function (id) { return ONE[id] || null; };
+  G.oneName = function (g) { return ONEN[g] || ''; };
   // (w: the weights in force; an effect they have a worth for is counted)
   G.hasEffect = function (it, w) { return !!(it && (it.fx || FX[it.id]) && G.fxWorth(it, w) == null && G.fxWorth(it, w, 'off') == null); };
   G.whole = function (it) { return it.inv === 12 || it.inv === 28; };
@@ -312,12 +318,14 @@
     var wl = ctx.wear(x, L); if (wl == null) return null;
     var lvl = Math.max(L, x.r || 0, wl), w = ctx.w(lvl), worn = ctx.worn || {};
     var S = function (it, hand) { return it ? G.score(w, it, hand || 'main', ctx.race) : 0; };
-    var nw = 0, old = 0, empty = false, was = [], mate = null, alone = false, other = null, mv = null;
+    var nw = 0, old = 0, empty = false, was = [], mate = null, alone = false, other = null, mv = null, one = null;
     if (where === 'finger' || where === 'trinket') {
       var a = worn[where === 'finger' ? 11 : 13], b = worn[where === 'finger' ? 12 : 14];
       if (x.u && ((a && a.id === x.id) || (b && b.id === x.id))) return null;   // unique: you wear it already
       nw = S(x);
-      if (!a || !b) empty = true;
+      var g1 = ONE[x.id], held = !g1 ? null : a && ONE[a.id] === g1 ? a : b && ONE[b.id] === g1 ? b : null;
+      if (held) { old = S(held); was = [held]; one = { g: g1, w: held }; }   // (only one of its kind at a time: it takes that one's place)
+      else if (!a || !b) empty = true;
       else {
         var lo = S(a) <= S(b) + EPS ? a : b;
         // one of yours has an effect no score counts: against the other, whose number is all of it. When it doesn't beat that one, but
@@ -367,6 +375,13 @@
       }
     }
     was = was.filter(Boolean);
+    // (only one of its kind at a time: yours in another slot comes off for it too)
+    if (ONE[x.id] && !one) Object.keys(worn).forEach(function (k) {
+      var it = worn[k];
+      if (!it || ONE[it.id] !== ONE[x.id] || one) return;
+      one = { g: ONE[x.id], w: it };
+      if (was.indexOf(it) < 0) { was = was.concat(it); old += S(it, +k === 17 ? 'off' : 'main'); empty = false; one.far = true; }
+    });
     if (mate) mv = pairMove(x, mate, was, lvl, ctx);
     else { var add = {}; if (other) add[other.id] = true; mv = setMove(x, was, lvl, ctx, other ? { add: add } : null); }
     var own = nw;
@@ -391,7 +406,7 @@
     if (fx[1]) pct = 0;
     return { fx: fx[0], maybe: fx[1], real: real, new: nw, own: own, old: old, pct: pct, empty: empty && nw > 0, slot: NAMES[where] || where, level: lvl > L ? lvl : null, lvl: lvl,
       spirit: !fx[1] && nw > old && spi > 0 && spi >= 0.5 * (nw - old) - EPS, was: was, set: mv,
-      with: mate, alone: alone, other: other };
+      with: mate, alone: alone, other: other, one: one };
   };
   // the verdict, the same words jj Gear's tooltip uses: 'up' | 'same' | 'down' | '' (no verdict)
   G.isUp = function (c) { return !!c && (c.empty || (c.pct != null ? c.pct >= G.UP_PCT - EPS : c.new > c.old)); };
