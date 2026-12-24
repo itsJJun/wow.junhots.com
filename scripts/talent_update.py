@@ -82,7 +82,7 @@ def main(a, b):
                 fd = B.B.misc.get(w[0], {}).get('SpellIconFileDataID')
                 if (not o or o[0] != w[0]) and names.get(fd): x['ic'] = names[fd]
             for x in t['nodes']: icons.add(x['ic'])
-            t['nodes'] and [x.update(pre=[p for p in x['pre'] if any(y['id'] == p for y in t['nodes'])]) for x in t['nodes']]
+            t['nodes'] and [x.update(pre=[p for p in x['pre'] if any(y['id'] == p and y['r'] <= x['r'] for y in t['nodes'])]) for x in t['nodes']]   # never one from a row below: the game's table draws some lines both ways (24 Dec)
     v = head + json.dumps(D, ensure_ascii=False, separators=(',', ':')) + tail; new = 'talent-planner-DATA-%s.js' % hashlib.sha1(v.encode()).hexdigest()[:14]
     pg = os.path.join(PUB, 'talent-planner/index.html'); h = open(pg, encoding='utf-8').read(); h = h.replace(os.path.basename(f[0]), new)
     i = h.index('const ICONS = ') + 14; j = h.index(';</script>', i); IC = json.loads(h[i:j])

@@ -42,7 +42,7 @@ section { margin-top: 16px; }
 /* the price and who sells it are never cut: they take the next line whole */
 #next .card > .el.facts:has(> .chip) { display: block; white-space: normal; line-height: 20px; } #next .facts > .chip { margin-right: 12px; } #next .facts > .chip ~ .ell { overflow: visible; white-space: normal; }
 #next .el > .chip { min-height: 0; } #next .card > .nm { white-space: normal; line-height: 1.25; }
-#next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: 0 1 60px; min-width: 12px; } @media (max-width: 420px) { #next .meter > .tr { flex-basis: 44px; } #next .meter .inf { display: none; } } #next .meter > .chip { flex: none; }   /* the bar gives way, so "New in Forever" ends where "I have it" and "Copy macro" do */
+#next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: 0 0 60px; } @media (max-width: 420px) { #next .meter > .tr { flex-basis: 44px; } } #next .meter > .chip { flex: none; }   /* the bar gives way, so "New in Forever" ends where "I have it" and "Copy macro" do */
 .card > .fx { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rank { font: 600 12px var(--mono); color: var(--muted); min-width: 20px; padding-top: 6px; }
 .meter { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
@@ -764,7 +764,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <label>Your Enchanting <input type="number" id="skill" min="1" max="300"></label><button type="button" class="ws-fb" aria-expanded="false" data-none="today&#39;s players"><b>Filters</b><span></span></button><span class="small muted" id="rankHint"></span><span class="kn" id="known"></span>
     <i class="ws-br" aria-hidden="true"></i>
     <label id="cusL" hidden title="Whose players are counted: your own side. Load your game file and it picks yours">Players <span class="seg" id="cus" data-say="{v} players" data-say-first><button data-v="H">Horde</button><button data-v="A">Alliance</button></span></label>
-    <label title="Everybody as they are today, everybody about ten levels higher, or level 60 only">Look at <span class="seg" id="who" data-say="{v}"><button data-v="today">Today</button><button data-v="month">In a month</button><button data-v="60">Level 60s</button></span></label>
+    <label title="Everybody as they are today, everybody about ten levels higher, or level 60 only">Look at <span class="seg" id="who" data-say="{v}"><button data-v="today">Today</button><button data-v="month" title="A look ahead, not counted: what each level wears today, with everybody about ten levels higher">In a month</button><button data-v="60">Level 60s</button></span></label>
     <label title="Formulas that need Exalted or Revered reputation, or drops nobody is selling. Off: What to get next leaves them out"><input type="checkbox" id="hardOn" data-say="hard-to-get ones"> Show hard-to-get formulas</label>
   </div>
 
@@ -1232,7 +1232,7 @@ function card(e, r, i) {
   return `<div class="card${have ? ' have' : ''}">${i === 1 && e.learn <= S.skill ? '<span class="hl-tag learn hl-corner">Learn first</span>' : ''}
     <span class="rank">${i}</span><img class="ic lg" src="${ICONS[SLOT[e.cat][1]]}" alt=""><span class="nm" title="${esc(e.n)}">${esc(e.n)}</span>
       ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>I have it</label>`}
-    <div class="el meter"${r.d ? '' : ` title="${noneOf()}"`}><b>${pctTxt(r)}</b><span class="muted">players wear it</span>${r.pct < .5 ? '' : `<span class="tr"><i style="width:${Math.min(100, 100 * r.pct / TOP)}%"></i></span>`}${e.new ? '<span class="chip new">New<span class="inf"> in Forever</span></span>' : ''}</div>
+    <div class="el meter"${r.d ? '' : ` title="${noneOf()}"`}><b>${pctTxt(r)}</b><span class="muted">players wear it</span>${r.pct < .5 ? '' : `<span class="tr"><i style="width:${Math.min(100, 100 * r.pct / TOP)}%"></i></span>`}${e.new ? '<span class="chip new" title="New in Forever">New</span>' : ''}</div>
     <div class="el facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span class="ell"><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span></div>
     <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${part() ? dash : money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
     <div class="el whol">${whoHtml(r)}</div>
@@ -1244,6 +1244,7 @@ function renderNext() {
   if (!WORN) { $('#next').innerHTML = '<div class="muted">' + (WORN === null ? 'What players wear did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
   const list = Object.values(R).filter(r => r.d > 0).map(r => [byId[r.id], r]).filter(([e]) => !isHave(e) && (S.hard || !ENG.hard(e))).sort((a, b) => b[1].d - a[1].d);
   TOP = Math.max(1, ...Object.values(R).map(r => r.pct));
+  $('#wornNote').textContent = (S.who === 'month' ? 'A look ahead, not counted: ' + (D.fac || 'Horde') + ' players about ten levels higher.' : 'Counted from what ' + (D.fac || 'Horde') + ' players' + (S.who === '60' ? ' of level 60' : '') + ' wear.') + ' Tick "I have it" to drop one.';
   const now = list.filter(([e]) => e.learn <= S.skill), soon = list.filter(([e]) => e.learn > S.skill && e.learn <= S.skill + 75), later = list.filter(([e]) => e.learn > S.skill + 75);
   const col = (t, sub, l) => `<div><div class="colh"><h3>${t}</h3><span class="muted small">${sub}</span></div><div class="list">${l.slice(0, 6).map(([e, r], i) => card(e, r, i + 1)).join('') || '<div class="muted small">Nothing left here.</div>'}</div></div>`;
   $('#next').innerHTML = col('Learn now', `skill ${S.skill} or less`, now) + col('Next up', `skill ${S.skill + 1} to ${Math.min(300, S.skill + 75)}`, soon) + col('Later', `skill ${S.skill + 76}+`, later);
@@ -1261,7 +1262,8 @@ function renderBis() {
   if (!OWNW) { $('#bisOut').innerHTML = '<div class="muted">' + (OWNW === null ? 'The best enchants did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
   const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, W: ownW });   // hard formulas too: who wears it only needs somebody who has it
   const at = wornAt(c.key, L), bare = e => esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''));
-  $('#bisWho').textContent = at ? 'Worn by: of 100 ' + c.name + 's at ' + at.at : '';
+  $('#bisWho').textContent = at ? 'Worn by: how many of 100 ' + c.name + 's at ' + at.at : '';
+  const spi = L < 60 ? (/^(WARRIOR|ROGUE)$/.test(c.key) ? 'Health' : 'Health and mana') + ' back between fights, so less sitting' : '';   // why a Warrior on the way up gets Spirit (board, 24 Dec)
   // under each pick: how many wear it, and what most of them wear in that slot when it is something else
   const wear = (slot, win) => {
     if (!at) return '';
@@ -1274,7 +1276,8 @@ function renderBis() {
   $('#bisOut').classList.toggle('four', Object.keys(merged).length % 3 === 1);   // 7 or 10 slots: four across, so none is left alone
   $('#bisOut').innerHTML = Object.entries(merged).map(([slot, ps]) => {
     const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="${['holy', 'restoration', 'discipline'].includes(sp.id) ? 'Faster casting heals no more for the same mana' : 'In a long boss fight, faster casting only empties your mana sooner'}, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored</span>`).join('');
-    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => `<b>${bare(e)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}${ENG.hard(e) ? ', hard to get' : ''}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
+    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => { const w = bare(e), at = w.lastIndexOf(' ') + 1;   // the skill number never stands alone on the next line
+      return `<b${spi && e.stat === 'spi' ? ` title="${spi}"` : ''}>${w.slice(0, at)}</b><span class="ls-nw"><b>${w.slice(at)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span></span>${ENG.hard(e) ? '<span class="muted">, hard to get</span>' : ''}`; }).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
     return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || open || ('<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${wear(slot, ps.flatMap(p => p.win.slice(0, 2)))}${open && names ? '<br>' + open : ''}</div>`;
   }).join('') || '<div class="muted">No enchant fits this budget.</div>';
 }
