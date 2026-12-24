@@ -57,6 +57,7 @@
 .hd-verdict { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font: 400 18px/1.25 var(--head); color: var(--hink); }
 .hd-verdict a { color: var(--hink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 70%, transparent); text-underline-offset: 3px; }
 .hd-verdict.yes b { color: #7fd36a; } .hd-verdict.yes .hq-tick { color: #7fd36a; width: 16px; height: 16px; }
+.hd-step, .hd-rest + .hd-verdict { display: block; position: relative; padding-left: 20px; } .hd-step .hd-arrow { position: absolute; left: 0; line-height: 23px; } .hd-step + .hd-rest, .hd-rest + .hd-verdict { padding-left: 20px; } .hd-rest + .hd-verdict { font-size: 16px; } .hd-sc.hd-rest a { text-decoration: none; } .hd-sc.hd-rest a:hover { text-decoration: underline; }   /* (the piece on its own, under what its whole set does) */
 .hd-verdict.no { color: var(--hquiet); font-size: 16px; } .hd-verdict.no i { font-style: normal; }
 .hd-arrow { color: #7fd36a; font-size: 14px; }
 .hd-lv { font: 600 12px var(--body); color: #ff9a4d; border: 1px solid #ff9a4d55; border-radius: 3px; padding: 1px 6px; }

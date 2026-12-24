@@ -24,11 +24,14 @@ local stub; stub = setmetatable({}, {__index = function() return stub end, __cal
 -- the saved files and other addons' globals really answer nil (22 Dec: a stub "done" list never ended)
 local mine = { GearSnapshotDB = true, GearSnapshotBags = true, INFO = true, JunhotsGearAPI = true, ForeverLevelingBiSDB = true }
 setmetatable(_G, {__index = function(_, k) if not mine[k] then return stub end end})
-timers = {}
-C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
+timers, frames = {}, {}   -- (frames: what waits for the next frame, After(0): 1.26's reads in small steps; all of them run with the timers)
+C_Timer = { After = function(s, fn) local q = s == 0 and frames or timers; q[#q + 1] = fn end,
             NewTimer = function(_, fn) timers[#timers + 1] = fn; return { Cancel = function() end } end,
             NewTicker = function() return { Cancel = function() end } end }
-function runTimers() local t = timers; timers = {}; for _, fn in ipairs(t) do pcall(fn) end end
+function runFrame() local t = frames; frames = {}; for _, fn in ipairs(t) do pcall(fn) end end
+function runTimers() local t = timers; timers = {}; for _, fn in ipairs(t) do pcall(fn) end; for i = 1, 100000 do if #frames == 0 then break end runFrame() end end
+PROF = 0
+function debugprofilestop() PROF = PROF + 0.05; return PROF end   -- (every look at the clock takes a little: long reads must stop in between)
 REG = {}
 function CreateFrame() local fr = {}; fr.RegisterEvent = function(_, e) REG[#REG + 1] = e end
   fr.SetScript = function(_, w, fn) if w == "OnEvent" then handler = fn end end; return fr end
@@ -584,6 +587,58 @@ def run_loot(lua_src):
     return fails
 
 
+# ---- 1.26: long reads in small steps (board, 24 Dec: one step of 271 ms 5 seconds after login on Jun's save) ----
+MAPS = r'''
+COMBAT, CALLS, ASKED = false, 0, 0
+function InCombatLockdown() return COMBAT end
+function GetBuildInfo() return "1.60.1", "71619" end
+function CreateVector2D(x, y) return { x = x, y = y } end
+C_Map = { GetMapInfo = function(um) CALLS = CALLS + 1; ASKED = um; PROF = PROF + 0.01; if um % 100 == 7 then return { name = "Map " .. um, mapType = um % 400 == 7 and 1 or 3, parentMapID = 1 } end end,
+  GetWorldPosFromMapPos = function(um, v) local x, y = um + v.x * 10, um - v.y * 20; return um % 300 == 7 and 0 or 1, { GetXY = function() return x, y end } end }
+function login() handler(nil, "PLAYER_ENTERING_WORLD"); local t = timers; timers = {}; for _, fn in ipairs(t) do pcall(fn) end end
+function count() local n = 0; for k, v in pairs((GearSnapshotDB or {}).maps or {}) do if type(v) == "string" and k ~= "build" then n = n + 1 end end return n end
+'''
+
+
+def run_steps(src):
+    fails = []; L = lupa.LuaRuntime(); L.execute(WOW); L.execute('NAME = "Jun"; LEVEL = 52; GEAR = { [6] = 10001 }'); L.execute(MAPS)
+    def check(what, got, want):
+        if got != want: fails.append('%s (got %s, want %s)' % (what, got, want))
+    get = L.eval
+    L.execute(src); L.execute('GearSnapshotDB = { maps = { build = "70000", [7] = "old" } }; login()')
+    check('nothing long runs in the step that saves you', get('CALLS'), 0)
+    L.execute('most, n = 0, 0; while #frames > 0 and n < 20 do local c, p = CALLS, PROF; runFrame(); most = math.max(most, PROF - p); n = n + 1 end')
+    check('a step is never over 8 ms, whatever is read', bool(get('most <= 8')), True)
+    check('... and there are many', get('n'), 20)
+    check('half read: the old maps stay saved', (get('GearSnapshotDB.maps.build'), get('count()')), ('70000', 1))
+    L.execute('COMBAT = true; local c = CALLS; runFrame(); runFrame(); FIGHT = CALLS - c')
+    check('a fight: nothing is read', get('FIGHT'), 0)
+    L.execute('handler(nil, "PLAYER_ENTERING_WORLD"); COMBAT = false; for i = 1, 6 do runTimers() end')
+    # (types 3 and up: 1 in 100, less the 75 of a type below; both corners on one continent)
+    check('all of it in the end, each map asked once', (get('GearSnapshotDB.maps.build'), get('count()'), get('CALLS'), get('ASKED')), ('71619', 225, 30000, 30000))
+    check('a map as it always was', get('GearSnapshotDB.maps[107]'), 'Map 107|3|1|1|107.0|107.0|117.0|87.0')
+    L.execute('local c = CALLS; login(); for i = 1, 3 do runTimers() end; AGAIN = CALLS - c')
+    check('the same game build is never read again', get('AGAIN'), 0)
+    # the spellbook: 200 slow spells (0.4 ms each), and you put other gear on while it is being read
+    L = lupa.LuaRuntime(); L.execute(WOW); L.execute('NAME = "Jun"; LEVEL = 52; GEAR = { [6] = 10001 }'); L.execute(MAPS); get = L.eval
+    L.execute('''C_Spell, BONUS, READS = {}, "old", 0
+function GetNumSpellTabs() return 1 end
+function GetSpellTabInfo() return "Demonology", nil, 0, 200 end
+function GetSpellBookItemInfo(i) return "SPELL", 1000 + i end
+function GetSpellDescription(id) PROF = PROF + 0.4; READS = READS + 1; return "Causes " .. BONUS .. " damage." end
+function GetSpellInfo(id) return "Spell", nil, nil, 1500 end
+function GetSpellPowerCost() return { { cost = 10, type = 0 } } end
+function tips(w) local n = 0; for k, e in pairs(GearSnapshotDB.tips or {}) do if type(e) == "table" and e.d and e.d:find(w, 1, true) then n = n + 1 end end return n end
+function onlyTips(k) most = 0; for i = 1, k do local p = PROF; runFrame(); most = math.max(most, PROF - p) end end''')
+    L.execute(src); L.execute('GearSnapshotDB = { maps = { build = "71619" } }; login(); for i = 1, 3 do if #frames == 0 then local t = timers; timers = {}; for _, fn in ipairs(t) do pcall(fn) end end end onlyTips(8)')
+    check('the spellbook too: never over 8 ms a step', bool(get('most <= 8')), True)
+    check('... and it is still at it, nothing half read saved', (bool(get('READS > 5 and READS < 190')), get('tips("Causes")')), (True, 0))
+    L.execute('BONUS = "new"; GEAR[6] = 10002; handler(nil, "PLAYER_EQUIPMENT_CHANGED"); local t = timers; timers = {}; for _, fn in ipairs(t) do pcall(fn) end; READS = 0; for i = 1, 6 do runTimers() end')
+    check('other gear halfway: all 200 with the new numbers', (get('tips("new")'), get('tips("old")')), (200, 0))
+    check('... read once: the old read stopped', get('READS'), 200)
+    return fails
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'public', 'downloads', 'GearSnapshot.zip')
     z = zipfile.ZipFile(path)
@@ -599,6 +654,7 @@ def main():
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 22): fails += run_hands(src)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 23): fails += run_trainer(src)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 24): fails += run_loot(src)
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 26): fails += run_steps(src)
     if fails:
         print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
         for f in fails: print('  - ' + f)

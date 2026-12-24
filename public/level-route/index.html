@@ -51,9 +51,26 @@ a { color: var(--accent); }
 .dt { width: 100%; border-collapse: collapse; font-size: 13px; }
 .dt th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 2px 8px 4px 0; }
 .dt td { border-top: 1px solid var(--line); padding: 4px 8px 4px 0; vertical-align: middle; }
-.dt td:first-child { font-weight: 600; }
+.dt td:first-child, .dt td.dsel + td { font-weight: 600; }
+.dt td { vertical-align: top; padding-top: 6px; padding-bottom: 6px; }
+.dt .dsel { width: 26px; padding-right: 6px; }
+.dt .dsel input { appearance: none; -webkit-appearance: none; display: block; position: relative; box-sizing: border-box; width: 16px; height: 16px; margin: 1px 0 0; border: 1.5px solid var(--line2); border-radius: 4px; background: var(--panel); cursor: pointer; }
+.dt .dsel input:hover { border-color: var(--accent); } .dt .dsel input:checked { background: var(--accent); border-color: var(--accent); }
+.dt .dsel input:checked::before { content: ""; position: absolute; left: 4px; top: 1px; width: 3px; height: 7px; border: solid #1a120a; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dt .dsel input::after { content: ""; position: absolute; inset: -15px; }   /* (a finger-sized area to tap) */
+.dt .dlv { text-align: right; padding-right: 28px; font-variant-numeric: tabular-nums; }
+.dt .go { margin: -3px 0; }
+.dt .doff td, .dt .doff .dgl { color: var(--muted); } .dt .doff td.dsel + td { font-weight: 400; }
 .dt .ok { color: var(--good); font-weight: 600; }
-@media (max-width: 700px) { .dt .opt { display: none; } }
+/* phone: a row in lines (box, name, level; the upgrades; the stop) instead of narrow columns */
+@media (max-width: 700px) {
+  .dt, .dt tbody { display: block; } .dt .opt, .dt tr:first-child { display: none; }
+  .dt tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; row-gap: 6px; min-height: 45px; box-sizing: border-box; padding: 12px 0; border-top: 1px solid var(--line); }
+  .dt td, .dt tr:hover td { border: 0; padding: 0; background: none; } .dt td.dsel + td { display: contents; } .dt td.dsel + td > a { justify-self: start; font-weight: 600; }
+  .dt .doff td.dsel + td > a { font-weight: 400; } .dt .bgl { grid-row: 2; grid-column: 2 / -1; margin: 0; }
+  .dt .dlv { grid-row: 1; grid-column: 3; padding: 0 0 0 10px; color: var(--muted); } .dt .dlv:not(:empty)::before { content: "level "; }
+  .dt .drd { grid-row: 3; grid-column: 2 / -1; } .dt .drd:empty { display: none; } .dt tr:not(.doff) .drd:has(.go)::before { content: "Quests ready at"; color: var(--muted); margin-right: 8px; } .dt .go { margin: 0; } .dt .doff .drd { grid-row: 2; }
+}
 /* chapters */
 .band { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; align-items: start; margin-top: 4px; }
 .band > span { font-size: 12px; color: var(--muted); padding-top: 4px; }
@@ -1926,7 +1943,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (ONEOF[q].some(function (n) { return logQ.has(n) || doneQ.has(n) || (QA.q[n][11] || []).some(function (o) { return o !== q && doneQ.has(o); }); })) doneQ.add(q); });
     R.steps.forEach(function (s) { var q = s.q, t = q && BREAD[q]; if (!t || s.t !== 'accept' || doneQ.has(q) || logQ.has(q)) return; if (logQ.has(t) || doneQ.has(t)) doneQ.add(q); });
   }
-  function lrSync(g, same) { var ch = lrHanded(g), ok = lrSync0(g, same); if (ch && !ok && R && snap) applyQuests(); return ok; }
+  // the dungeons you left out in the Guide (0.3.167 site.dun: "off", or names): taken over when you changed them there
+  // (a new character with nothing done yet too)
+  function lrDun(g, same) {
+    if (!g || !R || !snap || g.route !== R.id || !same || typeof g.dun !== 'string' || g.dun === (ls.get('lr.gdun') || '')) return false;
+    if (g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0) return false;
+    ls.set('lr.gdun', g.dun); dunOn = g.dun !== 'off';
+    if (dunOn) { dunO = {}; g.dun.split(',').forEach(function (d) { if (d) dunO[d] = 1; }); }
+    dunSave(); return true;
+  }
+  function lrSync(g, same) { var ch = lrHanded(g), dn = lrDun(g, same), ok = lrSync0(g, same); ch = ch || dn; if (ch && !ok && R && snap) applyQuests(); return ok; }
   function gSkip() { var o = null; try { o = R && JSON.parse(ls.get('lr.gskip.' + R.id) || 'null'); } catch (e) {} return o && o.q ? o : { q: [], l: [] }; }
   function lrSync0(g, same) {
     if (!g || !R || !snap || !g.done || g.route !== R.id || !same) return false;
@@ -2102,8 +2128,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // works out where I am and does the dungeon stuff"): dungeon runs, dungeon quests and quests that need them.
   // Chain steps you skipped (mid-leveling): a quest whose pre-quest is behind you and not done can't be taken, so it
   // and what needs it are left out until you do the pre-quest (Your start lists them).
-  var dunOn = ls.get('lr.dun') !== '0', DH = new Set(), LOCK = {}, LOCKS = new Set(), LKST = {}, LKGREW = {};
-  var hidden = function (s) { return (!dunOn && (s.in || (s.q && DH.has(s.q)))) || s.q && ABH.has(s.q) || LOCKS.has(s); };
+  var dunOn = ls.get('lr.dun') !== '0', DH = new Set(), DQ = new Set(), LOCK = {}, LOCKS = new Set(), LKST = {}, LKGREW = {};
+  // ... and one dungeon at a time (23 Dec, as the jj Guide's Settings, Dungeons): off by name, a dungeon in wings by its
+  // own name. dunX: a line of a dungeon that is off; DH: the quests that go with it
+  var DUNW = { 'Scarlet Monastery': 1, 'Dire Maul': 1, 'Stratholme': 1 }, dunO = {};
+  (ls.get('lr.dunOut') || '').split(',').forEach(function (d) { if (d) dunO[d] = 1; });
+  var dunName = function (d) { var m = /^(.+?): /.exec(d || ''); return m && DUNW[m[1]] ? m[1] : d || ''; };
+  var dunX = function (s) { return !!(s.in || s.dq) && (!dunOn || !!dunO[dunName(s.dq || s.dun)]); };
+  var dunGone = function (s) { return dunX(s) || !!(s.q && DH.has(s.q)); };
+  var dunSig = function () { return dunOn ? Object.keys(dunO).sort().join(',') : 'off'; };
+  function dunSave() { ls.set('lr.dun', dunOn ? '1' : '0'); ls.set('lr.dunOut', Object.keys(dunO).sort().join(',')); }
+  var hidden = function (s) { return dunGone(s) || s.q && ABH.has(s.q) || LOCKS.has(s); };
   var setLock = function (lk) { LOCK = lk; LOCKS = new Set(); Object.keys(lk).forEach(function (q) { (LKST[q] || []).forEach(function (s) { LOCKS.add(s); }); }); };
   var cumXP = function (lv) { var l = Math.min(60, Math.floor(lv || 1)), x = 0; for (var k = 1; k < l; k++) x += XPL[k]; return x + (l < 60 ? (lv - l) * XPL[l] : 0); };
   var lvOf = function (x) { var l = 1; while (l < 60 && x >= XPL[l]) { x -= XPL[l]; l++; } return l < 60 ? l + x / XPL[l] : 60; };
@@ -2142,9 +2177,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function abToggle(q) { var l = abList(), x = l.indexOf(q); if (x >= 0) l.splice(x, 1); else l.push(q); abSet(l); render(); }
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-abq]'); if (!a) return; e.preventDefault(); e.stopPropagation(); abToggle(+a.dataset.abq); }, true);
   function applyHide() {
-    DH = new Set(); ABH = new Set();
+    DH = new Set(); DQ = new Set(); ABH = new Set();
     var inR = {};
-    R.steps.forEach(function (s) { if (s._lv0 == null) s._lv0 = s.lv; s.lv = s._lv0; if (s.q) inR[s.q] = 1; if (s.q && (s.in || s.dq)) DH.add(s.q); });
+    R.steps.forEach(function (s) { if (s._lv0 == null) s._lv0 = s.lv; s.lv = s._lv0; if (s.q) inR[s.q] = 1; if (s.q && (s.in || s.dq)) { DQ.add(s.q); if (dunX(s)) DH.add(s.q); } });
     abList().concat(gSkip().q).forEach(function (q) { if (!logQ.has(q) && !doneQ.has(q) && !(QA && QA.q[q] && QA.q[q][21] & 16)) ABH.add(q); });   // (and pickups skipped in the addon)
     repHide();   // (a repeatable one handed in leaves no trace in your file)
     for (var mo = ABH.size > 0; mo;) { mo = false;
@@ -2152,10 +2187,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var no = function (x) { return ABH.has(x) || !inR[x] && !doneQ.has(x) && !logQ.has(x); };
         if (p[0].some(function (x) { return ABH.has(x); }) || (p[1].length && p[1].some(function (x) { return ABH.has(x); }) && p[1].every(no))) { ABH.add(q); mo = true; } }); }
     // quests that need a left-out one (Questie pre-quests), until nothing changes
-    for (var more = true; more;) {
+    for (var more = DH.size > 0; more;) {
       more = false;
       Object.keys(inR).forEach(function (k) {
-        var q = +k, p = (M.quests[q] || [])[9]; if (!p || DH.has(q)) return;
+        var q = +k, p = (M.quests[q] || [])[9]; if (!p || DH.has(q) || logQ.has(q) || doneQ.has(q)) return;
         var no = function (x) { return DH.has(x) || !inR[x] && !doneQ.has(x) && !logQ.has(x); };
         if (p[0].some(function (x) { return DH.has(x); }) || (p[1].length && p[1].some(function (x) { return DH.has(x); }) && p[1].every(no))) { DH.add(q); more = true; }
       });
@@ -2165,7 +2200,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // levels without the dungeon XP: each step's level less the quest XP left out before it. The files count a random-drop quest's XP times
     // its chance; one you do have adds the rest (23 Dec)
     var lost = 0;
-    R.steps.forEach(function (s) { if (lost) s.lv = Math.round(lvOf(Math.max(0, cumXP(s._lv0) - lost)) * 100) / 100; if (s.t === 'turnin') lost += !dunOn && hidden(s) ? (s.xp || 0) * (s.rd && s.rd[1] ? s.rd[1] / 100 : 1) : rdLoss(s); });
+    R.steps.forEach(function (s) { if (lost) s.lv = Math.round(lvOf(Math.max(0, cumXP(s._lv0) - lost)) * 100) / 100; if (s.t === 'turnin') lost += dunGone(s) ? (s.xp || 0) * (s.rd && s.rd[1] ? s.rd[1] / 100 : 1) : rdLoss(s); });
   }
   // pre-quests: on the route behind you (before here) and not done. Only those: a pre-quest the route never has is
   // left to the game.
@@ -2252,10 +2287,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (!a) return;
       // from where the route does the rest of the chain: its first step after the pickup (fixed, so the answer doesn't
       // change as you move), else from where you are
-      var b = null; for (var i = R.steps.indexOf(a) + 1; i < R.n0 && !b; i++) { var s = R.steps[i]; if (s.w && s.q && roots[p].indexOf(s.q) >= 0 && s !== a && !(s.t === 'accept' && s.q === +p) && !(!dunOn && (s.in || DH.has(s.q)))) b = s; }
+      var b = null; for (var i = R.steps.indexOf(a) + 1; i < R.n0 && !b; i++) { var s = R.steps[i]; if (s.w && s.q && roots[p].indexOf(s.q) >= 0 && s !== a && !(s.t === 'accept' && s.q === +p) && !dunGone(s)) b = s; }
       var o0 = b || h0;
       try { secs = T.route(pt(o0), pt(a), o).secs + T.route(pt(a), pt(o0), o).secs; } catch (e) { return; }
-      var dsec = 0; for (var di = 0; di < R.n0; di++) { var ds = R.steps[di]; if (ds.q && roots[p].indexOf(ds.q) >= 0 && !doneQ.has(ds.q) && !(!dunOn && (ds.in || DH.has(ds.q)))) dsec += stepSecs(di); }
+      var dsec = 0; for (var di = 0; di < R.n0; di++) { var ds = R.steps[di]; if (ds.q && roots[p].indexOf(ds.q) >= 0 && !doneQ.has(ds.q) && !dunGone(ds)) dsec += stepSecs(di); }
       out[p] = { secs: Math.max(60, secs + dsec), rate: PACE0, up: !!(upMine && roots[p].some(function (q) { return upMine.byId[q]; })) };
     });
     return out;
@@ -2313,7 +2348,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // where each log objective was drawn (LOGAT.m) stays while you play on; per whole state (ticks, skipped parts,
     // left-out quests, dungeon switch, game file) it is remembered, so going back to a state you were in (Back, Undo,
     // Go back first, a switch flipped back) or reloading the page draws them where they were then (CI 2 Dec)
-    var lgCtx = (dunOn ? 1 : 0) + '|' + Array.from(ABH).sort().join(',') + '|', lgCh = false, lgL = [];
+    var lgCtx = (dunSig() || 1) + '|' + Array.from(ABH).sort().join(',') + '|', lgCh = false, lgL = [];
     logQ.forEach(function (v, q) { lgL.push(q + (v.ready ? 'r' : '')); });
     var lgSig = (function (t) { var h = 5381; for (var c = 0; c < t.length; c++) h = (h * 33 + t.charCodeAt(c)) | 0; return 's' + h + ':' + t.length; })(
       JSON.stringify(ticks) + '|' + (ls.get('lr.skip') || '') + '|' + (ls.get('lr.logoff') || '') + '|' + lgCtx + (snap ? snap.name + ':' + snap.level + ':' + snap.xp : '') + '|' + lgL.sort().join(','));
@@ -2879,7 +2914,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       c.stops.forEach(function (s) { if (s.loc && s.loc.um != null && c.zones.indexOf(s.loc.um) < 0) c.zones.push(s.loc.um); });
       s0title(c);
     });
-    chaps.forEach(function (c, k) { var nx = chaps[k + 1]; c.lv2 = nx ? nx.lv1 : (R.steps[R.steps.length - 1].lv || 60); });
+    chaps.forEach(function (c, k) { var nx = chaps[k + 1]; c.lv2 = nx ? nx.lv1 : (R.steps[R.n0 - 1].lv || 60); });   // (the route's own last line, not one added from your log)
   }
   // the NPC you talk to for a line: [card key, name] (quests from an item have none)
   function rowNpc(r) {
@@ -2931,9 +2966,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       [r.s].concat((r.more || []).map(function (m) { return m.s; })).forEach(function (s) {
         if (s.t === 'accept') acc[s.q] = { r: r, in: s.in };
         if (!s.in || !s.dun) return;
-        var d = by[s.dun] || (by[s.dun] = { name: s.dun, qs: [], all: [], first: r, w: s.w, dr: s.dr, lv: s.lv, xp: 0 });
+        var d = by[s.dun] || (by[s.dun] = { name: s.dun, qs: [], all: [], first: r, w: s.w, dr: s.dr, lv: s.lv, l0: s._lv0 != null ? s._lv0 : s.lv });
         if (s.q && d.all.indexOf(s.q) < 0) d.all.push(s.q);
-        if (s.t === 'turnin') d.xp += s.xp || 0;
         if ((s.t === 'do' || s.t === 'turnin') && acc[s.q] && !acc[s.q].in && d.qs.indexOf(s.q) < 0) d.qs.push(s.q);
       });
     });
@@ -2956,7 +2990,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // 10 quests are (median) 2 above grey, to the last before they turn red (more than 3 above you). Done quests past
   // that (a few high quests done with friends) don't move you ahead, and out-levelled stretches are skipped (24 Nov).
   // (step numbers of the route itself, not lines on screen: lines come and go as quests are left out)
-  var vis0 = function (s) { return !(!dunOn && (s.in || (s.q && DH.has(s.q))) || s.q && ABH.has(s.q)); };
+  var vis0 = function (s) { return !(dunGone(s) || s.q && ABH.has(s.q)); };
   function levelWindow(L) {
     var tk = [], lo = 0, hi = R.n0, g = greyAt(L);
     for (var i = 0; i < R.n0; i++) { var s = R.steps[i]; if (s.t === 'turnin' && M.quests[s.q] && vis0(s)) tk.push(i); }
@@ -3092,6 +3126,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if ((gr.i >= SYNC.at || (gr.more || []).some(function (m) { return m.i === SYNC.at; })) && gr.i < R.n0 && (gr.k === 'step' && gr.s.t !== 'note' && !rdRow(gr) || gr.k === 'fp') && !isDone(gr)) { here = ga; break; } }
     hereStop = null;
     for (var i = 0; i < stops.length && !hereStop; i++) if (stops[i].rows.some(function (r) { return r.n >= here; })) hereStop = stops[i];
+    // the route's end is behind you (you did its last lines before others): where you are is then the first line you can do
+    // in the last part that has any, never "no next step" (24 Dec, Orc Warlock 59 from the route before: 70 hand-ins left)
+    if (!hereStop && L) {
+      var gE = greyAt(L), has = function (q) { return doneQ.has(q) || logQ.has(q); }, can = function (s) {
+        var q = s.q, m = M.quests[q]; if (!q || !m || s.t === 'note' || rdOff(s) || doneQ.has(q) || (m[1] || 0) <= gE) return false;
+        if (logQ.has(q)) return true; var p = m[9] || [[], []];
+        return L < 60 && s.t === 'accept' && (m[2] || 0) <= L && p[0].every(has) && (!p[1].length || p[1].some(has)); },
+        lft = function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(can); };
+      for (var ce = chaps.length - 1; ce >= 0 && !hereStop; ce--) hereStop = chaps[ce].stops.find(function (st) { return st.rows.some(lft); }) || null;
+      if (hereStop) here = hereStop.rows.find(lft).n;
+    }
     catchUp(L, win);
   }
   // ---- catch-up first (24 Nov, Jun: "I haven't done Uldaman, and my upgrades are behind me"). A part behind you comes
@@ -3814,7 +3859,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // next one is; CI 12 Dec, Troll Mage 30 The Sacred Flame, Human Rogue 14 Cave Mushrooms. Asked again on newer files,
     // a skipped part, a left-out quest or the dungeon switch. Saved from the last pass of a redraw only, holdSave)
     var lgS = []; logQ.forEach(function (v, q) { lgS.push(q + (v.ready ? 'r' : '')); });
-    var mk = [R.id, wh.cont, Math.round(wh.wx), Math.round(wh.wy), snap.t || 0, snap.done ? snap.done.length : 0, lgS.sort().join(','), ls.get('lr.skip') || '', ls.get('lr.logoff') || '', dunOn ? 1 : 0].join(':');
+    var mk = [R.id, wh.cont, Math.round(wh.wx), Math.round(wh.wy), snap.t || 0, snap.done ? snap.done.length : 0, lgS.sort().join(','), ls.get('lr.skip') || '', ls.get('lr.logoff') || '', dunSig() || 1].join(':');
     var fin = function (fresh) {
       var ans = HFANS && HFANS.k === mk ? HFANS.a : {}, out = [];
       // (by the stop's first route line: its gi moves when a tick takes a stop out before it, Undead Priest 30 Test of Strength)
@@ -4120,8 +4165,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var AB1 = '<b class="ys-ab">Abandon it</b> · in your log, ';
     var rxp = function (q) { var x = 0; R.steps.forEach(function (s) { if (s.q === q && s.t === 'turnin' && s.xp) x = s.xp; }); return x; };
     nr.forEach(function (q) {
-      var g = LOGST[q] || (LOGST[q] = {}), dq = DH.has(q) || !!(QA && QA.q[q] && QA.q[q][21] & 4);
-      if (!dunOn && dq) return gYou.push(row(nm(q), 'Dungeons are off'));
+      var g = LOGST[q] || (LOGST[q] = {}), dq = DQ.has(q) || DH.has(q) || !!(QA && QA.q[q] && QA.q[q][21] & 4);
+      if (DH.has(q) || !dunOn && dq) return gYou.push(row(nm(q), dunOn ? 'Its dungeon is off' : 'Dungeons are off'));
       if (g.st === 'on') { var lr0 = lgRow(q), t = rows.find(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q && s.lg && s.t === 'turnin'; }); });
         var tx = t && stepsOf(t).find(function (s) { return s.q === q && s.t === 'turnin'; });
         return gOn.push(row(nm(q), (tx && tx.xp ? '+' + kxp(tx.xp) + ' xp' : 'On your route') + lgBtn(q, 1), lr0)); }
@@ -4217,18 +4262,35 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
 
   function drawDuns() {
     if (!dunOn) { $('dunSec').classList.remove('hidden'); $('dunSum').textContent = 'off'; $('duns').innerHTML = '<p class="muted">Dungeons are off. Turn them on above to add them back.</p>'; return; }
-    if (!duns.length) { $('dunSec').classList.add('hidden'); return; }
+    // (the ones you left out keep their row, in the route's place, so you can turn them on again; a dungeon in wings is one)
+    var offs = {};
+    if (Object.keys(dunO).length) R.steps.forEach(function (s, i) { if (!s.in && !s.dq || !dunX(s) || i >= R.n0) return;
+      var k = dunName(s.dq || s.dun), d = offs[k] || (offs[k] = { name: k, off: 1, at: i, all: [], todo: 0 });
+      if (s.in && !d.run) { d.run = 1; d.at = i; d.l0 = s._lv0; var e = s.dr ? { um: s.dr[0] } : worldToZone(s.w); d.where = e ? umName(e.um) : ''; }
+      if (s.q && d.all.indexOf(s.q) < 0) { d.all.push(s.q); if (!doneQ.has(s.q)) d.todo++; } });
+    offs = Object.keys(offs).map(function (k) { return offs[k]; }).filter(function (d) { return d.run && (d.todo || !d.all.length); });
+    // (its quests and their XP, counted as in the Guide's Settings > Dungeons: every quest that needs the dungeon, the ones you hand in outside too)
+    var cnt = {}; R.steps.forEach(function (s, i) { var k = s.dq || s.in && s.dun; if (!s.q || !k || i >= R.n0) return;
+      (dunX(s) ? [dunName(k)] : dunGone(s) ? [] : [k]).forEach(function (k) { var c = cnt[k] || (cnt[k] = { q: {}, n: 0, xp: 0 });
+        if (!c.q[s.q]) { c.q[s.q] = 1; c.n++; } if (s.t === 'turnin') c.xp += s.xp || 0; }); });
+    duns.concat(offs).forEach(function (d) { var c = cnt[d.name] || {}; d.nq = c.n || 0; d.xp = c.xp || 0; });
+    if (!duns.length && !offs.length) { $('dunSec').classList.add('hidden'); return; }
     $('dunSec').classList.remove('hidden');
     var nd = duns.filter(function (d) { return d.done; }).length, left = duns.filter(function (d) { return !d.done; });
-    var Lv = myLevel(), dnx = pick && pick.dun || left.find(function (d) { return d.all.length && (!Lv || (d.lv || 0) >= Lv - 5); }) || left[0];   // the catch-up one, or the first whose quests still give full XP
-    $('dunSum').textContent = left.length + ' to go' + (nd ? ' · ' + nd + ' done' : '') + (dnx ? ' · next: ' + dnx.name : '');
-    $('duns').innerHTML = '<table class="dt"><tr><th>Dungeon</th><th class="opt">Door</th><th>You will be</th><th class="opt">Quests</th><th>All quests ready at</th></tr>' + left.map(function (d, k) {
+    var Lv = myLevel(), dnx = pick && pick.dun || left.find(function (d) { return d.nq && (!Lv || (d.lv || 0) >= Lv - 5); }) || left[0];   // the catch-up one, or the first whose quests still give full XP
+    $('dunSum').textContent = left.length + ' to go' + (nd ? ' · ' + nd + ' done' : '') + (offs.length ? ' · ' + offs.length + ' off' : '') + (dnx ? ' · next: ' + dnx.name : '');
+    var qn = function (d) { return d.nq ? d.nq + (d.nq === 1 ? ' quest' : ' quests') + (d.xp ? ', ' + d.xp.toLocaleString() + ' XP' : '') : 'No quests, run it for Legacy'; };
+    var nm = function (d) { return '<a class="dgl" href="' + DGURL + '#' + dgSlug(d.name) + '" title="Map, bosses, drops and quests">' + esc(d.name) + '</a>'; };
+    var box = function (d) { var n = dunName(d.name); return '<td class="dsel"><input type="checkbox" data-dun="' + esc(n) + '"' + (d.off ? '' : ' checked') + ' aria-label="' + esc(n) + ' on your route" title="' + esc(d.off ? 'Put ' + n + ' back on your route' : 'Leave ' + n + ' and its quests out') + '"></td>'; };
+    var L = left.slice(); offs.forEach(function (d) { var k = L.findIndex(function (x) { return (x.off ? x.at : x.first.i) > d.at; }); L.splice(k < 0 ? L.length : k, 0, d); });
+    $('duns').innerHTML = '<table class="dt"><tr><th class="dsel"></th><th>Dungeon</th><th class="opt">Door</th><th class="dlv" title="About the level you will be there">Level</th><th class="opt">Quests</th><th>All quests ready at</th></tr>' + L.map(function (d) {
+      if (d.off) return '<tr class="doff">' + box(d) + '<td>' + nm(d) + '</td><td class="opt">' + esc(d.where) + '</td><td class="dlv">' + (d.l0 ? Math.floor(d.l0) : '') + '</td><td class="opt">' + (d.nq ? qn(d) : 'No quests') + '</td><td class="drd">Off your route</td></tr>';
       var r = d.ready;
       var g = bossGear(d.name);
-      return '<tr><td><a class="dgl" href="' + DGURL + '#' + dgSlug(d.name) + '" title="Map, bosses, drops and quests">' + esc(d.name) + '</a>' + (g ? '<small class="bgl"><span class="muted">Upgrades: </span>' + g + '</small>' : '') + '</td><td class="opt">' + esc(d.where) + '</td><td>about ' + (d.lv ? d.lv.toFixed(1) : '?') + '</td><td class="opt">' +
-        (d.all.length ? d.all.length + (d.all.length === 1 ? ' quest' : ' quests') : 'No quests, run it for Legacy') + (d.xp ? ', ' + d.xp.toLocaleString() + ' xp' : '') + farOf(d.name) + '</td><td>' +
-        (d.done ? '<span class="ok">✓ done</span>' : r ? '<button class="go ok" data-go="' + r.gi + '" type="button" title="' + esc(stTip(r)) + '">' + stRef(r) + ' →</button>'
-          : d.stop ? '<button class="go ok" data-go="' + d.stop.gi + '" type="button" title="Its quests start inside the dungeon (' + esc(d.stop.ch.name) + ')">' + stRef(d.stop) + ' →</button>' : '') + '</td></tr>';
+      return '<tr>' + box(d) + '<td>' + nm(d) + (g ? '<small class="bgl"><span class="muted">Upgrades: </span>' + g + '</small>' : '') + '</td><td class="opt">' + esc(d.where) + '</td><td class="dlv">' + (d.l0 ? Math.floor(d.l0) : '') + '</td><td class="opt">' +
+        qn(d) + farOf(d.name) + '</td><td class="drd">' +
+        (d.done ? '<span class="ok">✓ done</span>' : r ? '<button class="go ok" data-go="' + r.gi + '" type="button" title="' + esc(stTip(r)) + '">' + stRef(r) + '&nbsp;→</button>'
+          : d.stop ? '<button class="go ok" data-go="' + d.stop.gi + '" type="button" title="Its quests start inside the dungeon (' + esc(d.stop.ch.name) + ')">' + stRef(d.stop) + '&nbsp;→</button>' : '') + '</td></tr>';
     }).join('') + '</table>';
   }
 
@@ -5395,6 +5457,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var p = e.target.closest('.pin'); if (p) select(+p.dataset.st, true);
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && worldOn) closeWorld(); });
+  $('duns').addEventListener('change', function (e) { var b = e.target.closest('[data-dun]'); if (!b) return;
+    if (b.checked) delete dunO[b.dataset.dun]; else dunO[b.dataset.dun] = 1;
+    dunSave(); jumped = false; sel = null; render(); if (hereStop) select(hereStop.gi, false);
+    var n = Array.prototype.find.call($('duns').querySelectorAll('[data-dun]'), function (x) { return x.dataset.dun === b.dataset.dun; }); if (n) n.focus({ preventScroll: true }); });
   $('duns').addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) goStop(+b.dataset.go); });
   $('startBody').addEventListener('click', function (e) {
     var t = e.target.closest('[data-ys]');
@@ -5490,9 +5556,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var nm = {}; hits = hits.filter(function (h) { var k = h.n + '|' + h.lv; if (nm[k]) return false; nm[k] = 1; return true; });
     if (!hits.length) { out.innerHTML = '<div class="qr"><span class="tx">No quest with that name' + (QA ? '' : ' in the guide') + '.</span></div>'; return; }
     out.innerHTML = hits.slice(0, 8).map(function (h) {
-      var id = h.id, a = at[id], d = doneQ.has(id), lq = logQ.get(id), lk = LOCK[id], dh = !dunOn && DH.has(id);
+      var id = h.id, a = at[id], d = doneQ.has(id), lq = logQ.get(id), lk = LOCK[id], dh = DH.has(id);
       var tag = d ? '<span class="tg done">Done</span>' : lq ? '<span class="tg done">' + (lq.ready ? 'Ready to turn in' : 'In your log') + '</span>' : a ? '<span class="tg route">On your route</span>'
-        : lk ? '<span class="tg skip">Needs ' + esc(qaName(lk)) + ' first</span>' : dh ? '<span class="tg skip">Dungeons off</span>' : '<span class="tg skip">Not on your route</span>';
+        : lk ? '<span class="tg skip">Needs ' + esc(qaName(lk)) + ' first</span>' : dh ? '<span class="tg skip">' + (dunOn ? 'Its dungeon is off' : 'Dungeons off') + '</span>' : '<span class="tg skip">Not on your route</span>';
       var sr = a && stRef(a.st, true), lw = !a && lq && !d ? logWhere(id) : null;
       var tx = a ? sr + ' <span class="pz">· ' + [sr.indexOf(esc(a.st.ch.name)) < 0 ? esc(a.st.ch.name) : '', a.st.lv ? 'about level ' + fl(a.st.lv) : ''].filter(Boolean).join(' · ') + '</span>' : lk || dh || d ? '' : esc(whyNot(id));
       if (lw && lw.st) a = { st: lw.st };
@@ -5659,7 +5725,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     });
   }
   $('optSw').onchange = function () { optOn = this.checked; ls.set('lr.opt', optOn ? '1' : '0'); loadRoute(true); };
-  $('dunSw').onchange = function () { dunOn = this.checked; ls.set('lr.dun', dunOn ? '1' : '0'); jumped = false; sel = null; render(); if (hereStop) goStop(hereStop.gi); };
+  $('dunSw').onchange = function () { dunOn = this.checked; dunSave(); jumped = false; sel = null; render(); if (hereStop) goStop(hereStop.gi); };
   (function () { var e = document.createElement('style'); e.textContent = window.DGMAP_CSS || ''; document.head.appendChild(e); })();
   fileInput('questieFile', loadQuestie);
   fileInput('snapFile', loadSnap);

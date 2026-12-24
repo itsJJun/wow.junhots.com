@@ -99,6 +99,17 @@ def gear_db():
     return json.loads(gzip.decompress(open(os.path.join(PUB, 'data', gb), 'rb').read()))
 
 
+_SH = {}
+
+
+def boss_chance(i, boss):
+    """How often this boss drops it, in %, as its item page says; 100 where nobody has counted."""
+    n = '%02d' % (i % 100)
+    if n not in _SH: _SH[n] = json.load(open(os.path.join(PUB, 'item/data/i%s.json' % n)))
+    c = [r[7] for r in ((_SH[n].get(str(i)) or {}).get('src') or {}).get('d') or [] if r[1] == boss and r[7]]
+    return c[0] if c else 100
+
+
 def item_ways(GDB, g, pl):
     """One item's ways to get it, as g.json writes them (pl: place name -> its index in the place list)."""
     ss = []
@@ -112,7 +123,11 @@ def item_ways(GDB, g, pl):
             place = w[0] if w else (d[0] if d else GDB['zones'].get(str(sr['z']), ''))
             place = {"The Temple of Atal'Hakkar": 'Sunken Temple'}.get(place, place)   # the name its own page has
             lv = (w[1] if w and w[1] else d[1] if d else 0)
-            ss.append(['d' if t == 'd' else 't', lv, DSIDE.get(sr['z'], 0), 0, sr.get('npc') or '', pl(place), sr['z']])
+            # (a piece that binds when worn with a boss of its own, Lightforge Gauntlets of Timmy the Cruel, is that boss's drop: it read "Any
+            #  monster", 24 Dec; what any monster drops is no boss's, whichever kind the gear file says, and so is what the boss has as rarely as
+            #  they do: Spellshock Leggings, 0.02% from Antu'sul and 13 others)
+            any_ = sr.get('npc') in (None, '', 'Trash Drops') or t == 'b' and boss_chance(g['i'], sr['npc']) < 1
+            ss.append(['t' if any_ else 'd', lv, DSIDE.get(sr['z'], 0), 0, sr.get('npc') or '', pl(place), sr['z']])
         elif t == 'c':
             ss.append(['c', craft_lv(sr.get('sk')), 0, 0, sr['p'], sr.get('sk') or 0, 1 if sr.get('bop') else 0])
         elif t == 'b':
