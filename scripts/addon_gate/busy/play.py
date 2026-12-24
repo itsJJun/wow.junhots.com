@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The busy moments with all jj addons on (board, 23 Dec; built by the jj Pets thread): play.py SET_DIR WxH OUT.json
+"""The busy moments with all jj addons on (board, 23 Dec; built by the jj Pets thread): play.py SET_DIR WxH[@1.3] OUT.json
 
 WALK=busy (default)     level 20 orc warlock, five quests, nothing saved, tailoring and enchanting (moments.py)
 WALK=orc, human         the first ten minutes of a new character (ten.py, ten.lua)
@@ -49,7 +49,8 @@ def day_before(argv):
 
 
 def main():
-    set_dir, (w, h), out_file = os.path.abspath(sys.argv[1]), map(int, sys.argv[2].split('x')), sys.argv[3]
+    size, _, big = sys.argv[2].partition('@')   # 1365x768@1.3 = with every jj window at 130% (kit 21's slider)
+    set_dir, (w, h), out_file = os.path.abspath(sys.argv[1]), map(int, size.split('x')), sys.argv[3]
     walk, save_to = os.environ.get('WALK', 'busy'), os.environ.get('YESTERDAY')
     who, level, module, more = WALKS[walk]
     pics, want = os.environ.get('SHOT'), os.environ.get('MOMENT', '').split()
@@ -75,6 +76,8 @@ def main():
     s.enter('SPELLS_CHANGED', 'SKILL_LINES_CHANGED', 'QUEST_LOG_UPDATE', 'BAG_UPDATE_DELAYED', 'ZONE_CHANGED_NEW_AREA', 'UPDATE_FACTION', 'PLAYER_TARGET_CHANGED')
     for a in ('Blizzard_PlayerSpells', 'Blizzard_Professions', 'Blizzard_ProfessionsBook', 'Blizzard_TrainerUI', 'Blizzard_AuctionHouseUI'):
         s.fire('ADDON_LOADED', a)
+    if big:
+        do(f'local K = GAME.G.JunhotsKit; if K and K.SetSize then K.SetSize({float(big)}) end')
     listed = s.lua.eval('function(GAME) return GAME.LIST() end')
     moments, told = [], [0]
 
