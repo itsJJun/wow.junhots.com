@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Item tooltips with every stat",
+    "text": "223 item pages left out something the item has: 157 weapons for casters and healers had no Spell Power or Healing line (Staff of Wild Beasts: +52 Spell Power), and 66 pieces, most from the new dungeons, had no slot, no armor or no \"Binds when picked up\".",
+    "link": "/item/260214/",
+    "linkText": "Open an item"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Rewards and a quartermaster the pages left out",
     "text": "13 quests of the new dungeons and Blackrock Depths left out rewards: Claws That Rend, Tusks that Gore gives one of three weapons, and Blackmaw Reclamation one of four rings. They stand on the quest pages now, and the items say which quest gives them. The 46 pieces of the Theramore Expeditionary Force name their seller, Bryanna Embreeze in The Barrens, with the price and the standing it needs.",
     "link": "/quest/92069/",
