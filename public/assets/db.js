@@ -198,6 +198,7 @@
 
   // ------------------------------------------------------------------ find box (any item / recipe by name)
   var INDEX = null, IDXP = null;
+  function itemRows() { return loadIndex().then(function (l) { if (!IBY) { IBY = {}; l.forEach(function (x) { IBY[x.id] = x; }); } return IBY; }); }
   function loadIndex() {
     if (IDXP) return IDXP;
     return (IDXP = fetch('/' + KIND + '/data/index.json').then(function (r) { return r.json(); }).then(function (d) {
@@ -431,19 +432,60 @@
           var J = judge(x, W, WORN, me);
           out[id] = J.no ? ['none'] : J.wear ? ['wear'] : J.two ? ['none'] : J.c ? [J.v || 'none', J.c.new, J.c.old, J.c.level || 0] : ['none'];
         });
-        return { me: me, v: out };
+        return setSteps(ids, W, WORN, me).then(function (st) {   // (st: id -> [how many more pieces, its gain in %, the set's name])
+          var sets = {}; ids.forEach(function (id) { if (st[id]) sets[id] = [st[id].left.length - 1, st[id].pct, st[id].name]; });
+          return { me: me, v: out, sets: sets };
+        });
       });
     });
   };
+  // the sets your Best gear takes whole at your level (WSBEST.steps), by the pieces you don't wear yet: { item id: the set }. Such a piece can
+  // lose on its own and win with the rest of its set, and jj Gear's tooltip says both (ns.SetCompare). Worked out once per game file, and only
+  // when one of these items is a piece of a set whose bonus counts for you: the list needs every item's row
+  function setSteps(ids, W, WORN, me) {
+    var S = GAME && WORN && W.sets && window.WSBEST && WSGEAR.sets(W.sets), skill = vWho(me).skill, none = Promise.resolve({});
+    if (!S) return none;
+    var setw = function (l) { return WSGEAR.setWorth(l, me.lv, { race: me.race, sets: W.sets, skill: skill, w: function (lv) { return WSGEAR.weights(W.W, me.cls, me.spec, lv); } }); };
+    if (!ids.some(function (id) { return S.setOf[id] != null && setw(S.ids(S.setOf[id])) > 0; })) return none;
+    var file = GAME, key = me.cls + me.spec + me.lv;
+    return GAME.stepP && GAME.stepK === key ? GAME.stepP : (GAME.stepK = key, GAME.stepP = Promise.all([gearData(), itemRows()]).then(function (r) {
+      var on = {}; Object.keys(WORN).forEach(function (k) { on[WORN[k].id] = 1; });
+      var has = function (id) { return !!(on[id] || file.have[id]); }, sc = {}, out = {};
+      Object.keys(WORN).forEach(function (k) { var w = WORN[k]; sc[k] = { w: w, sc: score(W, me, w.st, w.dps, w.sp, w.inv, +k === 17 ? 'off' : 'main', w.id) }; });
+      var rows = WSBEST.pick({ B: { cl: me.cls, sp: me.spec, lv: me.lv, fa: myFac() || 'H', src: 55 }, W: W, G: r[0], IBY: r[1], GAME: file, SETS: W.sets, has: has });
+      WSBEST.steps(rows, sc, { set: setw, sets: S, has: has });
+      (rows.sets || []).forEach(function (s) { s.places = r[0].p; if (s.up && s.left.length > 1) s.left.forEach(function (c) { out[c.x.id] = s; }); });
+      return out;
+    }).catch(function () { return {}; }));
+  }
+  // "With 2 more of Rotmender's Raiment" (jj Gear ns.StepWords)
+  function stepWords(s) { return 'With ' + (s.left.length - 1) + ' more of ' + s.name; }
+  // the pieces that go with this one: [{ x (item), at: where it comes from in a word or two }] (what you have already says so)
+  function stepRest(s, id) {
+    return s.left.filter(function (c) { return c.x.id !== id; }).map(function (c) {
+      var w = c.s || [], k = w[0], at = s.have[c.x.id] ? 'you have it' : k === 'd' ? w[4] : k === 't' ? s.places[w[5]] || '' : k === 'q' ? 'quest: ' + w[4] : k === 'v' || k === 'r' ? w[4] : k === 'c' ? w[4] : '';
+      return { x: c.x, at: at, pl: at !== 'you have it' && k === 'd' && s.places[w[5]] || '' };
+    });
+  }
   // an item you already have, on this character or (when it doesn't bind on pickup) on another one: { w, alt, who }
   function ownedHere(x) {
     var o = GAME && GAME.own && GAME.own[x.id];
     return o && window.WSGEAR && WSGEAR.ownedLabel && (!o.alt || (x.bd !== 1 && x.bd !== 4)) ? o : null;
   }
-  function upgradePanel(x, W, WORN) {
+  function upStep(x, r, then) { var me = GAME && r[0] && mySpec(r[0].W || {}); if (me && r[1]) setSteps([x.id], r[0], r[1], me).then(function (o) { if (o[x.id]) then(o[x.id]); }); }
+  // (bosses of one dungeon: the dungeon once, at the end)
+  function restHtml(l) {
+    var one = l.length > 1 && l[0].pl && l.every(function (o) { return o.pl === l[0].pl; }) ? l[0].pl : '';
+    return listAnd(l.map(function (o) {
+      var at = o.at + (o.pl && !one ? ', ' + o.pl : '');
+      return '<a class="q' + o.x.q + 't" href="' + iurl(o.x.id, o.x.sl) + '">' + esc(o.x.n) + '</a>' + (at ? ' (' + esc(at) + ')' : ''); })) + (one ? ', ' + esc(one) : '');
+  }
+  function listAnd(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]; }
+  function upgradePanel(x, W, WORN, step) {   // (step: its set, when your Best gear takes that whole)
     if (!SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return '';
     var me = mySpec(W.W || {});
     var head = '<span class="hd-k">Upgrade for you?</span>';
+    var whole = step ? '<p class="hd-verdict yes hd-step"><span class="hd-arrow">▲</span><span>' + esc(stepWords(step)) + ':</span> <b class="hd-upl">' + WSGEAR.fmtGain(step.pct) + '</b> over what you wear</p><p class="hd-sc hd-rest">It goes with ' + restHtml(stepRest(step, x.id)) + '</p>' : '';
     if (!me) return '<div class="hd-up">' + head + '<p class="hq-q">Load your game files, or pick your class on <a href="/">Home</a>, to see.</p></div>';
     var who = esc(me.name || CNAME[me.cid]) + ' <i>· ' + esc(me.spec.replace(/^./, function (c) { return c.toUpperCase(); })) + ' ' + CNAME[me.cid] + ' ' + (GAME ? me.lv : '') + '</i>';
     var no = function (t) { return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + t + '</p></div>'; };
@@ -459,11 +501,11 @@
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : J.mate && J.mate.over ? ' alone' : '') : 'an empty slot';
     // one hand against your two-hander: what the verdict hangs on comes first (the partner in your bags, or none: jj
     // Gear's words, designer 22 Dec)
-    var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>' + (J.mate.over ? ' in the ' + J.mate.over + ' hand' : '') + ':</span> ' : J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
+    var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>' + (J.mate.over ? ' in the ' + J.mate.over + ' hand' : '') + ':</span> ' : whole || J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
     var cap = function (t) { return pre ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
     var lab = J.lab, mine0 = ownedHere(x);
     var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && !J.mate.over && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
-    if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + pre +
+    if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p>' + whole + '<p class="hd-verdict yes">' + (whole ? '' : '<span class="hd-arrow">▲</span>') + pre +
       (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : lab === 'big upgrade' && vs.e ? '<b class="hd-upl">' + cap('Big upgrade') + '</b> over ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + (J.c.fx === 'old' || J.c.fx === 'both' ? ' <span class="hd-lv">(its effect not counted)</span>' : '') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + WSGEAR.scorePair(mine, vs.sc) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
     // (jj Gear's words: "About the same as your X" within 1% either way, "Worse than your X" from 1% under)
@@ -476,14 +518,14 @@
       var t = p == null ? (own ? 'The effect of ' + name + ' is not counted' : 'Effect not counted')
         : (own ? pre : 'Effect not counted. ' + pre + cap('By its stats alone, ')) + (p > 0 ? (WSGEAR.fmtGain(p) === 'big upgrade' ? (own && !pre ? 'Far' : 'far') + ' more than ' : Math.round(p) + '% more than ') : Math.min(99, Math.round(-p)) + '% less than ') + name + off;
       t = t.charAt(0).toUpperCase() + t.slice(1);
-      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">' + t + later + '</p></div>';
+      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p>' + whole + '<p class="hd-verdict no" title="' + tip + '">' + t + later + '</p></div>';
     }
     if (J.v === 'same') {   // (designer 22 Dec: no "(+0.0)" beside "about the same"; the exact gain is in the hover)
       tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + ': ' + (d === 0 ? 'the same score' : (d > 0 ? 'under 1% better does not count' : 'within 1% is about the same') +
         ' · ' + gap + (vs.sc > 0 ? ' (' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d / vs.sc * 100).toFixed(1) + '%)' : ''));
-      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">' + pre + cap('About the same as ') + name + later + '</p></div>';
+      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p>' + whole + '<p class="hd-verdict no" title="' + tip + '">' + pre + cap('About the same as ') + name + later + '</p></div>';
     }
-    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + pre + cap(J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (J.v === 'down' && vs.sc > 0 ? ' <i title="' + tip + '">(' + WSGEAR.fmtLoss(d / vs.sc * 100) + ')</i>' : d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';
+    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p>' + whole + '<p class="hd-verdict no">' + pre + cap(J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (J.v === 'down' && vs.sc > 0 ? ' <i title="' + tip + '">(' + WSGEAR.fmtLoss(d / vs.sc * 100) + ')</i>' : d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';
   }
 
   // ------------------------------------------------------------------ item page
@@ -711,7 +753,7 @@
     });
     // only the latest answer draws (5 Dec: an answer started before your game file loaded came back last and said "Fills an empty slot"
     // next to the staff you wear)
-    var upN = 0, up = function () { var n = ++upN; upData().then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
+    var upN = 0, up = function () { var n = ++upN; upData().then(function (r) { if (r[0] && n === upN) { document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); upStep(x, r, function (s) { if (n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1], s); }); } }); };
     up(); have(x);
     var refresh = function () { up(); have(x); };
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
@@ -1571,7 +1613,7 @@
         var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
         pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
       });
-      upData().then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
+      upData().then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); if (r[0] && ue && n === HPN) upStep(x, r, function (s) { if (n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1], s); }); });
       var he = el.querySelector('.hp-have');
       if (GAME && he) { var k = GAME.have[x.id] || 0, a = GAME.alts[x.id] || 0; if (k || a) he.innerHTML = '<p class="hd-have">' + TICK + (k ? 'You have <b>' + nf(k) + '</b>' : 'Your other characters have <b>' + nf(a) + '</b>') + '</p>'; }
     }).catch(function () { if (n === HPN) el.innerHTML = '<p class="hp-wait">Could not load this item. Check your connection.</p>'; });
@@ -1613,7 +1655,7 @@
 
   // ------------------------------------------------------------------ start
   if (DUNGEONS) {   // Dungeons (wowf.io idea #8): which boss drops beat what you wear, judged exactly like the Items pages
-    window.wsWornUps = function (ids) {
+    window.wsWornUps = function (ids, sets) {   // (sets(ups): the same once the sets your Best gear takes whole are known, when that adds one)
       return new Promise(function (ok) { game(ok); setTimeout(ok, 4000); }).then(function () {
         if (!GAME) return null;
         var sh = {}; ids.forEach(function (i) { sh[i % 100] = 1; });
@@ -1627,6 +1669,13 @@
             var x = all[id]; if (!x || !SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return;
             var J = judge(x, W, WORN, me);
             if (J.lab) out[id] = { lab: J.lab, wi: J.mate ? J.mate.nm : '', by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, emp: !J.vs.e || J.lab === 'fills an empty slot', rl: (J.c && J.c.level) || x.rl || 0 };   // (rl: the level it is scored at, when you can wear it)
+          });
+          // (no upgrade by itself, but with the rest of its set: jj Gear's Dungeons page does the same, ns.Judge)
+          if (sets) setSteps(ids, W, WORN, me).then(function (st) {
+            var l = ids.filter(function (id) { return st[id] && !out[id]; });
+            l.forEach(function (id) { var s = st[id], n = s.left.length; out[id] = { lab: WSGEAR.fmtGain(s.pct) + ' as a set', set: stepWords(s) + ' (' + listAnd(stepRest(s, id).map(function (o) { return o.x.n; })) + ')', sid: s.sid, all: s.now - s.old, wi: '', by: '', mine: s.old + (s.now - s.old) / n, vsc: s.old, emp: false, rl: 0 }; });
+            ids.forEach(function (id) { if (st[id] && out[id] && !out[id].sid) out[id].part = st[id].sid; });   // (an upgrade by itself too: its gain is in the set's)
+            if (l.length) sets({ me: me, ups: out });
           });
           return { me: me, ups: out };
         });

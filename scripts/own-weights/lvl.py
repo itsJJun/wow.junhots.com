@@ -82,6 +82,7 @@ def request(L, gear, talents, summon, rotation, dur, bonus=None, iters=None):
         for k, v in st.items(): own[k] = own.get(k, 0) - v
     for k, v in own.items():
         if k in PSEUDO: ps[PSEUDO[k]] += v
+        elif k == 'haste': bs[14] += 10 * v; bs[22] += 10 * v   # (as gen.py)
         elif k != 'hp5': bs[STAT[k]] += v   # (hp5: health every 5 seconds, kph adds it itself)
     p['bonusStats'] = {'stats': bs, 'pseudoStats': ps}
     r['simOptions'] = {'iterations': iters, 'randomSeed': SEED}

@@ -23,7 +23,7 @@ def armor_slot(x): return T.ARMOR_SLOTS.get(x['v'])
 
 # ---- warlocks: their own sim (lvl.kph with the pet), the same one their weights come from ----
 LOCK_KEY = {'splpwr': 'sp', 'spldmg': 'sp', 'shasplpwr': 'shadow', 'firsplpwr': 'fire', 'int': 'int', 'spi': 'spi', 'sta': 'sta',
-            'manargn': 'mp5', 'hitPct': 'hitP', 'critPct': 'critP', 'armor': 'armor', 'healthrgn': 'hp5'}
+            'manargn': 'mp5', 'hitPct': 'hitP', 'critPct': 'critP', 'armor': 'armor', 'healthrgn': 'hp5', 'haste': 'haste'}
 LOCK = None
 def lock_judge(C, L, a):
     global LOCK
@@ -42,10 +42,10 @@ def lock_judge(C, L, a):
         st = {}
         for k, v in (x.get('st') or {}).items():
             kk = LOCK_KEY.get(k)
-            if kk and (kk in lvl.STAT or kk in lvl.PSEUDO or kk == 'hp5'): st[kk] = st.get(kk, 0) + v
+            if kk and (kk in lvl.STAT or kk in lvl.PSEUDO or kk in ('hp5', 'haste')): st[kk] = st.get(kk, 0) + v
         for k, v in st.items(): g[k] = g.get(k, 0) + v
         if slot is not None and x['i'] % 9000000 in EFFECTS: by_id[slot] = (x['i'], {k: v for k, v in st.items() if k != 'hp5'})
-    g = {k: (round(v * 2) / 2 if k in lvl.PSEUDO else round(v)) for k, v in g.items() if v and (k in lvl.STAT or k in lvl.PSEUDO or k == 'hp5')}
+    g = {k: (round(v * 2) / 2 if k in lvl.PSEUDO else round(v)) for k, v in g.items() if v and (k in lvl.STAT or k in lvl.PSEUDO or k in ('hp5', 'haste'))}
     sp = C['lock']
     tal = rc.talents_at(sp['talents'], sp['main'], L); pet = 'Imp' if L < 10 else 'Voidwalker' if L < 20 else 'Succubus'
     rot = LOCK['destro'] if sp.get('destro') else LOCK['base']
