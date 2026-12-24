@@ -596,7 +596,7 @@ def build_home(updates):
 
 
 # the next three holidays, by the game's own calendar: filled by site.js holidays()
-HOLIDAYS = '<section class="ws-sec ws-hols"><h2>Holidays</h2><div class="ws-hl"></div></section>\n'
+HOLIDAYS = '<section class="ws-sec ws-hols"><div class="ws-pnh"><h2>Holidays</h2><a href="/quest/?k=64">Holiday quests</a></div><div class="ws-hl"></div></section>\n'
 
 
 # Home, before its first paint: the title and place of last time (site.js homeTop and startHere do the rest), so nothing on the page jumps
