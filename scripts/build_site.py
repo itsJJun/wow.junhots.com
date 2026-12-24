@@ -767,13 +767,10 @@ SETUP_ADDONS = [
     # (name, link, what for, needed by). One short line each (Jun 3 Dec: no text walls)
     ('jj Snapshot', '/downloads/GearSnapshot.zip', 'Your gear, recipes, quests, bags and auction prices. Made for this site.',
      'Every tool.'),
-    ('jj Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game, one stop at a time.', 'Level 1-60 route.'),
-    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'Optional. jj Snapshot already scans prices.',
-     'Prices.'),
-    ('TradeSkillMaster', 'https://www.curseforge.com/wow/addons/tradeskill-master', 'Optional. jj Snapshot already saves your bags.',
-     'Bags and bank.'),
-    ('Forever Leveling BiS', None, 'Optional. A spec you pick here wins over your talents.',
+    # (24 Dec: instead of Forever Leveling BiS. jj Gear does its job, and Gear upgrades reads the spec you pick in it)
+    ('jj Gear', '/downloads/JunhotsGear.zip', 'Optional. Says in game if an item is an upgrade, with the scores of this site.',
      'Gear upgrades.'),
+    ('jj Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game, one stop at a time.', 'Level 1-60 route.'),
 ]
 
 
@@ -793,8 +790,9 @@ def build_setup():
             '<div class="ws-prose ws-setup">'
             '<p class="ws-phone-note">This part is done on your gaming PC, not on a phone.</p>'
             '<h2>1. Install the addons</h2>'
-            '<p>Ours: <b>Download</b>, then unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>. Others: the CurseForge app (<b>WoW Forever</b> version).</p>'
+            '<p><b>Download</b>, then unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>.</p>'
             '<ul class="ws-credits">%s</ul>'
+            '<p class="ws-also">You use Auctionator or TradeSkillMaster? The site reads their prices and bags too.</p>'
             '<h2>2. Make the game save your files</h2>'
             '<p>WoW writes the files on <code>/reload</code>.</p>'
             '<ul class="ws-steps"><li><b>Prices:</b> open the auction house, click <b>jj Snapshot scan</b> (above the window) or Auctionator\'s Full Scan, wait for 100%%, then <code>/reload</code>.</li>'

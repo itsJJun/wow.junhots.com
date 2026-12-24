@@ -1,0 +1,23 @@
+# Which enchants people wear on Forever, counted from Blizzard's character pages (scripts/worn_enchants.py: rules there).
+# Same Blizzard key as the hourly price job (:40), so this runs at another minute, far under the hourly limit. No names in the log or in files.
+name: Worn enchants
+on:
+  push:
+    branches: ['claude/**']
+    paths: [scripts/worn_enchants.py, .github/workflows/worn-enchants.yml]
+permissions:
+  contents: read
+concurrency:
+  group: worn-enchants
+  cancel-in-progress: false
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look at 500 characters
+        run: python3 scripts/worn_enchants.py --probe 500
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}

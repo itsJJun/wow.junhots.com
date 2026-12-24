@@ -401,6 +401,7 @@ html.ws-site[data-theme="light"] .ws-utabs > input:checked + label { color: var(
 /* ---- /setup/ */
 .ws-setup code { font-size: 13px; background: var(--panel2, var(--panel)); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; overflow-wrap: anywhere; }
 .ws-setup .ws-credits { margin-top: 10px; }
+.ws-setup .ws-also { margin-top: 18px; color: var(--muted); }
 /* addon rows: what it is on the left, how to get it on the right (ours download here, others open CurseForge) */
 .ws-setup .ws-credits li { display: flex; align-items: center; gap: 14px; }
 .ws-setup .ws-credits li > div { flex: 1; min-width: 0; }
