@@ -1262,7 +1262,7 @@ function renderBis() {
   if (!OWNW) { $('#bisOut').innerHTML = '<div class="muted">' + (OWNW === null ? 'The best enchants did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
   const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, W: ownW });   // hard formulas too: who wears it only needs somebody who has it
   const at = wornAt(c.key, L), bare = e => esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''));
-  $('#bisWho').textContent = at ? 'Worn by: how many of 100 ' + c.name + 's at ' + at.at : '';
+  $('#bisWho').textContent = at ? 'Worn by: how many of 100\u00a0' + c.name + 's at ' + at.at.replace(/(level|to) /g, '$1\u00a0') : '';   // (no line starts with a number)
   const spi = L < 60 ? (/^(WARRIOR|ROGUE)$/.test(c.key) ? 'Health' : 'Health and mana') + ' back between fights, so less sitting' : '';   // why a Warrior on the way up gets Spirit (board, 24 Dec)
   // under each pick: how many wear it, and what most of them wear in that slot when it is something else
   const wear = (slot, win) => {
