@@ -3,7 +3,7 @@
 fo. gear-score.js G.score and jj Gear's ns.Score add them to the item's own score; an item with an effect and no number here is
 "effect not counted". own_weights.py puts effects.json back in after every new run of the probes.
   OW_OUT=<where effects.py wrote> python3 effects_in.py
-extra.py's Expertise and Health per 5 sec. go in with them (x: the bracket's extra stat weights).
+extra.py's Expertise and Health per 5 sec. and haste.py's haste go in with them (x: the bracket's extra stat weights).
 "none" (adds exactly nothing): 0 where some other spec does get something out of it, so the engine knows it and this spec never
 sets it off; else the engine doesn't know the effect: left out."""
 import datetime, glob, json, os
@@ -18,6 +18,15 @@ OUT = {'11810'}
 
 
 def num(v): return int(v) if v == int(v) else v
+
+
+def haste_in(W, cls, spec, x, even):
+    t = W.setdefault(cls, {}).setdefault(spec, {}); ups = list(x)
+    for n, up in enumerate(ups):
+        near = [x[u] for u in ups[max(0, n - 1):n + 2] if u != '60'] if even and up != '60' else [x[up]]
+        q = t.setdefault(up, {}).setdefault('x', {}); q.pop('haste', None); v = round(sum(near) / len(near), 2)
+        if v > 0.05: q['haste'] = v   # (less reads "+0.0")
+        if not q: del t[up]['x']
 
 
 def main():
@@ -55,6 +64,12 @@ def main():
             near = [x[u] for u in ups[max(0, n - 1):n + 2] if u != '60'] if up != '60' else [x[up]]
             v = {k: round(sum(q.get(k, 0) for q in near) / len(near), 2) for k in x[up]}
             t.setdefault(up, {})['x'] = {k: a for k, a in v.items() if a > 0}
+    for f in glob.glob(os.path.join(out, 'haste_*_*.json')):   # (haste.py: what 1% attack and casting speed is worth)
+        cls, spec = os.path.basename(f)[6:-5].split('_'); x = {up: v[0] for up, v in json.load(open(f)).items()}; haste_in(E['W'], cls, spec, x, True)
+    p = os.path.join(out, 'haste_tanks.json')
+    if os.path.exists(p):   # (tank_heal.py's way has the neighbours in it already)
+        for cls, v in json.load(open(p)).items():
+            for spec, x in v.items(): haste_in(E['W'], cls, spec, x, False)
     p = os.path.join(out, 'assumed.json')
     if os.path.exists(p): E['guess'] = sorted(i for i in set(json.load(open(p))) | set(STATED) if str(i) in known)
     E = {'why': 'What item effects are worth in points of the score, measured in the leveling sim (effects.py). guess = worth that rests on '

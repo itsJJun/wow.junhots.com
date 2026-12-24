@@ -33,7 +33,7 @@ def base_attrs(ckey, race, L):
     return {k: round(l1[i] + (b60[GOKEY[k]] - l1[i]) * f) for i, k in enumerate(ATTR)}, b60
 
 # (hp5: health every 5 seconds on gear, in a fight and out of it: no engine stat, kph1 adds it itself)
-OWN = ('hp5',)
+OWN = ('hp5', 'haste')
 STAT = {'str': 0, 'agi': 1, 'sta': 2, 'int': 3, 'heal': 4, 'sp': 5, 'arcane': 6, 'fire': 7, 'frost': 8, 'holy': 9, 'nature': 10,
         'shadow': 11, 'spi': 16, 'ap': 17, 'rap': 18, 'armor': 30, 'mana': 33, 'mp5': 34, 'exp': 24, 'def': 25}
 # percent stats: spell hit/crit; physical hit/crit go on melee AND ranged (the engine stores ranged as "over melee")
@@ -156,6 +156,7 @@ def request(C, L, gear, wpn, talents, dur, bonus=None, iters=None, gap=0, const=
         if k in PSEUDO:
             for i in PSEUDO[k]: ps[i] += v
         elif k in STAT: bs[STAT[k]] += v
+        elif k == 'haste': bs[14] += 10 * v; bs[22] += 10 * v   # (+v% attack and casting speed: ten points of rating are 1% in the engine)
     p['bonusStats'] = {'stats': bs, 'pseudoStats': ps}
     r['simOptions'] = {'iterations': iters, 'randomSeed': lvl.SEED}
     return r

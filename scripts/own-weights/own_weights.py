@@ -57,7 +57,7 @@ def effects(W):
         for spec, x in specs.items():
             for up, st in x['b']:
                 e = dict(E.get(cls, {}).get(spec, {}).get(str(up), {}))
-                for k in ('fx', 'fo', 'exprtng', 'healthrgn'): st.pop(k, None)
+                for k in ('fx', 'fo', 'exprtng', 'healthrgn', 'haste'): st.pop(k, None)
                 st.update(e.pop('x', {})); st.update(e)
     return W
 
