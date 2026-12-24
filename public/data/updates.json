@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Talent planner: four talents can be picked again",
+    "text": "Nature's Majesty and Nature's Splendor for Druids, and Intimidation and Bestial Wrath for Hunters, each waited for the other, so none of them could be taken and a shared link lost their points. All four work again, and links that had them show the whole build.",
+    "link": "/talent-planner/",
+    "linkText": "Open the Talent planner"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "new",
     "title": "A set piece says what its whole set does for you",
     "text": "Some pieces are worse than yours alone and better with the rest of their set. Item pages now say both (\"With 1 more of Embrace of the Viper: +38% over what you wear\"), and Dungeons marks the drop \"+38% as a set\", with jj Gear's own numbers.",
