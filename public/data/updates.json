@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Rewards and a quartermaster the pages left out",
+    "text": "12 quests of the new dungeons and Blackrock Depths left out rewards: Claws That Rend, Tusks that Gore gives one of three weapons, and Blackmaw Reclamation one of four rings. They stand on the quest pages now, and the items say which quest gives them. The 46 pieces of the Theramore Expeditionary Force name their seller, Bryanna Embreeze in The Barrens, with the price and the standing it needs.",
+    "link": "/quest/92069/",
+    "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Items say what they need",
     "text": "1,295 item pages left out lines the game shows: \"Requires Timbermaw Hold - Revered\" (456 items), a PvP rank like Knight-Captain (440), \"Requires Armorsmith\" or \"Horse Riding\", a holiday, \"Alliance only\" on mounts, how long a timed item lasts, and how many slots a quiver has. Where nobody knows the seller yet, the page says what you need instead of \"We don't know a source\".",
     "link": "/item/19204/",
