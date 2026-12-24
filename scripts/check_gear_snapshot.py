@@ -100,6 +100,13 @@ def run(lua_src, ver='?'):
         check('the addon saves its own version (%s) for the website\'s update notice' % ver, get('db("addon")') == ver)
     # (1.15) talent ranks and your spells as their tooltips show them (Class spells: Jun's Shadow Bolt Rank 8 says 567 to 596 in game)
     vt = tuple(int(x) for x in ver.split('.') if x.isdigit())
+    # (1.25) whether rune engraving is on here (Season of Discovery items on the site); nothing when the game has no such question
+    if vt >= (1, 25):
+        for lua, want in (('nil', None), ('{}', None), ('{ IsEngravingEnabled = function() return false end }', False), ('{ IsEngravingEnabled = function() return true end }', True),
+                          ('{ IsEngravingEnabled = function() error("no") end }', None), ('{ IsEngravingEnabled = function() return nil end }', None)):
+            ex('C_Engraving = %s; ev("PLAYER_ENTERING_WORLD")' % lua)
+            check('C_Engraving = %s saves %s' % (lua, want), get('GearSnapshotDB.engraving') is want)
+        ex('C_Engraving = nil')
     if vt >= (1, 15):
         ex('NEW = %s' % ('true' if vt >= (1, 15, 1) else 'false'))   # 1.15.1+: the spellbook is read after login, not in Snapshot()
         ex('''C_Spell = {}

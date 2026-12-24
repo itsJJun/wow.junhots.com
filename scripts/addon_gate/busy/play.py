@@ -8,7 +8,7 @@ WxH = the screen in the game's own units (height 768 / UI scale). Opens each mom
 sizes from Forever's own files: blizzard.lua) and writes every jj window with its place, layer and words, and what was said;
 judge.py reads that. The stand-in is the gate's, not the game: a place marked approx in blizzard.lua is a guess.
 SHOT=folder paints each moment (only where the project's picture files are, see paint.py), MOMENT="1 3b" only those."""
-import importlib, json, os, subprocess, sys, tempfile
+import importlib, json, os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'first_login')]; sys.dont_write_bytecode = True
 import stage as ST
@@ -107,7 +107,10 @@ def main():
     MO.run(s, play, look, walk)
     errors = [[str(a), str(k)] for a, k, _ in ST.TG.errors_of(game)] + [['fight', t] for _, t in FI.blocked_of(game)]
     with open(out_file, 'w') as f:
-        json.dump({'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
+        gd = next((os.path.join(x, 'Data.lua') for x in dirs if os.path.basename(x) == 'JunhotsGear' and os.path.exists(os.path.join(x, 'Data.lua'))), None)
+        # (from jj Gear 0.2.66 a Warrior's scores hold what Hand of Justice's extra attacks are worth: its "29%" is then a real one)
+        counted = bool(gd and re.search(r'\bWARRIOR=\{.*?\[11815\]=[1-9]', open(gd, encoding='utf-8').read()))
+        json.dump({'effects_counted': counted, 'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
     print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors')
     for e in errors[:12]:
         print('  LUA', *e)

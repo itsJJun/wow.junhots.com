@@ -25,6 +25,11 @@ This Worker is separate from the junhots.com (Heroes of the Storm) site: its own
 2. Check it locally with `npx wrangler dev` (local test keys go in `.dev.vars`, which is never committed).
 3. Commit on a branch and open a pull request. Only `main` goes live, after the pull request is merged.
 
+## The site's address
+
+It is set once, in `site.json`. The page build, the hourly price job and the live checks read it from there.
+`wrangler.jsonc` can't, so its route is changed by hand; `scripts/check-site.cjs` ("address") fails if the two differ.
+
 ## Settings kept in Cloudflare (never in this repo)
 
 | Name | Kind | What it is |

@@ -23,7 +23,7 @@ def armor_slot(x): return T.ARMOR_SLOTS.get(x['v'])
 
 # ---- warlocks: their own sim (lvl.kph with the pet), the same one their weights come from ----
 LOCK_KEY = {'splpwr': 'sp', 'spldmg': 'sp', 'shasplpwr': 'shadow', 'firsplpwr': 'fire', 'int': 'int', 'spi': 'spi', 'sta': 'sta',
-            'manargn': 'mp5', 'hitPct': 'hitP', 'critPct': 'critP', 'armor': 'armor'}
+            'manargn': 'mp5', 'hitPct': 'hitP', 'critPct': 'critP', 'armor': 'armor', 'healthrgn': 'hp5'}
 LOCK = None
 def lock_judge(C, L, a):
     global LOCK
@@ -35,14 +35,17 @@ def lock_judge(C, L, a):
             r = orig(*x, **kw); r['encounter']['durationVariation'] = round(T.JUDGE_DUR_VAR * r['encounter']['duration'], 2); return r
         lvl.request = spread
     lvl, rc = LOCK['lvl'], LOCK['rc']
-    g = {}; wand = 0.0
+    g = {}; wand = 0.0; by_id = {}
     for slot, x, kind in a:
         x = T.OURS_BY_ID.get(x['i'], x)
         if slot == 'wand': wand = x['w'][0]; continue
+        st = {}
         for k, v in (x.get('st') or {}).items():
             kk = LOCK_KEY.get(k)
-            if kk: g[kk] = g.get(kk, 0) + v
-    g = {k: (round(v * 2) / 2 if k in lvl.PSEUDO else round(v)) for k, v in g.items() if v and (k in lvl.STAT or k in lvl.PSEUDO)}
+            if kk and (kk in lvl.STAT or kk in lvl.PSEUDO or kk == 'hp5'): st[kk] = st.get(kk, 0) + v
+        for k, v in st.items(): g[k] = g.get(k, 0) + v
+        if slot is not None and x['i'] % 9000000 in EFFECTS: by_id[slot] = (x['i'], {k: v for k, v in st.items() if k != 'hp5'})
+    g = {k: (round(v * 2) / 2 if k in lvl.PSEUDO else round(v)) for k, v in g.items() if v and (k in lvl.STAT or k in lvl.PSEUDO or k == 'hp5')}
     sp = C['lock']
     tal = rc.talents_at(sp['talents'], sp['main'], L); pet = 'Imp' if L < 10 else 'Voidwalker' if L < 20 else 'Succubus'
     rot = LOCK['destro'] if sp.get('destro') else LOCK['base']
@@ -50,16 +53,32 @@ def lock_judge(C, L, a):
         t, _ = rc.kit('WARLOCK', C['spec'], L)
         for k, v in rc.weapon_caster('WARLOCK', C['spec'], L)[0].items(): t[k] = t.get(k, 0) + v
         C['typical'][L] = lvl.kph(L, {k: v for k, v in t.items() if k != 'heal' and (k in lvl.STAT or k in lvl.PSEUDO)}, tal, pet, rot, wand=rc.wand_dps(L))[1]
-    return lvl.kph(L, g, tal, pet, rot, typical=C['typical'][L], wand=wand)[0]
+    lvl.WORN = by_id
+    try: return lvl.kph(L, g, tal, pet, rot, typical=C['typical'][L], wand=wand)[0]
+    finally: lvl.WORN = {}; lvl.GAP = 0
 LOCK_SPECS = {'affliction': {'talents': '05520320135201351--0550005003', 'main': 0},
               'demonology': {'talents': '02-0025003231020301351-0550005003', 'main': 1},
               'destruction': {'talents': '2522-0050203001-155030510310005', 'main': 2, 'destro': True}}
 def lock_cfg(spec):
     return dict(cls='WARLOCK', spec=spec, race='RaceOrc', wsets=['2h', 'held'], wand=True, lock=LOCK_SPECS[spec])
 
+# armor and trinkets with an effect go into the fight by their id, so that the effect counts (weapons always do); inventory type -> slot
+SLOT = {1: 0, 2: 1, 3: 2, 16: 3, 5: 4, 20: 4, 9: 5, 10: 6, 6: 7, 7: 8, 8: 9, 11: 10, 12: 12}
+EFFECTS = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../data/effect_items.json'))))
+def worn(a):
+    out, two = [], {}
+    for s, x, k in a:
+        if s is None and x.get('c') == 4 and x['i'] % 9000000 in EFFECTS and x['v'] in SLOT:
+            n = two[x['v']] = two.get(x['v'], -1) + 1; s = SLOT[x['v']] + n
+        out.append((s, x, k))
+    return out
+
 def judge(C, L, a, n):
-    n[0] += 1
-    return lock_judge(C, L, a) if C.get('lock') else T.judge(C, L, a)
+    n[0] += 1; f = lock_judge if C.get('lock') else T.judge; b = worn(a)
+    try: return f(C, L, b)
+    except RuntimeError:   # (an armor piece the engine won't take: its stats alone)
+        if b == a: raise
+        return f(C, L, a)
 
 def weapon_sets(pool, w, C):
     """Each weapon setup the class can use (two-hander, two weapons, shield, held item), as the weights pick it."""

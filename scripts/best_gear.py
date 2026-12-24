@@ -58,6 +58,10 @@ EST = {'DRUID:restoration': 'healers', 'SHAMAN:restoration': 'healers', 'PALADIN
        'HUNTER:survivalmelee': 'melee Survival'}
 
 
+def effects(): return json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data/effect_items.json')))
+
+# a seller who is only there while an event is on: the event is the place (jj Guide 23 Dec: Lhara stood in Mulgore all year)
+EVENT = {'Lhara': 'Darkmoon Faire'}
 def craft_lv(sk): return 0 if not sk or sk <= 75 else 10 if sk <= 150 else 20 if sk <= 225 else 35
 
 
@@ -111,14 +115,16 @@ def item_ways(GDB, g, pl):
             ss.append(['r', (sr.get('lv') or [0])[0], 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')), sr['id'], sr.get('zk') or ''])
         elif t == 'v':
             rp = sr.get('rp')
-            ss.append(['v', vendor_lv(g, sr), sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')),
+            ss.append(['v', vendor_lv(g, sr), sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(EVENT.get(sr['npc']) or GDB['zones'].get(str(sr.get('z')), '')),
                        [GDB.get('fac', {}).get(str(rp[0]), ''), rp[1], rp[0]] if rp else 0, sr.get('p') or 0])
     return ss
 
 
 def scored(g):
-    """In the Best gear pool: fixed stats (a random-suffix item has none until it drops, so no list can pick it)."""
-    return not g.get('x') and bool(g.get('st') or g.get('w'))
+    """In the Best gear pool: fixed stats (a random-suffix item has none until it drops, so no list can pick it), and not a rank
+    you hand in for the next (Stormpike and Frostwolf Insignia: two ranks stood in the two trinket slots, 23 Dec)."""
+    return not g.get('x') and bool(g.get('st') or g.get('w')) and not OLD_RANK.search(g.get('n') or '')
+OLD_RANK = re.compile(r'Insignia Rank [1-5]$')
 
 
 def pool(GDB):
@@ -182,9 +188,10 @@ def write(GDB=None, pub=PUB):
     # the profession rank it needs, the races it is only for. { id: [unique 0|1, skill line, rank, race mask] }
     gx = {str(x['i']): [x.get('u', 0) and 1, (x.get('rs') or [0, 0])[0], (x.get('rs') or [0, 0])[1], x.get('rm', 0)]
           for x in GDB['items'] if x.get('u') or x.get('rs') or x.get('rm')}
+    # e: the items with an effect no score counts (scripts/effect_items.py)
     # h: every one-hander and off-hand item (which of your bag items could go beside another: G.bagItems in gear-score.js)
     hands = sorted(x['i'] for x in GDB['items'] if x['v'] in (13, 14, 21, 22, 23))
-    open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx, 'h': hands}, separators=(',', ':')))
+    open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx, 'h': hands, 'e': effects()}, separators=(',', ':')))
     bp = os.path.join(pub, 'item/data/best.json')
     open(bp, 'w').write(json.dumps({'v': 1, 'slots': SLOTS, 'est': EST, 'T': {}}, separators=(',', ':')))
     print('  best gear: %d items, %d KB' % (len(gi), os.path.getsize(gp) // 1024))

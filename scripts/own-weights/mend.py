@@ -40,19 +40,19 @@ def run(cls, spec):
         if not w or not needs(rep0) or lo0 >= up or str(up) in done(path) or not claim(path, up): continue
         for s in (1, 2):
             if s not in pools: C, pools[s] = U.setup(cls, spec, s)
-        t = time.time(); J = U.Judge(C); a, b, H = max(10, lo0), min(60, up), rep0[0][0]
+        t = time.time(); old, fx = U.split(old); w = U.split(w)[0]; J = U.Judge(C, fx); a, b, H = max(10, lo0), min(60, up), rep0[0][0]
         lv = sorted({a, H, b}); held = [L for L in range(a, b + 1) if L not in lv][:2]
         open_to = lambda L, s: [x for x in pools[s] if T.usable(x, T.CLASS_ID[cls], L, C['race'])]
         def best(L, p, *ws): return max((LN.search(C, J, L, p, v) for v in ws), key=lambda r: r[1])
         full = [(L, open_to(L, rep0[0][1] if L == H else 1 + i % 2)) for i, L in enumerate(lv)]
         sets = [(p,) + best(L, p, w, old) for L, p in full]
         S = full + U.samples(cls, C, pools, lv, 31, 3, 6)
-        gap = lambda v: [100 * (1 - J.kph(L, T.picks(p, v, U.at(C, L))) / k) for (L, p), (_, _, k) in zip(full, sets)]
+        gap = lambda v: [100 * (1 - J.kph(L, J.picks(p, v, L)) / k) for (L, p), (_, _, k) in zip(full, sets)]
         cand = {'as it was': w, 'before': old}; chosen = [(p, c) for p, c, _ in sets]
         for n, v in (('learned', w), ('learned from before', old)):
-            l1 = LN.rules(cls, spec, up, LN.learn(v, chosen), old); cand[n] = l1; cand['half ' + n] = {k: round((v[k] + l1[k]) / 2, 3) for k in v}
+            l1 = LN.rules(cls, spec, up, LN.learn(v, chosen, fx=J.fx), old); cand[n] = l1; cand['half ' + n] = {k: round((v[k] + l1[k]) / 2, 3) for k in v}
         for s2, v in T.W[cls].items():   # (a sibling's weights: the same stats, on its own scale)
-            o2 = dict(v['b']).get(up) if s2 != spec else None; w2 = now(cls, s2, str(up), o2)[0] if o2 else None
+            o2 = dict(v['b']).get(up) if s2 != spec else None; w2 = now(cls, s2, str(up), o2)[0] if o2 else None; w2 = U.split(w2)[0] if w2 else None
             if w2 and set(w2) == set(w): cand[s2 + "'s"] = LN.rules(cls, spec, up, w2, old)
         f = {k: J.f(S, v) for k, v in cand.items()}; name = max(f, key=f.get)
         big = sorted((k for k in w if k not in U.SAME and not k.lower().endswith(('speed', 'ref')) and w[k]), key=lambda k: -max(x['st'].get(k, 0) * w[k] for x in full[0][1]) if not k.lower().endswith('dps') else -1e9)[:7]
@@ -70,7 +70,7 @@ def run(cls, spec):
         rep, was = [], []
         for i, L in enumerate(held):
             s = 1 + (up + i) % 2; p = open_to(L, s); _, k = best(L, p, w, cand[name], old)
-            g = lambda v: round(100 * (J.kph(L, T.picks(p, v, U.at(C, L))) / k - 1), 2)
+            g = lambda v: round(100 * (J.kph(L, J.picks(p, v, L)) / k - 1), 2)
             rep.append([L, s, g(old), g(cand[name])]); was.append([L, s, g(old), g(w)])
         mean = lambda r: sum(q[3] for q in r) / max(1, len(r))
         if f[name] < f['as it was'] + U.GAIN or mean(rep) < mean(was) - 0.05: name, rep = 'as it was', was
