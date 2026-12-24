@@ -1296,3 +1296,13 @@ html.ws-site[data-theme="light"] .nf .ws-sr b[style] { filter: brightness(.62) s
 html.ws-site .ws-rem { margin: 2px 0 10px; color: var(--muted, var(--ws-muted)); font-size: 13px; line-height: 1.45; } html.ws-site .ws-rem[hidden] { display: none; }
 /* Farm finder, Flips: one line between the page's top part and its first section, not two */
 html.ws-site[data-theme="light"] #topSec:has(~ section.card.wf-sec) { border-bottom: 0; }
+
+/* Home: the next holidays (24 Dec), in the three columns of Start here */
+.ws-main > .ws-hols > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--gold-line); } .ws-main > .ws-hols > h2::after { content: none; }
+.ws-hl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px var(--gg); min-height: 60px; }
+.ws-main .ws-hl a { display: grid; grid-template-columns: 36px 1fr; gap: 0 14px; padding-left: 2px !important; align-items: center; padding-block: 10px; color: var(--ink); text-decoration: none !important; }
+.ws-hl a span span { color: var(--muted); }
+.ws-hl img { width: 36px; height: 36px; border-radius: 8px; box-shadow: 0 0 0 1px #000, 0 0 0 2px #5b4b26; } .ws-hl a > span { display: grid; gap: 1px; min-width: 0; } .ws-hl b { font-size: 15px; } .ws-hl span span { font-size: 13.5px; } .ws-hl a span .on { color: #8fe07a; }
+.ws-hl a:hover b { color: var(--gold); }
+html[data-theme="light"] .ws-hl a span .on { color: #237431; }
+@media (max-width: 1000px) { .ws-hl { grid-template-columns: minmax(0, 1fr); min-height: 180px; } }

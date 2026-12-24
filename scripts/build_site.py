@@ -589,10 +589,14 @@ def build_home(updates):
             '<div class="ws-pick" hidden></div></div></section>\n'
             '<section class="ws-sec ws-start"><h2>Start here</h2><div class="ws-steps">%s</div></section>\n' % step_html +
             HOME_FIRST +
-            '<div class="ws-bandw"><div class="ws-band">' + latest + now + '</div></div>\n' + '\n'.join(secs))
+            '<div class="ws-bandw"><div class="ws-band">' + latest + now + '</div></div>\n' + HOLIDAYS + '\n'.join(secs))
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
         own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))
+
+
+# the next three holidays, by the game's own calendar: filled by site.js holidays()
+HOLIDAYS = '<section class="ws-sec ws-hols"><h2>Holidays</h2><div class="ws-hl"></div></section>\n'
 
 
 # Home, before its first paint: the title and place of last time (site.js homeTop and startHere do the rest), so nothing on the page jumps

@@ -540,6 +540,14 @@
     "fe": ["Stranglethorn Fishing Extravaganza", 0, []]
   };
   window.wsHolidays = function () { return Object.keys(WHEN).map(function (k) { return wsWhen(k); }); };
+  // Home: what is on now and what comes next, three of them (24 Dec). The dates are the game's own; a click opens the holiday's quests
+  var HOLPIC = { wv: 'inv_holiday_christmas_present_01', lv: 'inv_valentinescard02', he: 'inv_misc_bag_28_halloween', hf: 'inv_misc_food_59', mf: 'spell_fire_masterofelements', lf: 'inv_misc_lantern_01', df: 'inv_misc_ticket_darkmoon_01' };
+  function holidays() {
+    var e = document.querySelector('.ws-hl'); if (!e) return;
+    e.innerHTML = Object.keys(HOLPIC).map(function (k) { var w = wsWhen(k); w.k = k; return w; }).filter(function (w) { return w.at; }).sort(function (a, b) { return a.at - b.at; }).slice(0, 3).map(function (w) {
+      return '<a href="/quest/?k=64&q=' + encodeURIComponent(w.name.toLowerCase()) + '"><img src="https://wow.zamimg.com/images/wow/icons/large/' + HOLPIC[w.k] + '.jpg" alt="" width="36" height="36" loading="lazy"><span><b>' + w.name + '</b><span' + (w.now ? ' class="on"' : '') + '>' + w.when.replace(/^now,? ?/, 'Now ').replace(/^in (.+?), (.+)$/, '$2, in $1') + '</span></span></a>';
+    }).join('');
+  }
   // key -> { name, when: "now, until January 2" | "February 11 to 16" | "", now, land: E | M | "" }. dfE, dfM: the fair in one place only; wg: Winter Veil's presents, from December 25
   window.wsWhen = function (k, at) {
     var w = WHEN[k === 'wg' ? 'wv' : k.slice(0, 2)], now = at || Date.now(), y = new Date(now).getFullYear(), best = null, side = k.length > 2 ? k.slice(2) : '';
@@ -556,8 +564,9 @@
     });
     if (!best) return { name: w[0], when: '', now: false };
     var on = now >= +best.a, land = best.in_ ? 'in ' + (best.in_ === 'E' ? 'Elwynn Forest' : 'Mulgore') + ', ' : '';
-    return { name: w[0], now: on, land: best.in_, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
+    return { name: w[0], now: on, at: +best.a, land: best.in_, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
   };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', holidays); else holidays();
   // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
   // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
   window.wsNone = function (el, o) {
