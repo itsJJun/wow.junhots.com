@@ -2,6 +2,12 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Three new trinkets show how to make them; bosses in the right part of a dungeon",
+    "text": "Frozen, Molten and Dormant Heart of the Mountain are new in Forever, and nothing here said how to get them. Each has its recipe page now: Enchanting 265, what it takes and which boss of Blackrock Spire drops the formula. Best gear and Gear upgrades put Mor Grayhoof in Lower Blackrock Spire, not Upper, and name the part of the dungeon for ten more bosses, such as Balnazzar in Stratholme: Living."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Class spells: only what you can learn, and where",
     "text": "Five talents, such as Bane of Havoc and Mana Tide Totem, stood there as free at level 1; they show the level their talent needs now. Ten spells nobody can learn are gone, such as Aspect of the Viper and Shadowfiend: they are only in the game's files, and the Hunter guide told you to use one. Thirteen spells name the quest that teaches them, such as Cat Form, Summon Imp and Teleport: Moonglade.",
     "link": "/class-spells/?c=hunter",

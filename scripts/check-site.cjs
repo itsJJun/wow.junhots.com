@@ -4708,6 +4708,16 @@ print(json.dumps([
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'effect_text.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'tip_stats.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'gear_source.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/quest/data/', g.stdout.trim()) : fail('search', '/quest/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'new_recipes.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/recipe/data/', g.stdout.trim()) : fail('search', '/recipe/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
+    {   // a boss of a dungeon that comes in parts stands in the part the Dungeons page has him in (Mor Grayhoof was in the wrong one)
+      const g = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/g.json'), 'utf8')), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')).d, W = {}, bad = new Set();
+      for (const d of D) if (/^(Scarlet Monastery|Dire Maul|Stratholme|(Lower|Upper) Blackrock Spire)/.test(d.n)) for (const b of d.b || []) if (b.n !== 'Trash Drops') W[b.n] = d.n;
+      for (const x of Object.values(g.i)) for (const w of x[4]) if (w[0] === 'd' && W[w[4]] && g.p[w[5]] !== W[w[4]]) bad.add(w[4] + ': ' + g.p[w[5]] + ', not ' + W[w[4]]);
+      const G = fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8');   // Gear upgrades has its own list of the same bosses
+      for (const m of G.matchAll(/add\(\d+, "([^"]+)", [^\[]*(?:\[[\d, ]+\], )?\[([^\]]+)\]\)/g)) for (const n of JSON.parse('[' + m[2] + ']')) if (W[n] && m[1].replace(/ \(.*/, '') !== W[n]) bad.add('Gear upgrades, ' + n + ': ' + m[1]);
+      for (const n of Object.keys(W)) if (Object.values(g.i).some(x => x[4].some(w => w[0] === 'd' && w[4] === n)) && !G.includes(JSON.stringify(n))) bad.add('Gear upgrades lacks ' + n);
+      Object.keys(W).length > 60 && !bad.size ? ok('search', '/item/?v=best', 'Best gear, Gear upgrades: every boss in his part of the dungeon') : fail('search', '/item/?v=best', 'the part of the dungeon: ' + [...bad].slice(0, 4).join('; '));
+    }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'item_needs.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
     // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
     { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
