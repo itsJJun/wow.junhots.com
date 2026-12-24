@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Quests: the flight point you can really walk from",
+    "text": "\"Fly to\" on 835 quest pages named the nearest flight point in a straight line, often behind a mountain: Thorium Point for a level 1 dwarf, Camp Mojache for a young tauren. It is the nearest one on foot now, and the yards are the way you walk, from our own map of the game's ground.",
+    "link": "/quest/233/",
+    "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Class spells: \"What changed\" says it right",
     "text": "Every number is compared with its own from Classic now: Demoralizing Shout says attack power +40%, lasts 45 sec instead of 30. Before, it mixed the two into one number. Spells that are the same as in Classic, such as Execute, are no longer marked Changed, and a renamed one says its old name (Bane of Agony was Curse of Agony). Six spell texts that showed the game's raw code or no number, such as Contingency Plan and Mind Soothe, read right.",
     "link": "/class-spells/?c=warrior",

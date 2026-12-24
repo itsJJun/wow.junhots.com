@@ -43,6 +43,7 @@
   // a level in the game's colour for you (site.js WSLV, 16 Dec); plain when the site doesn't know your level
   function lvs(lv, t) { return window.WSLV ? WSLV.span(lv, t) : t; }
   function yd(n) { return n ? nf(n) + ' yd' : 'close by'; }   // (yards are told in steps of 50: "0 yd", 331 quests)
+  function far(f) { return f[2] ? 'Straight line from the flight point' : 'On foot from the flight point'; }   // (24 Dec: quest_flight.py, the shortest way on our own walking map)
   function flyLine(f) {
     if (!f) return '';
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)

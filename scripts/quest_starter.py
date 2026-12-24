@@ -106,7 +106,8 @@ def more(s, x, sp, K):
 
 
 def main(write):
-    P, I, bad = read(DATA), items(), []; dots, E, K = P.pop('+'), P.pop('-'), read(os.path.join(PUB, 'data/npcs.json'))['k']; ip = os.path.join(PUB, 'quest/data/index.json'); X = read(ip)
+    P, I, bad = read(DATA), items(), []; dots, E, K = P.pop('+'), P.pop('-'), read(os.path.join(PUB, 'data/npcs.json'))['k']; ip = os.path.join(PUB, 'quest/data/index.json'); X = read(ip); from quest_flight import on_foot, put; put(E)
+    P = {q: [*v[:6], on_foot(v[2:5], v[6]) if v[6] else v[6]] for q, v in P.items()}   # (the flight point: on foot, not through a mountain)
     for f in shards('quest'):
         d = read(f); n = len(bad)
         for q, (i, z, um, x, y, pin, fly) in P.items():
