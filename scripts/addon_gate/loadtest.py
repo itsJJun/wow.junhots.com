@@ -406,6 +406,48 @@ for n in LOCKS:gmatch("%S+") do
     if f then return f(self, ...) end
   end
 end
+-- ---------- a wrong kind of value in a call of the game's own ----------
+-- The game stops the call with "bad argument #5 to 'SetText'": a Lua error instead of the tip. jj Guide 0.3.166 gave a tooltip
+-- true where its alpha belongs: SetText is text, r, g, b, alpha, wrap; AddLine is text, r, g, b, wrap (Jun's log, 24 Dec).
+-- First and last place that takes a number. Nothing there is fine, and so is what the stand-in itself doesn't know.
+local NUMBERS = { AddLine = { 2, 4 }, AddDoubleLine = { 3, 8 }, SetTextColor = { 1, 4 }, SetVertexColor = { 1, 4 }, SetColorTexture = { 1, 4 },
+  SetShadowColor = { 1, 4 }, SetShadowOffset = { 1, 2 }, SetAlpha = { 1, 1 }, SetWidth = { 1, 1 }, SetHeight = { 1, 1 }, SetSize = { 1, 2 },
+  SetScale = { 1, 1 }, SetFrameLevel = { 1, 1 }, SetMinMaxValues = { 1, 2 }, SetValue = { 1, 1 } }
+local ORDER = { SetText = "text, r, g, b, alpha, wrap", AddLine = "text, r, g, b, wrap", AddDoubleLine = "left, right, r, g, b, r, g, b" }
+local function numbers(call, from, to, ...)
+  for i = from, math.min(to, select("#", ...)) do
+    local v = select(i, ...)
+    local k = type(v)
+    if v ~= nil and k ~= "number" and not (k == "string" and tonumber(v)) and v ~= GAME.Part and not GAME.IsStub(v) then
+      error(("bad argument #%d to '%s' (a number belongs there, this is %s%s)"):format(i, call, k == "boolean" and tostring(v) or "a " .. k,
+        ORDER[call] and "; the order is " .. ORDER[call] or ""), 3)
+    end
+  end
+end
+for n, a in pairs(NUMBERS) do
+  local f = M[n]
+  M[n] = function(self, ...)
+    numbers(n, a[1], a[2], ...)
+    if f then return f(self, ...) end
+  end
+end
+-- how often a picture may repeat: the game refuses a number too large ("TexCoord out of range": jj Map 0.2.88 zoomed in far laid its
+-- 8 px strokes over the whole continent, Jun's save 24 Dec). Its limit stands nowhere; ours is a 4K screen full of such strokes (480) and some.
+local REPEATS = 600
+function M:SetTexCoord(...)
+  numbers("SetTexCoord", 1, 8, ...)
+  for i = 1, math.min(8, select("#", ...)) do
+    local v = tonumber((select(i, ...)))
+    if v and not (v >= -REPEATS and v <= REPEATS) then error("Texture:SetTexCoord(): TexCoord out of range (" .. tostring(v) .. ")", 2) end
+  end
+end
+do
+  local f = M.SetText
+  function M:SetText(...)
+    if self.__kind == "GameTooltip" then numbers("SetText", 2, 5, ...) end
+    return f(self, ...)
+  end
+end
 function M:IsProtected() return GAME.LockedBy(self) ~= nil, self.__lock == true end
 -- one level only: its own keys are no-op methods, so a walk like "while f.Parent do f = f.Parent end" still ends
 local partMT = { __index = function(_, k) if type(k) == "string" and k:sub(1, 2) == "__" then return nil end; return function() return nil end end,
