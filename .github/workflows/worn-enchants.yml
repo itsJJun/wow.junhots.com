@@ -23,7 +23,8 @@ jobs:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-      - uses: actions/upload-artifact@v4   # counts only
+      - uses: actions/upload-artifact@v4   # counts only; what is there is kept when a later step of the count fails
+        if: always()
         with:
           name: worn
           path: out/worn*.json

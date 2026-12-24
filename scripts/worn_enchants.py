@@ -30,6 +30,11 @@ PER_S, CALLS, DAYS, PER_CELL, SMALL, TRIES = 6, 21500, 14, 84, 300, 700
 BANDS = [(10, 19), (20, 29), (30, 39), (40, 49), (50, 59), (60, 60)]
 CLASS = {1: 'WARRIOR', 2: 'PALADIN', 3: 'HUNTER', 4: 'ROGUE', 5: 'PRIEST', 7: 'SHAMAN', 8: 'MAGE', 9: 'WARLOCK', 11: 'DRUID'}
 QUIET = (38, 48)
+# the talent trees in the order of the game's window. An answer lists only the trees somebody has points in, so a tree goes by its name's first word
+# ("Shadow Magic", "Feral Combat", "Elemental Combat"), never by its place in the answer
+TREES = {'WARRIOR': 'Arms Fury Protection', 'PALADIN': 'Holy Protection Retribution', 'HUNTER': 'Beast Marksmanship Survival', 'ROGUE': 'Assassination Combat Subtlety',
+         'PRIEST': 'Discipline Holy Shadow', 'SHAMAN': 'Elemental Enhancement Restoration', 'MAGE': 'Arcane Fire Frost', 'WARLOCK': 'Affliction Demonology Destruction', 'DRUID': 'Balance Feral Restoration'}
+TREES = {c: ['Beast Mastery' if t == 'Beast' else t for t in v.split()] for c, v in TREES.items()}
 n_calls, t_last, why, LOCK, ENDED = 0, 0.0, collections.Counter(), threading.Lock(), []
 
 
@@ -160,10 +165,10 @@ class Gear:
     """what both halves wear and pick: g = (class, talent tree, band), l = (class, level)"""
     def __init__(self):
         self.lock, D, C = threading.Lock(), collections.defaultdict, collections.Counter
-        self.n, self.item, self.set, self.stat, self.trees, self.lv = C(), D(C), D(C), D(lambda: D(list)), {}, D(lambda: {'n': 0, 'tree': C(), 'split': C(), 'build': C(), 'pt': [D(C) for _ in range(4)]})
+        self.n, self.item, self.set, self.stat, self.odd, self.lv = C(), D(C), D(C), D(lambda: D(list)), C(), D(lambda: {'n': 0, 'tree': C(), 'split': C(), 'build': C(), 'pt': [D(C) for _ in range(4)]})
 
     def add(self, half, cell, level, side, eq, sp, st):
-        E, I, T, pts = set(), set(), {}, []
+        E, I, T, pts, odd = set(), set(), {}, [], collections.Counter()
         for it in eq.get('equipped_items') or []:
             slot = re.sub(r'_\d$', '', (it.get('slot') or {}).get('type') or '')
             if (it.get('item') or {}).get('id') and slot not in ('SHIRT', 'TABARD'): I.add((slot, it['item']['id']))
@@ -173,8 +178,12 @@ class Gear:
                 E.add((nm, 'WEAPON' if slot in ('MAIN_HAND', 'OFF_HAND') and 'Weapon - ' in nm else slot, x['enchantment_id']))   # on both weapons is still one player
         for g in (sp or {}).get('specialization_groups') or []:
             if g.get('is_active'):
-                S = g.get('specializations') or []; pts = [s.get('spent_points') or 0 for s in S]; names = [s.get('specialization_name') or (s.get('specialization') or {}).get('name') for s in S]
-                for s in S:
+                pts = [0, 0, 0]
+                for s in g.get('specializations') or []:
+                    nm = s.get('specialization_name') or (s.get('specialization') or {}).get('name') or ''
+                    at = next((i for i, t in enumerate(TREES[cell[0]]) if t.split()[0] == nm.split(' ')[0]), None)
+                    if at is None: odd[(cell[0], nm)] += 1; continue
+                    pts[at] = s.get('spent_points') or 0
                     for x in s.get('talents') or []:
                         nm = (x.get('talent') or {}).get('name') or ((x.get('spell_tooltip') or {}).get('spell') or {}).get('name')
                         if nm: T[nm] = x.get('talent_rank') or 1
@@ -182,7 +191,7 @@ class Gear:
         with self.lock:
             half.n[cell] += 1
             for e in E: half.ench[e + cell] += 1
-            if tree >= 0: self.trees.setdefault(cell[0], names)
+            self.odd.update(odd)
             g = (cell[0], tree, cell[1]); self.n[g + (side,)] += 1
             for i in I: self.item[g][i + (side,)] += 1
             if cell[1] == 5:
@@ -212,13 +221,13 @@ class Gear:
             for (i, nm, k), c in sorted(self.set[g].items(), key=str): sets.setdefault('%s|%s' % (i, nm), {})[k] = c
             q = lambda v: [round(statistics.median(v), 2), round(statistics.quantiles(v, n=4)[2] if len(v) > 1 else v[0], 2)]
             n = [self.n[g + ('HORDE',)], self.n[g + ('ALLIANCE',)]]
-            out.append({'class': g[0], 'tree': g[1], 'treeName': self.trees.get(g[0], [None] * 3)[g[1]] if g[1] >= 0 else None, 'band': '%d-%d' % BANDS[g[2]] if g[2] < 5 else '60', 'players': sum(n), 'few': sum(n) < 20,
+            out.append({'class': g[0], 'tree': g[1], 'treeName': TREES[g[0]][g[1]] if g[1] >= 0 else None, 'band': '%d-%d' % BANDS[g[2]] if g[2] < 5 else '60', 'players': sum(n), 'few': sum(n) < 20,
                         'horde': n[0], 'alliance': n[1], 'items': top, 'stats': {k: q(v) for k, v in self.stat[g].items() if v}, **({'sets': sets} if sets else {})})
         return out
 
     def talents(self):
         pt = lambda d: {i: {'players': sum(r.values()), 'ranks': {str(k): v for k, v in sorted(r.items())}} for i, r in sorted(d.items(), key=lambda x: -sum(x[1].values()))}
-        return [{'class': c.lower(), 'level': L, 'players': o['n'], 'treeNames': self.trees.get(c), 'points': pt(o['pt'][0]), 'trees': [o['tree'][i] for i in range(3)], 'splits': dict(o['split'].most_common()),
+        return [{'class': c.lower(), 'level': L, 'players': o['n'], 'treeNames': TREES[c], 'points': pt(o['pt'][0]), 'trees': [o['tree'][i] for i in range(3)], 'splits': dict(o['split'].most_common()),
                  'byTree': [pt(d) for d in o['pt'][1:]], 'builds': {b: k for b, k in o['build'].most_common() if k > 2}} for (c, L), o in sorted(self.lv.items(), key=str)]   # a build of one or two people is nobody's business
 
 
@@ -237,6 +246,7 @@ def look(tok, C, G, cell, people, want):
             e, sp, st = [call(tok, region, '/profile/wow/character/%s/%s' % (s, x)) for x in ('equipment', 'specializations', 'statistics')]
             if e: G.add(C, k, p['level'], (p.get('faction') or {}).get('type'), e, sp, st)
         except Stop: return
+        except Exception as x: why['an answer in another shape: ' + type(x).__name__] += 1   # one odd answer never costs the hour
 
 
 def cells(cnt, keep=1):
@@ -274,7 +284,7 @@ def count(tok, out, post=False):
             for v in w.values(): random.shuffle(v)
         list(pool.map(lambda c: look(tok, C[1], G, c, who[1].get(c, []), PER_CELL // 2), ALL))
         list(pool.map(lambda c: look(tok, C[0], G, c, who[0].get(c, []), max(PER_CELL // 2, PER_CELL - C[1].n[c])), ALL))
-    print('counted', [sum(c.n.values()) for c in C], 'not seen for %d days' % DAYS, [sum(c.old.values()) for c in C], 'calls', n_calls, 'minutes', round((time.time() - t0) / 60, 1), 'errors', dict(why), ENDED)
+    print('counted', [sum(c.n.values()) for c in C], 'not seen for %d days' % DAYS, [sum(c.old.values()) for c in C], 'calls', n_calls, 'minutes', round((time.time() - t0) / 60, 1), 'errors', dict(why), ENDED, 'trees we do not know', dict(G.odd))
     if ENDED and not ENDED[0].startswith('all'): sys.exit('ended early, nothing kept: ' + ENDED[0])
     # how many of each class and band there are and still play: both halves count the same
     live = lambda h, c: C[h].n[c] / ((C[h].n[c] + C[h].old[c]) or 1)
