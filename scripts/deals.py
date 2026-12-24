@@ -36,6 +36,7 @@ def read_prices(t):
 
 def picks(hist, mine, frm=None, side='H', known=None, sold=None):
     """hist: read_hist(), mine/frm: read_prices() of your house and of the one to buy at -> [[item, pieces, cost in all, price it sells at], ...]"""
+    from blizzard_prices import paid
     r = rule(); today, H = hist; A = mine[0]; away = frm is not None; src = frm or mine; known = known if known is not None else names(); sold = sold if sold is not None else vendors()
     first = min((d[0] for h in H.values() for d in h if d[4] is not None), default=None); full = today - first - 1 if first is not None else 0
     out = []
@@ -52,7 +53,9 @@ def picks(hist, mine, frm=None, side='H', known=None, sold=None):
         if spd > 0 and full >= 3:
             g = sum(x[4] or 0 for x in h if first < x[0] < today); spd = min(spd, g / full if g > 0 else 0.05)
         if spd < r['SELLS'] or (t[9] is not None and t[9] / 1000 < 0.15): continue
+        k = paid(U, [x[1] for x in d if x[1]], round(sum(x[4] or 0 for x in h if first < x[0] < today) / full * 10) / 10 if full > 0 else None)   # what people really pay (site.js wsWorth)
         R = min(U, A[i][0]) if away and i in A else U
+        if k: R = min(R, int(U * k / 100 + 0.5))
         top, cap, n, cost = min(U * r['CHEAP'], u[0] * r['LOWEST'], R * r['CHEAP']), math.ceil(spd / 2), 0, 0
         for p, q in src[1].get(i) or [tuple(e)]:
             if p > top or n >= cap: break

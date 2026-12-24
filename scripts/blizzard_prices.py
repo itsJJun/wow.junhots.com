@@ -165,7 +165,28 @@ def usual_of(hist, today):
     return out
 
 
-def prices_text(snap, house, cur, suffix_of, usual={}):
+def paid(usual, lows, day):
+    """what people really pay, in percent of the usual price; None where that is the usual price (24 Dec, board). lows = the lowest prices of
+    the same days (3 at least), day = how many go a day (None = not known). jj Market counts the same (its build_data paid()), and the site's pages do (site.js wsPaid)"""
+    if not usual or len(lows) < 3 or day is None or day >= 2000: return None
+    k = max(0.5, (statistics.median(lows) / usual) ** (1 / 3))
+    return round(k * 100) if k < 0.9 else None
+
+
+def worth_of(hist, today, usual):
+    """{item: what a sale of it brings}, only where that is under its usual price: the same as the site's wsWorth"""
+    out, first = {}, min((d for days in hist.values() for d, x in days.items() if x[3] is not None), default=None)
+    n = max(0, today - first - 1) if first is not None else 0
+    for iid, us in usual.items():
+        days = sorted(hist[iid].items()); past = [x for d, x in days if today - 7 <= d < today and x[1]]
+        gone = round(sum(x[3] or 0 for d, x in days if first < d < today) / n * 10) / 10 if n else None
+        k = paid(us, [x[0] for x in past if x[0]], gone)
+        w = int(us * k / 100 + 0.5) if k else us
+        if w != us: out[iid] = w
+    return out
+
+
+def prices_text(snap, house, cur, suffix_of, usual={}, worth={}):
     items, sfx, ladder = {}, {}, {}
     for iid, qty, unit, tl, bl in cur.values():
         e = items.get(iid)
@@ -180,8 +201,9 @@ def prices_text(snap, house, cur, suffix_of, usual={}):
                 else: s[0] = min(s[0], unit); s[1] += qty
                 break
     lines = ['#%d,%d,%d' % (snap, house, len(items))]
-    # the usual price behind them: what a page counts for the pieces the listings don't cover (site.js wsCurve, 23 Dec)
-    lines += ['i,%d,%d,%d,%d' % (i, e[0], e[1], e[2]) + (',%d' % usual[i] if usual.get(i) else '') for i, e in sorted(items.items())]
+    # the usual price behind them: what a page counts for the pieces the listings don't cover (site.js wsCurve, 23 Dec);
+    # then what a sale really brings, where that is less (24 Dec, site.js wsSellsAt)
+    lines += ['i,%d,%d,%d,%d' % (i, e[0], e[1], e[2]) + (',%d' % usual[i] if usual.get(i) else '') + (',%d' % worth[i] if usual.get(i) and worth.get(i) else '') for i, e in sorted(items.items())]
     lines += ['s,%d,%s,%d,%d' % (i, n, e[0], e[1]) for (i, n), e in sorted(sfx.items())]
     for i in sorted(ladder):
         steps = sorted(ladder[i].items())
@@ -489,7 +511,8 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         if d <= today - DAYS: del tsm[d]
     p_secs, h_secs, meta, per_house, lifelog = [], [], {}, {}, []
     for h, t, cur in sorted(got):
-        text, items = prices_text(snap, h, cur, suffix_of, usual_of(state['hist'].get(h, {}), today))
+        H = state['hist'].get(h, {}); us = usual_of(H, today)
+        text, items = prices_text(snap, h, cur, suffix_of, us, {} if fac.get(h) == 'N' else worth_of(H, today, us))   # (the neutral houses: always the usual price)
         prev = state['prev'].get(h)
         log = [] if (region, h) == LIFE_HOUSE else None
         sold = sold_units(prev, cur, log) if compare and prev else None

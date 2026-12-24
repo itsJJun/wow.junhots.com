@@ -143,11 +143,11 @@
     if (histIds) prices().then(function (P) { if (P) setTimeout(function () { if (!full) draw(P); }, 1500); });
   }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
-  // what selling one brings: today's cheapest listing, or its usual price when that listing stands above it (one lone listing
-  // is no price: 22 Dec, board). -> {c, now, us} or null. sure(): are its sales known? (site.js wsSells; null = can't tell)
+  // what selling one brings: today's cheapest listing, or what people pay for it (its usual price, or less: site.js wsWorth) when that listing stands above it (one lone listing
+  // is no price: 22 Dec, board). -> {c, now, us, w} or null. sure(): are its sales known? (site.js wsSells; null = can't tell)
   function sellAt(P, id) {
-    var now = nowPrice(P, id), us = P && P.hist && window.wsUsual ? wsUsual(P.hist, id) : null;
-    return now ? { c: us && us < now ? us : now, now: now, us: us } : null;
+    var now = nowPrice(P, id), us = P && P.hist && window.wsUsual ? wsUsual(P.hist, id) : null, w = us ? wsWorth(P.hist, id) : null;
+    return now ? { c: w && w < now ? w : now, now: now, us: us, w: w } : null;
   }
   function sure(P, id) { return P && P.hist && window.wsSells ? wsSells(P.hist, id) : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
@@ -781,7 +781,7 @@
     if (r.ibop) return out + '<p class="hd-none">Binds when picked up, so you make it for yourself.</p></div>';
     if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
     if (back) out += '<div class="hd-ctot"><span>Auction house' + made + ' <i title="The auction house keeps 5% of the sale">after the 5% cut</i></span><b>' + coin(back) + '</b></div>' +
-      (sell < at.now ? '<p class="hd-none">Counted at its usual price, ' + coin(sell) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
+      (sell < at.now ? '<p class="hd-none">Counted at ' + (at.w < at.us ? 'what people pay' : 'its usual price') + ', ' + (at.w < at.us ? '<span title="' + esc(wsWorthSay(at.us, at.w)) + '">' + coin(sell) + '</span>' : coin(sell)) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
     if (ven) out += '<div class="hd-ctot"><span>A vendor pays' + made + '</span><b>' + coin(ven) + '</b></div>';
     var best = Math.max(back, ven);   // sell where it pays more
     if (best && known && P !== null) {

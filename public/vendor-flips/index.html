@@ -912,7 +912,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   const CUT = 0.95, CHEAP = 0.6, LOWEST = 0.7, STEADY = 0.85, SELLS = 1, LISTED = 3, SHOW = 12, EACH = 100, OLD = 3 * 3600;
   let MK = null, MNEW = null, NM = null, VS = null;   // NM: every item's name and icon, VS: what vendors sell (scripts/vendor_sold.py)
   const stepsOf = (raw, id) => raw.ladder[id] || [[raw.items[id][0], raw.items[id][1]]];
-  // An item with a price to trust: {U: usual, max: what to pay at most, spd: sold a day}, or null. Usual is the middle of the last 7 full days
+  // An item with a price to trust: {U: usual, W: what people pay for it (site.js wsWorth: the usual price or less; the gain counts from it), max: what to pay at most, spd: sold a day}, or null. Usual is the middle of the last 7 full days
   // (3 or more of them, 3 or more listed); the price must also be under every one of those days, and yesterday's not already falling.
   // Nor when a vendor of your side sells it for less than its usual price: anyone can fetch it there.
   function trust(hist, id, side) {
@@ -921,7 +921,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const v = VS[id]; if (v && v[1].includes(side) && v[0] < U) return null;
     if (d[d.length - 1][2] < STEADY * U || d.reduce((n, x) => n + (x[3] || 0), 0) < LISTED * d.length) return null;
     const t = wsTsm(hist, id); if (!t || t.spd < SELLS || !wsSells(hist, id)) return null;   // the lower of TradeSkillMaster's average and our own count
-    return { U, max: Math.min(U * CHEAP, u[0] * LOWEST), spd: t.spd };
+    return { U, W: wsWorth(hist, id) || U, max: Math.min(U * CHEAP, u[0] * LOWEST), spd: t.spd };
   }
   function take(st, max, capUnits) {   // buy the listings priced up to max (cheapest first)
     let units = 0, cost = 0, last = 0;
@@ -935,21 +935,21 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     Object.keys(from.items).forEach(id => {
       const x = NM[id], it = x && [x[0], 0, x[1], x[2]]; if (!it || A.sfx[id] || from.sfx[id]) return;
       const t = trust(hist, id, side); if (!t) return;
-      const R = away && A.items[id] ? Math.min(t.U, A.items[id][0]) : t.U;   // from Booty Bay: never more than the cheapest one at home
+      const us = away && A.items[id] ? Math.min(t.U, A.items[id][0]) : t.U, R = Math.min(us, t.W);   // from Booty Bay: never more than the cheapest one at home
       const b = take(stepsOf(from, id), Math.min(t.max, R * CHEAP), Math.ceil(t.spd / 2)), gain = Math.floor(R * CUT * b.units - b.cost);
-      if (b.units && gain >= EACH * b.units) out.push({ id, it, ...b, gain, R, spd: t.spd, away });
+      if (b.units && gain >= EACH * b.units) out.push({ id, it, ...b, gain, us, paid: R < us ? wsWorthSay(us, R) : '', R, spd: t.spd, away });
     });
     return out.sort((a, b) => b.gain - a.gain).slice(0, SHOW);
   }
   // any item can be a deal, so names and icons come from the item pages' list (as on Auction house)
   const dealIcon = it => ICONS[it[3]] ? icon(it) : '<img class="ic" alt="" loading="lazy" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(it[3] || 'inv_misc_questionmark') + '.jpg">';
   function dealCard(f) {
-    const under = Math.floor((1 - f.cost / f.units / f.R) * 100);
+    const under = Math.floor((1 - f.cost / f.units / f.us) * 100);
     return '<div class="sc dl">' + dealIcon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.it[0]) + '">' + esc(f.it[0]) + '</span>' +
-      '<span class="rt"><span class="plus">' + under + '% under</span><span class="each may">may gain ' + coin(f.gain) + '</span></span>' +
-      '<span class="meta"><span>' + (f.units > 1 ? fmtN(f.units) + ' for ' : 'costs ') + coin(f.cost) + '</span><span>usual price ' + coin(f.R * f.units) + '</span></span>' +
-      '<div class="det"><span>Buy ' + fmtN(f.units) + (f.away ? ' in Booty Bay' : '') + (f.units > 1 ? ', up to ' + coin(f.last) + ' each. The usual price is ' + coin(f.R) + ' each' : '') + '</span>' +
-      '<span>The gain is what is left when it sells at the usual price, after the 5% cut.</span>' +
+      '<span class="rt"><span class="plus">' + under + '% under</span><span class="each may"' + (f.paid ? ' title="' + esc(f.paid) + '"' : '') + '>may gain ' + coin(f.gain) + '</span></span>' +
+      '<span class="meta"><span>' + (f.units > 1 ? fmtN(f.units) + ' for ' : 'costs ') + coin(f.cost) + '</span><span>usual price ' + coin(f.us * f.units) + '</span></span>' +
+      '<div class="det"><span>Buy ' + fmtN(f.units) + (f.away ? ' in Booty Bay' : '') + (f.units > 1 ? ', up to ' + coin(f.last) + ' each. The usual price is ' + coin(f.us) + ' each' : '') + '</span>' +
+      '<span>The gain is what is left when it sells ' + (f.paid ? 'for what people pay, about ' + coin(f.R) + ' each' : 'at the usual price') + ', after the 5% cut.</span>' +
       '<span>About ' + fmtN(Math.max(1, Math.round(f.spd))) + ' sell a day on your auction house.</span></div></div>';
   }
   const fill = (el, arr, none) => { $(el).innerHTML = arr.map(dealCard).join('') || '<span class="empty">' + none + '</span>'; };
