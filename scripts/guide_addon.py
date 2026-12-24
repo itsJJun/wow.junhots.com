@@ -461,6 +461,12 @@ def export(data_dir):
             t = how[str(q)]['how']
             at = how[str(q)].get('at')
             b.append('[%d]={%d,%s,%s%s},\n' % (q, i, lua(nm), lua(t), (',' + lua(at)) if at else ''))
+    # quests with nothing to count whose own words are the step ("Find Spirit Rock and drink the Earth Sapta."), read one
+    # by one (scripts/quest_words.py): the window says those words under the line you are on
+    tp = os.path.join(REPO, 'scripts/data/quest-tasks.json')
+    b.append('}\nns.WORDS = {\n')
+    if os.path.exists(tp):
+        b.append(''.join('[%d]=1,' % q for q in sorted(json.load(open(tp))['words'])) + '\n')
     # where a person stands when the map can't show it (Jun 6 Dec, Sebastian Jurgens: on an oil rig out at sea, off
     # the Tanaris map): said under their stop. scripts/data/guide-npc-where.json, checked by hand
     wp = os.path.join(REPO, 'scripts/data/guide-npc-where.json')
@@ -917,6 +923,32 @@ def export_mobs():
                     o = [nm, icons.get(it[0], 'inv_misc_bag_08'), {}, 'i', it[0]]; objs.append(o)
                 for n in dr:
                     if n not in o[2]: o[2][n] = 0; added += 1
+    # which monster first (the Target button names the first three): one that stands where a route sends you for the quest,
+    # then one near the quest's level, then the likeliest drop. By the drop alone A New Plague, level 9 in Tirisfal Glades,
+    # named Silverpine's level 17 to 19 murlocs (website thread, 23 Dec; 0.3.167)
+    NPCS = (qdb or {}).get('Npc') or {}
+    qa = json.load(open(os.path.join(PUB, 'level-route', 'data', 'quests-all.json'), encoding='utf-8'))['q']
+    fit, doat = zone_fit(qa), {}
+    for f in sorted(glob.glob(os.path.join(PUB, 'level-route', 'data', 'routes', '*.json'))):
+        if re.search(r'-opt\.json$|-u[0-9a-f]{8}\.json$', f): continue
+        for s in json.load(open(f, encoding='utf-8'))['steps']:
+            if s.get('t') == 'do' and s.get('q') and s.get('w') and not s.get('in'): doat.setdefault(s['q'], set()).add(tuple(s['w'][:3]))
+    def spots(n):
+        w = (NPCS.get(str(n)) or {}).get('7') or {}
+        for z, pl in (w.items() if isinstance(w, dict) else ((str(i + 1), p) for i, p in enumerate(w) if p)):
+            if z not in fit: continue
+            c, kx, ky = fit[z]
+            for p in pl: yield int(c), kx[0] * p[1] + kx[1], ky[0] * p[0] + ky[1]
+    def order(q, ids, item):
+        side = str((qa.get(str(q)) or [0, 0, 0, ''])[3] or '').replace('B', 'AH')
+        lv, at = (qa.get(str(q)) or [0, 0])[1] or 0, doat.get(q) or ()
+        most = max(ids.values(), default=0) or 0
+        def key(kv):   # (a drop chance nobody knows, or a tenth of the best one: not the one to send you to)
+            near = (kv[1] or 0) * 10 >= most and any(c == d[0] and math.hypot(x - d[1], y - d[2]) <= 250 for c, x, y in spots(kv[0]) for d in at) if at else False
+            low = int((NPCS.get(str(kv[0])) or {}).get('4') or 0)
+            fr = str((NPCS.get(str(kv[0])) or {}).get('13') or '')   # (your own side's guards carry cloth too: last)
+            return (item and len(fr) == 1 and fr in (side or 'AH'), not near, bool(lv > 0 and low >= lv + 4), -(kv[1] or 0), kv[0])
+        return sorted(ids.items(), key=key)[:60]
     for q, objs in mobs.items():   # (one row an item, whatever it is called)
         its = [o[4] for o in objs if o[3] == 'i' and o[4]]
         assert len(its) == len(set(its)), ('an item twice', q, objs)
@@ -925,7 +957,7 @@ def export_mobs():
         rows = []
         for name, ic, ids, kind, _ in mobs[q]:
             if not ids: continue
-            top = sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60]
+            top = order(q, ids, kind == 'i')
             nm += len(top)
             rows.append('{%s,"%s",%s}' % (lua(name), ic, ','.join('%d,%s' % (i, ('%g' % round(p, 1)) if p else '0') for i, p in top)))
         if rows: b.append('[%d]={%s},\n' % (q, ','.join(rows))); nq += 1
@@ -934,7 +966,7 @@ def export_mobs():
     used = set()
     for q in mobs:
         for name, ic, ids, kind, _ in mobs[q]:
-            used.update(i for i, p in sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60])
+            used.update(i for i, p in order(q, ids, kind == 'i'))
     b.append('-- [npc id] = its name (the Target button)\nns.MOBN = {\n')
     NN = qdb['Npc'] if qdb else {}
     for i in sorted(used):

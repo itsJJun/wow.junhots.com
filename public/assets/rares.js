@@ -75,7 +75,7 @@
     var on = r[0] === S.r;
     return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Gray to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
-      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
+      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' · <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
       (on ? '<div class="rr-more"><p class="rr-where">' + where(r) + '</p>' + door(r) + loot(r, true) + '</div>' : '') + '</li>';
   }

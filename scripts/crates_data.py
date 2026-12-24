@@ -7,6 +7,7 @@ Everything comes from the game's own files (wago.tools db2, product wowf 1.60.1.
 Hand-in NPCs and the few known Supply Officer wares: QuestieDB (Forever), <SRC>/own-items/qdb.json.
 The Shipping Label reward (50 Merchant's Favor, 2000 reputation): Blizzard's Forever quest data.
 Run by hand when the game data changes (CI has no project files):  python3 scripts/crates_data.py
+  --sold: only the sellers, from the item pages (after any change to them); --check: the same, changes nothing
 """
 import collections, csv, json, os, re, sys
 
@@ -23,6 +24,17 @@ HUBS = {   # trade organisation per faction: hand-in NPC, Supply Officer (vendor
     'H': {'org': 'Durotar Supply and Logistics', 'rep': 2587, 'intake': 256386, 'officer': 256384, 'more': [256400]},
 }
 LOOP = {'crate': 248549, 'label': [280179, 280180], 'sealed': {1: [248765, 248766, 248767, 248768], 2: [248770, 248771, 248772, 248773]}}
+
+
+def sold_as_pages(sold):
+    """Who sells it is what the item page says (24 Dec: Copper Tube 2 sellers here, 23 on its page). -> names of what differs"""
+    out = []
+    for i, s in sold.items():
+        x = json.load(open(os.path.join(PUB, 'item/data/i%02d.json' % (int(i) % 100)), encoding='utf-8')).get(i) or {}; src = x.get('src') or {}
+        if not src.get('v') or src['vn'] == s['n']: continue
+        out.append('%s: %d sellers, its page says %d' % (x['n'], s['n'], src['vn'])); s['n'] = src['vn']
+        if s['lim']: s['w'] = [[v[1], v[4]] for v in src['v'] if v[7]][:3]   # (the ones we know sell only a few)
+    return out
 
 
 def rows(p):
@@ -127,6 +139,7 @@ def main():
     favor = {'n': "Merchant's Favor", 'ic': 'racial_dwarf_findtreasure',
              'd': 'Worth a considerable amount of gold and thus used as an interim currency among high-traffic merchant organizations. '
                   'Members of the Durotar Supply and Logistics or Azeroth Commerce Authority would be willing to trade for this.'}
+    sold_as_pages(sold)
     out = {'v': 1, 'vend': vend, 'sold': sold, 'favor': favor, 'zones': {17: 'The Barrens', 44: 'Redridge Mountains'}, 'tiers': TIERS, 'types': TYPES, 'crates': crates, 'items': items, 'hubs': HUBS, 'npcs': npcs, 'label': label,
            'labelFavor': 50, 'loop': LOOP}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -135,4 +148,8 @@ def main():
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1:   # --sold: only who sells it, from the item pages; --check: looks, exits 1 when it differs (site-checks)
+        d = json.load(open(OUT, encoding='utf-8')); bad = sold_as_pages(d['sold'])
+        if '--sold' in sys.argv and bad: json.dump(d, open(OUT, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+        print('\n'.join(bad[:9])); print(len(bad), 'materials name other sellers than their item page'); sys.exit(1 if bad and '--check' in sys.argv else 0)
     sys.exit(main())

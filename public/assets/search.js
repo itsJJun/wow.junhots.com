@@ -55,7 +55,7 @@
       var z = {}, q = (r[1] || {}).q || {}, dn = {};
       QUESTS = Object.keys(q).map(function (k) {
         var v = q[k]; if (v[2]) z[v[2]] = (z[v[2]] || 0) + 1;
-        return { n: v[0], l: v[0].toLowerCase(), h: '/quest/' + k + '/' + v[4], lv: Math.max(+v[1] || 0, +(v[5] || 0)), w: v[2] || '', f: v[3], id: k };
+        return { n: v[0], l: v[0].toLowerCase(), h: '/quest/' + k + '/' + v[4], lv: Math.max(+v[1] || 0, +(v[5] || 0)), w: v[2] || '', wh: v[9], f: v[3], id: k };
       });
       DUN.forEach(function (x) { dn[x.n] = 1; });   // (a dungeon is listed as a dungeon, not again as a zone)
       ZONES = Object.keys(z).filter(function (n) { return !dn[n]; }).map(function (n) { return { n: n, l: n.toLowerCase(), h: '/quest/?z=' + encodeURIComponent(n), c: z[n] }; });
@@ -87,7 +87,7 @@
   var QC = ['#9d9d9d', '#fff', '#1eff00', '#4d9dff', '#c27cf2', '#ff8000'];
   // level, zone, side; on a phone the quest's name comes first: side, then zone, are left out whole where the line has no room
   function qmeta(x) {
-    var p = [x.lv ? 'Level ' + x.lv : '', x.w || '', x.f ? (x.f === 'A' ? 'Alliance' : 'Horde') : ''].filter(Boolean), room = innerWidth > 640 ? 1e9 : (innerWidth - 84) / 6.9;
+    var p = [x.lv ? 'Level ' + x.lv : '', x.wh && myFac() === 'H' ? x.wh : x.w || '', x.f ? (x.f === 'A' ? 'Alliance' : 'Horde') : ''].filter(Boolean), room = innerWidth > 640 ? 1e9 : (innerWidth - 84) / 6.9;
     while (p.length > 1 && x.n.length + .87 * p.join(' · ').length > room) p.pop();
     return esc(p.join(' · '));
   }

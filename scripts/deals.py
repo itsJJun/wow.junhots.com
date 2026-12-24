@@ -5,7 +5,7 @@ counts how many made gold after the 5% cut. The history goes out with two more l
 over the last 14 days. The page's words follow that count, and under 7 in 10 it hides the lists.
 The rule's numbers are read from the page, so there is one place to change them; check-site.cjs `deals` checks both pick the same.
   python3 scripts/deals.py --pick history.txt prices.txt [from-prices.txt]     the picks for those files (the format of /api/blizh, /api/bliz)"""
-import json, math, os, re, sys
+import json, math, os, re, statistics, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); PUB = os.path.join(HERE, '..', 'public')
 KEEP, WAIT = 14, 3        # days of score, days a deal has to sell
 
@@ -36,6 +36,7 @@ def read_prices(t):
 
 def picks(hist, mine, frm=None, side='H', known=None, sold=None):
     """hist: read_hist(), mine/frm: read_prices() of your house and of the one to buy at -> [[item, pieces, cost in all, price it sells at], ...]"""
+    from blizzard_prices import paid
     r = rule(); today, H = hist; A = mine[0]; away = frm is not None; src = frm or mine; known = known if known is not None else names(); sold = sold if sold is not None else vendors()
     first = min((d[0] for h in H.values() for d in h if d[4] is not None), default=None); full = today - first - 1 if first is not None else 0
     out = []
@@ -43,7 +44,7 @@ def picks(hist, mine, frm=None, side='H', known=None, sold=None):
         if i not in known or i in mine[2] or i in src[2]: continue
         h = H.get(i) or []; d = [x for x in h if today - 7 <= x[0] < today and x[2]]
         if len(d) < 3: continue
-        u = sorted(x[2] for x in d); U = u[len(u) // 2]; v = sold.get(i)
+        u = sorted(x[2] for x in d); U = int(statistics.median(u)); v = sold.get(i)
         if v and side in v[1] and v[0] < U: continue
         if d[-1][2] < r['STEADY'] * U or sum(x[3] or 0 for x in d) < r['LISTED'] * len(d): continue
         t = next((x for x in reversed(h) if today - x[0] <= 3 and x[6] is not None), None)   # (site.js wsTsm)
@@ -52,7 +53,9 @@ def picks(hist, mine, frm=None, side='H', known=None, sold=None):
         if spd > 0 and full >= 3:
             g = sum(x[4] or 0 for x in h if first < x[0] < today); spd = min(spd, g / full if g > 0 else 0.05)
         if spd < r['SELLS'] or (t[9] is not None and t[9] / 1000 < 0.15): continue
+        k = paid(U, [x[1] for x in d if x[1]], round(sum(x[4] or 0 for x in h if first < x[0] < today) / full * 10) / 10 if full > 0 else None)   # what people really pay (site.js wsWorth)
         R = min(U, A[i][0]) if away and i in A else U
+        if k: R = min(R, int(U * k / 100 + 0.5))
         top, cap, n, cost = min(U * r['CHEAP'], u[0] * r['LOWEST'], R * r['CHEAP']), math.ceil(spd / 2), 0, 0
         for p, q in src[1].get(i) or [tuple(e)]:
             if p > top or n >= cap: break
