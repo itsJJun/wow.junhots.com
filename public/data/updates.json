@@ -1,6 +1,38 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "new",
+    "title": "Home shows the game's holidays",
+    "text": "What is on now or starts within 30 days, like Winter Veil until January 2, with the game's own dates. A click opens that holiday's quests, and with your character loaded it says how many you can do now.",
+    "link": "/",
+    "linkText": "Open Home"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Gathering map: silver, gold and truesilver are as rare as in the game",
+    "text": "Best zones counted far too many rare veins in some zones: 21 gold veins standing in Tanaris at one time, when it is about one. A rare vein now counts as 5 of 100 in a common vein's place, as the Classic data has it. Iron in Tanaris, tin in Dustwallow Marsh, and silver and truesilver in four zones were missing from the map and are on it now.",
+    "link": "/gathering-map/?p=ore",
+    "linkText": "See the best zones for ore"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "new",
+    "title": "Enchants by what players really wear",
+    "text": "The Enchants page now counts what players have on their gear, from Blizzard's own character pages: about 4,500 players of every class and level, counted again each week. Every formula says how many of 100 players wear it, and enchant pages and Craft finder say it too, armor kits included. Best enchant per slot goes by our own stat weights and shows what most players of that class wear.",
+    "link": "/enchants/",
+    "linkText": "See Enchants"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Dungeons: a route that did not load says so",
+    "text": "When your route file did not come through, the Dungeons page said \"Not on your route\". It now asks for the file again, and if it still does not come it says so, with a button to try again.",
+    "link": "/dungeons/",
+    "linkText": "See Dungeons"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "fix",
     "title": "One Artisan's Tier piece, as the game allows",
     "text": "The game lets you wear only one of the crafted \"Artisan's Tier\" epics, but half of the level 60 Best gear lists named two or three. Best gear now names the one that does the most for all your slots, and jj Gear 0.2.75 does the same. Classic's Dungeon Set 2 pieces are out of the lists: nobody on Forever wears them.",

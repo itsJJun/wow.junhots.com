@@ -71,9 +71,9 @@ def standing(sql, tr, out_n, Z, D):
     def share(l, lim):   # how likely each member is the one (or one of lim) that stands: a chance of its own, the others alike
         if not lim: return {k: 1 for k, _ in l}
         own = sum(c for _, c in l)
-        if lim == 1 and own:
+        if own:   # each of the lim draws goes by the chances (a gold vein among mithril: 4 of 100), also where more than one stands
             rest = max(0, 100 - own) / 100 / (sum(1 for _, c in l if not c) or 1)
-            return {k: c / max(100, own) if c else rest for k, c in l}
+            return {k: min(1, lim * (c / max(100, own) if c else rest)) for k, c in l}
         return {k: min(1, lim / len(l)) for k, _ in l}
     mem, kids, size = collections.defaultdict(list), collections.defaultdict(list), collections.Counter(group.values())
     for g, (p, c) in pool.items(): mem[p].append((g, c))
@@ -116,7 +116,10 @@ def standing(sql, tr, out_n, Z, D):
     filled = {k: sum(c[1] for (_, kk), c in place.items() if kk == k) / sum(len(c[0]) for (_, kk), c in place.items() if kk == k) for k in ('herb', 'ore')}
     # a kind Classic does not know (None) counts like the others at its place
     rate = lambda i, um: here[(um, i)][1] / here[(um, i)][0] if here[(um, i)][0] >= 8 else world[i][1] / world[i][0] if world[i][0] else None
-    RARE = re.compile(r'Silver|Gold|Truesilver|Dark Iron')   # a rare vein in a common one's place: never more often than it is in Classic
+    # A silver, gold or truesilver vein stands in a common vein's place. CMaNGOS' newer groups give each of them 5 of 100 (all 300 of them); its
+    # older pools have a third each for copper, tin and silver, or nothing but gold (16 in Tanaris, their iron is lost): nobody measured those.
+    # So 5 of 100 everywhere (Market and board, 24 Dec: 21 gold veins in Tanaris at one time, three times the next zone).
+    rare = {i for i, n in enumerate(out_n) if n[2] == 'ore' and re.search(r'Silver|Gold|Truesilver', n[1]) and "Fool's" not in n[1]}
     out = {}
     for um in Z:
         for k in ('herb', 'ore'):
@@ -127,12 +130,15 @@ def standing(sql, tr, out_n, Z, D):
                 if s: s[2].add(i)
                 else: s = (x, y, {i}); spots.append(s); grid.setdefault((int(x * 2), int(y * 2)), []).append(s)
             for _, _, s in spots:
-                w = {i: rate(i, um) for i in s}; known = [v for v in w.values() if v is not None]; mid = sum(known) / len(known) if known else 1
+                o = out.setdefault(um, {}); few = s & rare
+                for i in few: o[i] = o.get(i, 0) + p * .05
+                if not s - rare: continue
+                w = {i: rate(i, um) for i in s - rare}; known = [v for v in w.values() if v is not None]; mid = sum(known) / len(known) if known else 1
                 w = {i: mid if v is None else max(v, 1e-4) for i, v in w.items()}; t = sum(w.values())
                 for i, v in w.items():
-                    q = p * v / t
-                    if RARE.search(out_n[i][1]) and world[i][0]: q = min(q, max(rate(i, um), world[i][1] / world[i][0]))
-                    o = out.setdefault(um, {}); o[i] = o.get(i, 0) + q
+                    q = p * (1 - .05 * len(few)) * v / t
+                    if 'Dark Iron' in out_n[i][1] and world[i][0]: q = min(q, max(rate(i, um), world[i][1] / world[i][0]))   # never more often than in Classic
+                    o[i] = o.get(i, 0) + q
         if LOTUS in Z[um][2]: out.setdefault(um, {})[LOTUS] = 1
     print('  standing at one time: %d of %d spots; herbs %d%%, ore %d%% of the places' % (sum(sum(o.values()) for o in out.values()), sum(sum(z[2].values()) for z in Z.values()), 100 * filled['herb'], 100 * filled['ore']))
     return {um: {i: round(v, 1) for i, v in sorted(o.items())} for um, o in out.items()}
@@ -202,6 +208,22 @@ def main():
             if not um or str(um) not in mini: continue
             for p in pts or []:
                 if p and p[0] is not None and p[0] >= 0: e['sp'][um].append((round(p[0], 1), round(p[1], 1)))
+    # Questie's list lacks a few kinds in a whole zone (Iron Deposit in Tanaris): CMaNGOS names the zone of a group ("Tanaris - Iron Deposit |
+    # Silver Vein | Gold Vein (1) Ore 000") and says where its spots are (24 Dec)
+    of = {i: n for n, e in nodes.items() for i in e['ids']}; zone = {n: u for u, n in UNAME.items()}
+    gz = {i: zone.get(n.replace("\\'", "'").replace("Un'goro", "Un'Goro").split(' - ')[0]) for i, n, t in table(sql, 'spawn_group', ['Id', 'Name', 'Type']) if t == 1}
+    where = {g: (m, x, y) for g, m, x, y in table(sql, 'gameobject', ['guid', 'map', 'position_x', 'position_y'])}
+    holds, add = collections.defaultdict(list), collections.defaultdict(list)
+    for i, o in table(sql, 'spawn_group_entry', ['Id', 'Entry']):
+        if gz.get(i) and o in of: holds[i].append(of[o])
+    for i, g in table(sql, 'spawn_group_spawn', ['Id', 'Guid']):
+        for z in tr['zones']:
+            if i in holds and g in where and z[0] == gz[i] and z[1] == where[g][0]:
+                x, y = round((z[5] - where[g][2]) / (z[5] - z[4]) * 100, 1), round((z[3] - where[g][1]) / (z[3] - z[2]) * 100, 1)
+                if 0 <= x <= 100 and 0 <= y <= 100:
+                    for n in holds[i]: add[(n, z[0])].append((x, y))
+    for (n, um), l in sorted(add.items()):
+        if len(l) >= 8 and str(um) in mini and not nodes[n]['sp'].get(um): nodes[n]['sp'][um] = l; print('  + %s in %s: %d spots' % (n, UNAME[um], len(set(l))))
     out_n, Z, D = [], {}, {}
     order = sorted(nodes.items(), key=lambda kv: (kv[1]['kind'] != 'herb', kv[1]['skill'] if kv[1]['skill'] is not None else 999, kv[0]))
     for n, e in order:

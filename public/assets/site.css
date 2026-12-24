@@ -401,6 +401,7 @@ html.ws-site[data-theme="light"] .ws-utabs > input:checked + label { color: var(
 /* ---- /setup/ */
 .ws-setup code { font-size: 13px; background: var(--panel2, var(--panel)); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; overflow-wrap: anywhere; }
 .ws-setup .ws-credits { margin-top: 10px; }
+.ws-setup .ws-also { margin-top: 18px; color: var(--muted); }
 /* addon rows: what it is on the left, how to get it on the right (ours download here, others open CurseForge) */
 .ws-setup .ws-credits li { display: flex; align-items: center; gap: 14px; }
 .ws-setup .ws-credits li > div { flex: 1; min-width: 0; }
@@ -1295,3 +1296,20 @@ html.ws-site[data-theme="light"] .nf .ws-sr b[style] { filter: brightness(.62) s
 html.ws-site .ws-rem { margin: 2px 0 10px; color: var(--muted, var(--ws-muted)); font-size: 13px; line-height: 1.45; } html.ws-site .ws-rem[hidden] { display: none; }
 /* Farm finder, Flips: one line between the page's top part and its first section, not two */
 html.ws-site[data-theme="light"] #topSec:has(~ section.card.wf-sec) { border-bottom: 0; }
+
+/* Home: holidays (24 Dec), in two or three columns like the lists above and the tools below; on a phone the rows of Prices on the move */
+.ws-hols { container: ws-pn / inline-size; }
+.ws-hl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gg); min-height: 60px; } .ws-hl[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ws-main .ws-hl a { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 1px 14px; align-items: center; padding: 10px 0 10px 2px; color: var(--ink); text-decoration: none !important; }
+.ws-hl img { grid-row: span 2; width: 36px; height: 36px; border-radius: 8px; box-shadow: 0 0 0 1px #000, 0 0 0 2px #5b4b26; transition: filter .15s; }
+.ws-hl b { font-size: 15px; align-self: end; } .ws-hl .ln { font-size: 13.5px; color: var(--muted); align-self: start; } .ws-hl i { font-style: normal; } .ws-hl i::before { content: ", "; } .ws-hl .dy.on { color: #8fe07a; }
+.ws-hl a:hover b { color: var(--gold); } .ws-hl a:hover img { filter: brightness(1.2); }
+html[data-theme="light"] .ws-hl .dy.on { color: #237431; }
+@container ws-pn (max-width: 720px) {
+  .ws-hols .ws-pnh h2 { flex: 0 1 auto; }
+  .ws-hl, .ws-hl[data-n="3"] { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .ws-main .ws-hl a { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 8px; min-height: 41px; padding: 5px 0; box-sizing: border-box; border-bottom: 1px solid var(--line); }
+  .ws-hl img { width: 28px; height: 28px; border-radius: 4px; box-shadow: none; } .ws-hl b { font-size: 14px; font-weight: 600; align-self: center; } .ws-hl b:has(+ .ln > i) { align-self: end; } .ws-hl b:not(:has(+ .ln > i)) { grid-row: span 2; }
+  .ws-hl .ln { display: contents; } .ws-hl .dy { grid-area: 1 / 3 / span 2; font-size: 14px; color: var(--muted); } .ws-hl .nw { display: none; }
+  .ws-hl i { grid-area: 2 / 2; font-size: 12.5px; color: var(--muted); align-self: start; } .ws-hl i::before { content: none; }
+}

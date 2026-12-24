@@ -953,7 +953,7 @@
       var bits = [];
       if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '') + (h.cu && h.cu[0] ? ' for ' + h.cu[0] + '\u00a0' + esc(h.cu[2]) : '')); }
       if (h.wd) bits.push('drops from any of ' + nf(h.wd[0]) + ' monsters, ' + wdLv(h.wd));
-      else if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
+      else if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' monsters') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
       if (h.b && (h.wd || !h.d)) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
       if (h.q) bits.push('is a quest reward');
       if (h.o) bits.push('is found in ' + esc(h.o[0][1]));
@@ -981,10 +981,14 @@
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + rurl(r.id, r.sl)) + findBox() + '</span></header>' + learnLine(r) +
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +
-      '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + cdFact(r) + '</div></div>' +
+      '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + cdFact(r) + (r.p === 'enchanting' && / - /.test(r.n) ? '<div class="hd-fact" id="hdWorn" hidden></div>' : '') + '</div></div>' +
       '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-learn">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
       '<p class="hq-srcs"><a href="/about/" title="Recipes: Profession leveling data (Forever), the game\'s own files and Blizzard\'s Forever recipe data. Trainer prices and drop chances marked C: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
+    // an enchant: how many players wear it, and who most of them are (the Enchants page's count)
+    var hw = document.getElementById('hdWorn');
+    if (hw && window.wsWorn) wsWorn().then(function (j) { if (!j) return; var t = j.share(r.n, wsMySide()), c = t.cls.slice(0, 2).filter(function (x, i) { return !i || x[1] > t.pct / 5; });
+      hw.innerHTML = '<img src="/assets/icons/' + (c.length ? 'classicon_' + c[0][0].toLowerCase() : 'inv_enchant_duststrange') + '.webp" alt="">' + '<span title="' + (t.pct ? 'From ' : 'None of ') + nf(j.n) + ' players in guilds, last ' + j.days + ' days"><b>' + (!t.pct ? 0 : t.pct < .5 ? 'Under 1' : Math.round(t.pct)) + ' of 100</b> players wear it' + (c.length ? (c.reduce(function (a, x) { return a + x[1]; }, 0) > t.pct / 2 ? ', most are ' : ', most often ') + c.map(function (x) { return x[0] + 's'; }).join(' and ') : '') + '</span>'; hw.hidden = false; });
     // the seller's or dropper's card on the page, beside its list: the first row with a map spot to start, any row switches it
     var lst = root.querySelector('.hd-grid .hd-vend') || root.querySelector('.hd-grid .hd-drop') || root.querySelector('.hd-grid .hd-talk');
     if (lst && window.wsNpcInline) {

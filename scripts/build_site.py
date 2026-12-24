@@ -589,10 +589,14 @@ def build_home(updates):
             '<div class="ws-pick" hidden></div></div></section>\n'
             '<section class="ws-sec ws-start"><h2>Start here</h2><div class="ws-steps">%s</div></section>\n' % step_html +
             HOME_FIRST +
-            '<div class="ws-bandw"><div class="ws-band">' + latest + now + '</div></div>\n' + '\n'.join(secs))
+            '<div class="ws-bandw"><div class="ws-band">' + latest + now + '</div></div>\n' + HOLIDAYS + '\n'.join(secs))
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
         own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))
+
+
+# the next three holidays, by the game's own calendar: filled by site.js holidays()
+HOLIDAYS = '<section class="ws-sec ws-hols"><div class="ws-pnh"><h2>Holidays</h2><a href="/quest/?k=64">Holiday quests</a></div><div class="ws-hl"></div></section>\n'
 
 
 # Home, before its first paint: the title and place of last time (site.js homeTop and startHere do the rest), so nothing on the page jumps
@@ -651,19 +655,19 @@ def build_updates(updates):
 CREDITS = [
     ('Marcellus font', 'https://fonts.google.com/specimen/Marcellus', 'The heading font, by Astigmatic (SIL Open Font License).'),
     # (name, url or None, what it gives the tools)
-    ('MythicSim Forever engine', 'https://github.com/sage3648/mythicsim-forever-engine', 'Combat sims (MIT license) behind our own leveling stat weights on Gear upgrades.'),
-    ('Forever Leveling BiS addon', None, 'Gear rules (ported from its scoring) behind Gear upgrades, and the stat weights for the enchant ranking on Enchants.'),
+    ('MythicSim Forever engine', 'https://github.com/sage3648/mythicsim-forever-engine', 'Combat sims (MIT license) behind our own leveling stat weights on Gear upgrades and Enchants.'),
+    ('Forever Leveling BiS addon', None, 'Gear rules (ported from its scoring) behind Gear upgrades.'),
     ('wago.tools', 'https://wago.tools/', 'Forever\'s own game data tables: item stats, icons, random suffixes and gear rules for Gear upgrades, and the profession art behind recipe titles.'),
     ('wowtbc.gg WoW Forever database', 'https://wowtbc.gg/warcraftforever/', 'Recipes, reagents, skill levels and trainer data for Profession leveling and the Craft finder.'),
     ('classicplus.io', 'https://classicplus.io/', 'The daily level census, Horde and Alliance, that Mat timing, Who plays and the "level crowd" tags read.'),
     ('TradeSkillMaster public data', 'https://www.tradeskillmaster.com/', 'How much of each item sells in a day, and its price history, on every page with auction prices.'),
-    ('Blizzard Battle.net API', 'https://develop.battle.net/', 'Hourly auction prices, listed counts and random suffix prices for every auction house in the US and Europe. Item stats and quest rewards for Gear upgrades.'),
+    ('Blizzard Battle.net API', 'https://develop.battle.net/', 'Hourly auction prices, listed counts and random suffix prices for every auction house in the US and Europe. Item stats and quest rewards for Gear upgrades. Which enchants players wear, for Enchants: numbers only, never a name.'),
     ('Forever AH', 'https://forever-ah.com/', 'Backup for the hourly prices of one Horde auction house (also read from Blizzard\'s Battle.net API).'),
     ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'In-game auction scans (with jj Snapshot\'s own scan): the file you load yourself, and the prices for each random suffix.'),
     ('Wowhead (WoW Forever)', 'https://www.wowhead.com/forever/', 'Vendor prices, the Warlock guide links and item pages for items this site has no card for yet.'),
     ('Dungeon Journal addon (by Exehn)', None, 'Bosses, drops and how often they drop, dungeon quests and where each boss stands, on Dungeons, item pages, Gear upgrades and in the Level 1-60 route.'),
     ('Questie / QuestieDB addon (Forever)', 'https://github.com/Questie/Questie', 'Where each NPC and monster stands and its level, for the NPC cards (hover a name), the Level 1-60 route and the Farm finder, the steps of the quest pages (also "What to do") and who gives a quest, and quest rewards for Gear upgrades (GPL-3.0).'),
-    ('CMaNGOS Classic-DB', 'https://github.com/cmangos/classic-db', 'Classic drop chances for the Farm finder (GPL-3.0). Forever may have changed some; the page says so. Which items drop in the world, for Gear upgrades.'),
+    ('CMaNGOS Classic-DB', 'https://github.com/cmangos/classic-db', 'Classic drop chances for the Farm finder (GPL-3.0). Forever may have changed some; the page says so. Which items drop in the world, for Gear upgrades. How many herbs and veins stand at one time, for the Gathering map.'),
     ('AzerothCore', 'https://www.azerothcore.org/', 'Which game model each NPC uses, so the NPC cards can show Blizzard\'s picture of it (AGPL-3.0 data).'),
     ('OpenMap addon', 'https://github.com/openmap-world/openmap', 'The list of the game\'s dungeon map files and the boss spots in Lower Blackrock Spire, on Dungeons (MIT licence, /dungeons/data/OpenMap-LICENSE.txt). The maps are Blizzard\'s own.'),
     ('What\'s Training addon', None, 'Forever trainer prices for recipes and profession ranks, on the recipe pages and Profession leveling (MIT licence, /recipe/data/WhatsTraining-LICENSE.txt).'),
@@ -770,13 +774,10 @@ SETUP_ADDONS = [
     # (name, link, what for, needed by). One short line each (Jun 3 Dec: no text walls)
     ('jj Snapshot', '/downloads/GearSnapshot.zip', 'Your gear, recipes, quests, bags and auction prices. Made for this site.',
      'Every tool.'),
-    ('jj Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game, one stop at a time.', 'Level 1-60 route.'),
-    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'Optional. jj Snapshot already scans prices.',
-     'Prices.'),
-    ('TradeSkillMaster', 'https://www.curseforge.com/wow/addons/tradeskill-master', 'Optional. jj Snapshot already saves your bags.',
-     'Bags and bank.'),
-    ('Forever Leveling BiS', None, 'Optional. A spec you pick here wins over your talents.',
+    # (24 Dec: instead of Forever Leveling BiS. jj Gear does its job, and Gear upgrades reads the spec you pick in it)
+    ('jj Gear', '/downloads/JunhotsGear.zip', 'Optional. Says in game if an item is an upgrade, with the scores of this site.',
      'Gear upgrades.'),
+    ('jj Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game, one stop at a time.', 'Level 1-60 route.'),
 ]
 
 
@@ -796,8 +797,9 @@ def build_setup():
             '<div class="ws-prose ws-setup">'
             '<p class="ws-phone-note">This part is done on your gaming PC, not on a phone.</p>'
             '<h2>1. Install the addons</h2>'
-            '<p>Ours: <b>Download</b>, then unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>. Others: the CurseForge app (<b>WoW Forever</b> version).</p>'
+            '<p><b>Download</b>, then unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>.</p>'
             '<ul class="ws-credits">%s</ul>'
+            '<p class="ws-also">You use Auctionator or TradeSkillMaster? The site reads their prices and bags too.</p>'
             '<h2>2. Make the game save your files</h2>'
             '<p>WoW writes the files on <code>/reload</code>.</p>'
             '<ul class="ws-steps"><li><b>Prices:</b> open the auction house, click <b>jj Snapshot scan</b> (above the window) or Auctionator\'s Full Scan, wait for 100%%, then <code>/reload</code>.</li>'

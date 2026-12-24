@@ -1576,12 +1576,23 @@ const MKT = (function () {
     return '<table><thead><tr><th>Day (your AH)</th><th class="num">Usual price</th><th class="num" title="The most that were listed at one time that day">Most listed</th><th class="num" title="Gone before their time ran out: sold, or taken down by the seller">Gone</th></tr></thead><tbody>' +
       h.slice().reverse().map(d => '<tr><td>' + dayName(d[0]) + (d[0] === OURS.today ? ' (so far)' : '') + '</td><td class="num">' + (d[2] ? coin(d[2]) : '<span class="dim">—</span>') + '</td><td class="num">' + fmtN(d[3]) + '</td><td class="num">' + (d[4] === null ? '<span class="dim">—</span>' : fmtN(d[4])) + '</td></tr>').join("") + '</tbody></table>';
   }
+  // armor kits, scopes, spikes and spurs: how many of 100 players have one on (the Enchants page's weekly count, scripts/worn_enchants.py). A player
+  // can wear a kit on four pieces, so the line names the piece that has it most, never a sum. Asked for once, when a row of such a profession opens
+  let WORN;   // undefined = not asked, null = on its way or not to be had
+  const ON = { HEAD: "head", SHOULDER: "shoulders", CHEST: "chest", LEGS: "legs", HANDS: "hands", FEET: "feet", MAIN_HAND: "weapon", OFF_HAND: "shield", RANGED: "bow or gun" };
+  function wornHtml(r) {
+    if (!["leatherworking", "engineering", "blacksmithing"].includes(S.prof) || !window.wsWorn) return "";
+    if (WORN === undefined) { WORN = null; wsWorn().then(j => { WORN = j; if (j) document.querySelectorAll("[data-worn]").forEach(e => { e.outerHTML = wornHtml({ n: e.dataset.worn }); }); }); }
+    if (!WORN) return '<div data-worn="' + esc(r.n) + '" hidden></div>';
+    const t = WORN.share(r.n, wsMySide());
+    return t.pct && ON[t.slot] ? '<div class="small" style="margin-top:4px" title="From ' + fmtN(WORN.n) + ' players in guilds, last ' + WORN.days + ' days">' + (t.pct < .5 ? "Under 1" : Math.round(t.pct)) + ' of 100 players wear it on their ' + ON[t.slot] + '.</div>' : "";
+  }
   function moveHtml(x) {
     const h = (market.hist && market.hist[x.r.id]) || [];
     const rows = h.map(([d, q, p]) => '<tr><td>' + dayName(d) + '</td><td class="num">' + fmtN(q) + '</td><td class="num">' + (p ? coin(p) : '<span class="dim">—</span>') + '</td><td class="num dim">' + (market.trend && market.trend.mk[d] ? "×" + market.trend.mk[d].toFixed(1) + " since then" : "latest") + '</td></tr>').join("");
     const t = x.mv.tsm;
     return '<div class="mvbox"><b>Is it selling?</b> ' + mvPill(x.mv) + '<div class="small" style="margin-top:4px">' + esc(x.mv.why) + '</div>' +
-      statsHtml(x) +
+      wornHtml(x.r) + statsHtml(x) +
       (t && t.sr > 0 ? '<div class="small muted" style="margin-top:4px">Deposits you pay per sale at this rate: ' + coin(x.depEach) + '. "Time to sell" assumes buyers take the cheapest listing first.</div>' : '') +
       '<div class="small muted" style="margin-top:4px">Hourly prices: <a href="' + bbbUrl(x.r) + '" target="_blank" rel="noopener">' + esc(x.r.n) + ' on BootyBayBroker</a>. Its sold-per-day is an estimate from hourly scans, while TSM counts recorded sales, so the two can differ a lot.</div>' +
       (x.mv.local && x.mv.local.k !== "none" ? '<div class="small muted" style="margin-top:4px">Your own scans say ' + MV[x.mv.local.k][0] + ': ' + esc(x.mv.local.why) + '</div>' : '') +

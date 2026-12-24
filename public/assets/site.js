@@ -540,6 +540,27 @@
     "fe": ["Stranglethorn Fishing Extravaganza", 0, []]
   };
   window.wsHolidays = function () { return Object.keys(WHEN).map(function (k) { return wsWhen(k); }); };
+  // Home: the holidays that are on or start within 30 days (24 Dec; board: further ahead is no news). The dates are the game's own; a click opens the holiday's quests.
+  // With your character: how many of its quests you can do now. While Winter Veil's presents wait for December 25, that instead
+  var HOLPIC = { wv: 'inv_holiday_christmas_present_01', lv: 'inv_valentinescard02', he: 'inv_misc_bag_28_halloween', hf: 'inv_misc_food_59', mf: 'spell_fire_masterofelements', lf: 'inv_misc_lantern_01', df: 'inv_misc_ticket_darkmoon_01' };
+  window.wsHolidayFor = function (H, k) {   // how many quests of a holiday are open for your character, by side, class and the level they ask for
+    var c = window.WSNPC || {}, me = myChar(), f = c.fac ? c.fac() : null, b = HOLCLS.indexOf(me.cls), lv = +me.level || 0, n = 0; if (!f || b < 0 || !lv) return 0;
+    Object.keys(H).forEach(function (h) { if ((h === 'wg' ? 'wv' : h.slice(0, 2)) !== k || !wsWhen(h).now) return; H[h].forEach(function (q) { if ((!q[0] || q[0] === f) && (!q[1] || q[1] & 1 << b) && q[2] <= lv) n++; }); });
+    return n;
+  };
+  var HOLCLS = ['WARRIOR', 'PALADIN', 'HUNTER', 'ROGUE', 'PRIEST', 'SHAMAN', 'MAGE', 'WARLOCK', 'DRUID'];
+  function holidays(H) {
+    var e = document.querySelector('.ws-hl'); if (!e) return;
+    var l = Object.keys(HOLPIC).map(function (k) { var w = wsWhen(k); w.k = k; return w; }).filter(function (w) { return w.at && w.at < Date.now() + 30 * 864e5; }).sort(function (a, b) { return a.at - b.at; }).slice(0, 3);
+    e.parentNode.hidden = !l.length; e.dataset.n = l.length;
+    e.innerHTML = l.map(function (w) {
+      var gift = w.k === 'wv' && w.now && !wsWhen('wg').now, n = H && H.wv && w.now && !gift ? wsHolidayFor(H, w.k) : 0;
+      var more = gift ? 'presents from December 25' : n ? n + (n === 1 ? ' quest' : ' quests') + ' for you' : w.land ? 'in ' + (w.land === 'E' ? 'Elwynn Forest' : 'Mulgore') : '';
+      return '<a href="/quest/?k=64&q=' + encodeURIComponent(w.name.toLowerCase()) + '"><img src="https://wow.zamimg.com/images/wow/icons/large/' + HOLPIC[w.k] + '.jpg" alt="" width="36" height="36"><b>' + w.name + '</b>' +
+        '<span class="ln"><span class="dy' + (w.now ? ' on' : '') + '">' + (w.now ? '<span class="nw">Now </span>until ' + w.when.replace(/^.*until /, '') : w.when.replace(/^in (.+?), /, '')) + '</span>' + (more ? '<i>' + more + '</i>' : '') + '</span></a>';
+    }).join('');
+    if (!H && l.some(function (w) { return w.now; }) && myChar().level) fetch('/quest/data/holidays.json').then(function (r) { return r.json(); }).then(holidays).catch(function () {});
+  }
   // key -> { name, when: "now, until January 2" | "February 11 to 16" | "", now, land: E | M | "" }. dfE, dfM: the fair in one place only; wg: Winter Veil's presents, from December 25
   window.wsWhen = function (k, at) {
     var w = WHEN[k === 'wg' ? 'wv' : k.slice(0, 2)], now = at || Date.now(), y = new Date(now).getFullYear(), best = null, side = k.length > 2 ? k.slice(2) : '';
@@ -556,8 +577,9 @@
     });
     if (!best) return { name: w[0], when: '', now: false };
     var on = now >= +best.a, land = best.in_ ? 'in ' + (best.in_ === 'E' ? 'Elwynn Forest' : 'Mulgore') + ', ' : '';
-    return { name: w[0], now: on, land: best.in_, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
+    return { name: w[0], now: on, at: +best.a, land: best.in_, when: on ? 'now' + (land ? ' ' : ', ') + land + 'until ' + day(best.e) : land + day(best.a) + ' to ' + day(best.e, best.a.getMonth() === best.e.getMonth()) };
   };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { holidays(); }); else holidays();
   // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
   // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
   window.wsNone = function (el, o) {
@@ -1319,6 +1341,22 @@
   // -> {id, name, key (the route's name), fac: 'A' | 'H'} or null
   var RACES = [[1, 'Human'], [2, 'Orc'], [3, 'Dwarf'], [4, 'Night Elf', 'NightElf'], [5, 'Undead'], [6, 'Tauren'], [7, 'Gnome'], [8, 'Troll'],
     [95, 'High Order Skyborne', 'SkyborneA'], [96, 'Windshaper Skyborne', 'SkyborneH']];
+  // ---- what players really wear: the weekly count from Blizzard's character pages (scripts/worn_enchants.py, kept by the Worker, the file on the
+  // site is the first one). wsWorn() -> promise of null or the count with share(name, side): how many of 100 of that side's players have the
+  // enchant, armor kit or scope of that recipe on, on the piece that has it most (one player can wear a kit on four). A cell = class * 6 + band
+  var WORNP;
+  window.wsWorn = function () {
+    var get = function (u) { return fetch(u).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.e && j.n > 0 ? j : null; }).catch(function () { return null; }); };
+    return WORNP || (WORNP = get('/api/worn').then(function (j) { return j || get('/enchants/data/worn.json'); }).then(function (j) {
+      if (j) j.share = function (name, side) {
+        var A = side === 'A', w = j.weight.map(function (x, i) { return j.seen[i] ? x * (A ? 100 - j.horde[i] : j.horde[i]) : 0; }), all = w.reduce(function (a, b) { return a + b; }, 0) || 1, top = { pct: 0, slot: '', cls: [] };
+        for (var k in j.e) { var c = k.split('|'); if (c[0] !== name) continue; var v = j.e[k], p = 0, by = {};
+          for (var i = 0; i < v.length; i += 2) if (w[v[i]]) { var q = 100 * w[v[i]] * v[i + 1] / j.seen[v[i]] / all, n = j.classes[Math.floor(v[i] / 6)]; p += q; by[n] = (by[n] || 0) + q; }
+          if (p > top.pct) top = { pct: p, slot: c[1], cls: Object.keys(by).map(function (n) { return [n.charAt(0) + n.slice(1).toLowerCase(), by[n]]; }).sort(function (a, b) { return b[1] - a[1]; }) }; }
+        return top; };
+      return j; }));
+  };
+  window.wsMySide = function () { var r = wsRace(); return r && r.fac === 'A' ? 'A' : 'H'; };   // the Horde while nobody is known, as on Enchants
   window.wsRace = function () {
     var c = myChar(), v = c.race, lr = ls.get('lr.race');
     if (!v && lr && (lr !== 'Orc' || ls.get('lr.cls') !== 'Warrior' || ls.get('lr.picked'))) v = lr;

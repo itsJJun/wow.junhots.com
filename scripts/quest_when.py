@@ -93,6 +93,11 @@ def main(write):
     for i in sorted((i for i in I['q'] if i in T), key=int): hol.setdefault(T[i], []).append(int(i))
     if I.get('hol') != hol: bad.append('the list does not know the holidays'); I['hol'] = hol
     if write and len(bad) > n: open(p, 'w', encoding='utf-8').write(dump(I))
+    # Home counts the ones for you without the whole list: holidays.json {holiday: [[side, classes, level it asks for], ...]}
+    p = os.path.join(os.path.dirname(p), 'holidays.json'); few = {k: [[v[3], v[7] or 0, max(1, v[5] or 1)] for v in (I['q'][str(i)] for i in l)] for k, l in sorted(hol.items())}
+    if not os.path.exists(p) or read(p) != few:
+        bad.append('holidays.json is not the list')
+        if write: open(p, 'w', encoding='utf-8').write(dump(few))
     return bad
 
 

@@ -27,6 +27,7 @@ import { dbPage } from './dbpage.js';
 import { refreshFah, fahPrices } from './fah.js';
 import { storeBundle, section, shard, houses, parseHouse, kickPriceJob } from './bliz.js';
 import { kickOwnWeights } from './ownweights.js';
+import { storeWorn, worn, kickWorn } from './worn.js';
 import { notesAnswer, refreshNotes } from './notes.js';
 import { travelCode } from './travelreport.js';
 
@@ -110,6 +111,7 @@ async function admin(request, env, url) {
     return json({ ok: true, at: merged.at, count: Object.keys(merged.items).length, full: merged.full });
   }
   // hourly Blizzard bundles from the GitHub job (scripts/blizzard_prices.py, src/bliz.js): ?r=us|eu&k=p|h|s
+  if (p === '/api/admin/worn' && request.method === 'POST') { const res = await storeWorn(request, env, url); return json(res.body, res.status); }   // the weekly count of what players wear
   if (p === '/api/admin/bliz' && request.method === 'POST' && url.searchParams.get('r')) {
     const res = await storeBundle(request, env, url);
     return json(res.body, res.status);
@@ -250,6 +252,8 @@ const worker = {
         const v = await env.WOW.get('sfx:latest', 'text');
         return new Response(v || '{"items":{}}', { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } });
       }
+      // what players wear, counted once a week (src/worn.js)
+      if ((p === '/api/worn' || p.startsWith('/api/worn/')) && request.method === 'GET') return (await worn(env, p.slice(10) || 'e')) || json({ error: 'No count yet.' }, 404);
       // hourly Blizzard data (src/bliz.js): one house's prices (?h=us-113; no h = us-113), its history, the
       // fingerprints that tell which house a visitor's own scan came from, and the list of houses
       if ((p === '/api/bliz' || p === '/api/blizh') && request.method === 'GET') {
@@ -306,6 +310,7 @@ const worker = {
   async scheduled(event, env, ctx) {
     if (event.cron === FAH_CRON) ctx.waitUntil(refreshFah(env, event.scheduledTime).then(r => console.log('fah', r)));
     if (event.cron === FAH_CRON) ctx.waitUntil(kickOwnWeights(env, event.scheduledTime).then(r => console.log('own weights job', r), e => console.error('own weights job', e)));
+    if (event.cron === FAH_CRON) ctx.waitUntil(kickWorn(env, event.scheduledTime).then(r => console.log('worn job', r), e => console.error('worn job', e)));
     if (event.cron === FAH_CRON) ctx.waitUntil(kickPriceJob(env, event.scheduledTime).then(r => console.log('price job', r), e => console.error('price job', e)));
     else {
       ctx.waitUntil(refreshCensus(env));
