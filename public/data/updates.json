@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Quests that said \"Just a talk\" now say what to do",
+    "text": "193 quests showed no task at all: \"Slay 10 Lost Ones\" and \"Kill 25 players of the enemy faction\" read \"Just a talk\". The quest's own words are a step now. 35 newer quests say how many to collect. Quests that need something first say so: 10 Barbecued Buzzard Wings and 5 Junglevine Wine to lure Negolash. And a quest whose things you make or buy says \"Bring them to\" the person, not \"All in Ironforge\".",
+    "link": "/quest/93429/",
+    "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Quest givers stand where they really are",
     "text": "44 quests named the wrong place for the person who gives or takes them: Lokhtos Darkbargainer was \"in Molten Core\" instead of Blackrock Depths, and Bodley was in whatever zone the quest was about. A giver inside a dungeon now has the dungeon's door on the map too. Item pages no longer list the makers' test monsters, or the same monster twice.",
     "link": "/quest/6645/",

@@ -78,7 +78,7 @@
       var kk = o.k === 'k' && !o.nk, x = o.k === 'i' ? kills(o) : null, n = kk ? o.c : x ? x.n : 0, src = (o.src || []).filter(function (s) { return !s.o; });
       if (kk && !o.c) part = true;
       if (!n) return;
-      if (x) r.est = true;
+      if (x && !x.sure) r.est = true;
       if (kk ? src.some(function (s) { return s.e; }) : x.e) r.elite = true;
       l.push({ n: n, ids: src.map(function (s) { return s.id || s.n; }) });
     });
@@ -92,7 +92,7 @@
   function kills(o) {   // about how many kills for an item drop: count / (chance x average count), of the first monster the step names
     var s = (o.src || []).filter(function (x) { return !x.o && x.p; })[0];
     if (!s || !o.c || o.src[0].o && (o.src[0].p || 0) >= 3 * s.p) return null;   // (a chest gives it far more often: no count of kills)
-    return { n: Math.ceil(o.c / (s.p / 100 * (s.a || 1))), p: s.p, a: s.a || 1, e: !!s.e, qo: s.qo };
+    return { n: Math.ceil(o.c / (s.p / 100 * (s.a || 1))), sure: s.p >= 100 && (s.a || 1) === 1, p: s.p, a: s.a || 1, e: !!s.e, qo: s.qo };
   }
   function buildSteps() {
     var q = Q, st = [], dn = q.dn, s = q.s, t = q.t;
@@ -155,7 +155,7 @@
       '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
       '<div class="hq-rule"></div><div class="hq-steps">' + STEPS.map(stepHtml).join('') + '</div><div class="hq-rule"></div>' +
       rewards() + chain() + twins() + text() +
-      '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text, QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
+      '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text; the steps, who gives and takes a quest, and "What to do": QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
       '</div><div class="hq-menu" role="menu" hidden></div><div class="hq-toast" role="status" hidden></div>';
     root.innerHTML = h;
     document.title = q.n + ' · Quest · WoW Forever · jjWoW';
@@ -169,13 +169,16 @@
     var q = Q, st = STEPS, h = '';
     var zones = [], dunIn = 0, out = 0;
     st.forEach(function (x) { if (x.dun) dunIn++; else out++; if (x.zone && zones.indexOf(x.zone) < 0) zones.push(x.zone); });
-    var ans, obs = st.filter(function (x) { return x.kind === 'ob'; });
+    var home = st[0] && st[0].same ? st[0] : st[st.length - 1] || {}, ans, obs = st.filter(function (x) { return x.kind === 'ob'; });
     var bgs = obs.map(function (x) { return x.o && Array.isArray(x.o.it) ? x.o.it[0] : ''; }).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
     if (bgs.length) zones = [bgs.length > 1 ? bgs.length + ' battlegrounds' : bgs[0]].concat(zones.length > 2 ? [zones.length + ' zones'] : zones);   // (a mark is won in a battleground, handed in elsewhere)
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
       ans = !obs.length ? 'Inside ' + q.dn.n : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
     } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? 'Just a talk' : 'Not much known yet';
+    else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? st[st.length - 1].zone : en.n || 'someone we don’t know yet'); }
+    else if (home.w && home.w.n && obs.every(function (x) { return x.o.k === 'i' && (x.o.it === 1 || x.o.it === 2 || x.o.bu || x.o.mk) && !x.zone && !x.ins; }))   // ("All in Ironforge": the axes are made or bought elsewhere)
+      ans = 'Bring ' + (obs.length > 1 || obs[0].o.c > 1 ? 'them' : 'it') + ' to ' + esc(home.w.n);
     else if (!zones.length) ans = 'We don’t know where yet';   // (no place on any step: it said "0 zones")
     else if (bgs.length) ans = 'In ' + zones.map(esc).join(' and ');
     else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
@@ -259,6 +262,7 @@
       else if (o.k === 'i' && o.it && o.it[1]) sub = ({ f: 'From fighting in ', w: 'From winning in ', l: 'From losing in ' })[o.it[1]] + esc(o.it[0]);
       else if (o.k === 'i' && o.it) sub = '<a href="/item/' + o.id + '">Where to get it</a>' + (o.it === 2 ? ', or buy it at the auction house' : '');   // (scripts/quest_item_source.py)
       else if (o.k === 'i') sub = '<span title="None of our sources (Questie, CMaNGOS, the game files) say where it comes from">Source not in our data</span>';
+      else if (o.k === 't') sub = '<span class="hq-do">' + esc(fill(Q.ot)).replace(/\s*\n\s*/g, ' ') + '</span>';   // (no step in our data: the quest's own words, scripts/quest_words.py)
       else if (o.nk) {
         var many = Q.o.filter(function (p) { return p.nk && p.n === o.n; }), nth = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
         sub = ownWords(o); if (many.length > 1 && many.length < 7) sub = nth[many.indexOf(o)] + ' of ' + ['two', 'three', 'four', 'five', 'six'][many.length - 2] + (sub ? '. ' + sub : '');
@@ -267,9 +271,10 @@
       else if (o.k === 'o') sub = 'Use it';
       if (x.ins) sub = (sub ? sub.replace(/\.$/, '') + ' · ' : '') + (/Basin|Gulch|Valley$/.test(x.ins.n) ? 'in ' : 'inside ') + [x.ins.n].concat(x.ins.m || []).map(esc).join(', ').replace(/, ([^,]*)$/, ' or $1');
       top = icon + '<div><h3>' + title + '</h3><p>' + sub + '</p></div>';
+      if (o.fi) facts.push('<span class="hq-fi">First get ' + o.fi.map(function (f) { return '<span class="hq-t1">' + (f[1] > 1 ? f[1] + '\u00a0' : '') + '<a href="/item/' + f[0] + '">' + esc(f[2]) + '</a></span>'; }).join(' and ') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       var kk = kills(o);
-      if (kk) facts.push('<span class="hq-q">' + Math.round(kk.p) + '% drop' + (kk.a > 1 ? ', about ' + kk.a + ' each' : '') + ' · about\u00a0' + kk.n + (kk.n === 1 ? '\u00a0kill' : '\u00a0kills') + '</span>');
+      if (kk) facts.push('<span class="hq-q">' + Math.round(kk.p) + '% drop' + (kk.a > 1 ? ', about ' + kk.a + ' each' : '') + (kk.sure ? '' : ' · about\u00a0' + kk.n + (kk.n === 1 ? '\u00a0kill' : '\u00a0kills')) + '</span>');
       var w = [], el = (o.src || []).filter(function (s) { return s.e && !s.g; }); if (kk && !kk.e) el = [];
       if (el.length) w.push(warn('Elite ' + esc(el.map(function (s) { return s.lv; }).filter(Boolean).sort()[0] || '')));
       if (kk && kk.qo) w.push(warn('Drops only while on the quest'));
@@ -326,8 +331,8 @@
     if (!all) {
       var seen = {}, prev = (q.pa || []).concat(q.po || [], q.pv || []).filter(function (p) { return !seen[p[0]] && (seen[p[0]] = 1); }), next = q.nx || [];
       var link = function (p) { return '<a class="hq-cl2" href="' + qurl(p[0], p[1]) + '">' + esc(p[1]) + '</a>'; };
+      if (!prev.length && !next.length) return '';   // (no chain: nothing to say)
       var h = '<div class="hq-chainrow">' + head() + '<p class="hq-chain">';
-      if (!prev.length && !next.length) return h + '<span class="hq-cq">' + esc(q.n) + '</span> <span class="hq-q">Stand-alone</span></p></div>';
       if (prev.length) h += prev.slice(0, 4).map(link).join((q.po || []).length > 1 ? ' <i class="hq-q">or</i> ' : ' ') + ' <i class="hq-arr">›</i> ';
       h += '<span class="hq-cq">' + esc(q.n) + '</span>';
       if (next.length) h += ' <i class="hq-arr">›</i> ' + next.map(link).join(' ');
