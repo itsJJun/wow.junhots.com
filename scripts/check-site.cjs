@@ -2216,7 +2216,8 @@ print(json.dumps([
           for (const r of sp[4]) if (r[10] != null && /^Rank \d+$/.test(r[9]) && /^Rank \d+$/.test(r[10]) && r[9] !== r[10]) bad.push(`${f} ${sp[0]} ${r[9]} compared with Classic ${r[10]}`);
         }
       }
-      !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
+      for (const g of fs.readdirSync(ROOT).filter(d => /-guide$/.test(d))) { const f = path.join(ROOT, g, 'data', 'guide.json'), t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', m = /.{60}(\$[{/*@?z]|\$[a-zA-Z]\d|—\d| — (damage|Health)).{20}/.exec(t); if (m) bad.push(`${g}: the game's own marks in a text (${m[0]})`); }
+      !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank, no text with the game\'s own marks (guides too)') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
     }
     // a closed row says what changed most, the cost says what it is, a header names the columns (board review 5 Dec)
     {

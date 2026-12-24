@@ -60,6 +60,7 @@ class Book:
             if r['OrderIndex'] == '0': self.pow[r['SpellID']] = (int(num(r['ManaCost'])), num(r['PowerCostPct']), int(num(r['PowerType'])))
         self.aura = {r['SpellID']: r for r in rd(d, 'SpellAuraOptions.csv') if r.get('DifficultyID', '0') == '0'}
         self.maxt = {r['SpellID']: int(num(r['MaxTargets'])) for r in rd(d, 'SpellTargetRestrictions.csv') if r.get('DifficultyID', '0') == '0'} if os.path.exists(os.path.join(d, 'SpellTargetRestrictions.csv')) else {}
+        self.maxl = {r['SpellID']: int(num(r['MaxTargetLevel'])) for r in rd(d, 'SpellTargetRestrictions.csv') if r.get('DifficultyID', '0') == '0'} if os.path.exists(os.path.join(d, 'SpellTargetRestrictions.csv')) else {}
         dv = {r['ID']: r['Variables'] for r in rd(d, 'SpellDescriptionVariables.csv')}
         self.dvars = {r['SpellID']: dv.get(r['SpellDescriptionVariablesID'], '') for r in rd(d, 'SpellXDescriptionVariables.csv')}
         self.cn = classic_numbers
@@ -142,8 +143,10 @@ class Book:
         sub, d, aura = self.desc.get(str(sid), ('', '', ''))
         if not d: return '', 0
         self.miss, self.cur = 0, int(sid)
+        d = re.sub(r'\s*\$@spelltooltip\d+', '', d).replace('$z', 'your home')
         out = self.render(d, str(sid), level, 0)
         out = re.sub(r'\|c[0-9a-fA-F]{8}(.*?)\|r', r'\1', out, flags=re.I)   # game colour codes
+        out = re.sub(r'(\w)\s*\n\s*(?=[A-Z])', r'\1. ', out)   # "Requires Bear Form" is a line of its own
         return re.sub(r'\s+', ' ', out).strip(), self.miss
 
     def val(self, sid, letter, i, level):
@@ -156,10 +159,14 @@ class Book:
         if letter == 'i':
             v = int((self.cn.get(int(sid)) or {}).get('MaxAffectedTargets') or 0) if self.cn is not None else self.maxt.get(str(sid), 0)
             return v or None
+        if letter == 'v': return (int((self.cn.get(int(sid)) or {}).get('MaxTargetLevel') or 0) if self.cn is not None else self.maxl.get(str(sid))) or None   # Mind Soothe: "level 40 or lower"
+        if letter == 'F':   # Execute: so much for each point of rage
+            r = self.eff.get(str(sid), {}).get(i - 1); return round(num(r['EffectChainAmplitude']), 3) if r else None
         if letter == 'r':
             m = self.m(sid) or {}
             return self.rng.get(m.get('RangeIndex'), (0, ''))[0]
         e = self.e(sid, i - 1)
+        if e is None and self.cn is None and list(self.eff.get(str(sid), {})) == [0]: e = self.e(sid, 0)   # (Contingency Plan's text asks for the second effect of a spell that has one)
         if e is None: return None
         if letter in 'sw':
             lo, hi = abs(e['lo']), abs(e['hi'])
@@ -290,8 +297,8 @@ class Book:
             v = self.val(sp, letter, i, level)
             if v is None: self.miss += 1; return '—'   # a number the game files don't have (it comes from the server)
             return show(v)
-        pat = (r'\$\{(.*?)\}(\.\d)?|\$<(\w+)>|\$[lL]([^;]*);|\$[gG]([^;]*);|\$([/*][\d.]+);\$?(\d*)([smMoSt])(\d?)'
-               r'|\$(\d*)([smMoStdaAhnuxbqewrif])(\d?)')
+        pat = (r'\$\{(.*?)\}(\.\d)?|\$<(\w+)>|\$[lL]([^;]*);|\$[gG]([^;]*);|\$([/*][\d.]+);\$?(\d*)([smMoStF])(\d?)'
+               r'|\$(\d*)([smMoStdaAhnuxbqewrifvF])(\d?)')
         return re.sub(pat, rep, s)
 
 
@@ -364,7 +371,7 @@ def class_chains(sla, names, lv, lines, extra=()):
 def main():
     sql = gzip.open(os.path.join(SRC, 'farm-finder/src/cdb.sql.gz'), 'rt', encoding='utf-8', errors='replace').read()
     want = ['Id', 'CastingTimeIndex', 'RecoveryTime', 'CategoryRecoveryTime', 'ProcChance', 'ProcCharges', 'StackAmount', 'DurationIndex', 'PowerType', 'ManaCost',
-            'ManaCostPercentage', 'RangeIndex', 'MaxAffectedTargets'] + ['%s%d' % (k, i) for i in (1, 2, 3) for k in (
+            'ManaCostPercentage', 'RangeIndex', 'MaxAffectedTargets', 'MaxTargetLevel'] + ['%s%d' % (k, i) for i in (1, 2, 3) for k in (
             'Effect', 'EffectBasePoints', 'EffectDieSides', 'EffectAmplitude', 'EffectRadiusIndex', 'EffectChainTarget', 'EffectMiscValue', 'EffectPointsPerComboPoint', 'EffectMultipleValue')]
     cn = {r['Id']: r for r in table(sql, 'spell_template', want)}
     del sql
