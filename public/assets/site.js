@@ -1319,6 +1319,22 @@
   // -> {id, name, key (the route's name), fac: 'A' | 'H'} or null
   var RACES = [[1, 'Human'], [2, 'Orc'], [3, 'Dwarf'], [4, 'Night Elf', 'NightElf'], [5, 'Undead'], [6, 'Tauren'], [7, 'Gnome'], [8, 'Troll'],
     [95, 'High Order Skyborne', 'SkyborneA'], [96, 'Windshaper Skyborne', 'SkyborneH']];
+  // ---- what players really wear: the weekly count from Blizzard's character pages (scripts/worn_enchants.py, kept by the Worker, the file on the
+  // site is the first one). wsWorn() -> promise of null or the count with share(name, side): how many of 100 of that side's players have the
+  // enchant, armor kit or scope of that recipe on, on the piece that has it most (one player can wear a kit on four). A cell = class * 6 + band
+  var WORNP;
+  window.wsWorn = function () {
+    var get = function (u) { return fetch(u).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.e && j.n > 0 ? j : null; }).catch(function () { return null; }); };
+    return WORNP || (WORNP = get('/api/worn').then(function (j) { return j || get('/enchants/data/worn.json'); }).then(function (j) {
+      if (j) j.share = function (name, side) {
+        var A = side === 'A', w = j.weight.map(function (x, i) { return j.seen[i] ? x * (A ? 100 - j.horde[i] : j.horde[i]) : 0; }), all = w.reduce(function (a, b) { return a + b; }, 0) || 1, top = { pct: 0, slot: '', cls: [] };
+        for (var k in j.e) { var c = k.split('|'); if (c[0] !== name) continue; var v = j.e[k], p = 0, by = {};
+          for (var i = 0; i < v.length; i += 2) if (w[v[i]]) { var q = 100 * w[v[i]] * v[i + 1] / j.seen[v[i]] / all, n = j.classes[Math.floor(v[i] / 6)]; p += q; by[n] = (by[n] || 0) + q; }
+          if (p > top.pct) top = { pct: p, slot: c[1], cls: Object.keys(by).map(function (n) { return [n.charAt(0) + n.slice(1).toLowerCase(), by[n]]; }).sort(function (a, b) { return b[1] - a[1]; }) }; }
+        return top; };
+      return j; }));
+  };
+  window.wsMySide = function () { var r = wsRace(); return r && r.fac === 'A' ? 'A' : 'H'; };   // the Horde while nobody is known, as on Enchants
   window.wsRace = function () {
     var c = myChar(), v = c.race, lr = ls.get('lr.race');
     if (!v && lr && (lr !== 'Orc' || ls.get('lr.cls') !== 'Warrior' || ls.get('lr.picked'))) v = lr;

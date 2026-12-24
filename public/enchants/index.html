@@ -1376,8 +1376,7 @@ if (CENSUS && CENSUS.alliance && CENSUS.aclasses) {   // whose customers: yours,
   $('#cus').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SAVE('cus', b.dataset.v); customersOf(b.dataset.v); paint(); renderPop(); all(); renderAge(); };
 }
 seg('#who', 'who'); seg('#spend', 'spend'); initBis(); renderPop(); all();
-{ const take = u => fetch(u).then(r => r.ok ? r.json() : null).then(wornIn).catch(() => false);
-  take('/api/worn').then(ok => ok || take('/enchants/data/worn.json')).then(ok => { if (!ok) WORN = null; renderAge(); all(); }); }
+(window.wsWorn ? wsWorn() : Promise.resolve(null)).then(j => { if (!wornIn(j)) WORN = null; renderAge(); all(); });
 if (window.WFAH) WFAH.on((rec, err, name) => {
   const m = $('#msg');
   if (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } m.textContent = "Couldn't read " + (name || 'that file') + ': ' + err.message; return; }
