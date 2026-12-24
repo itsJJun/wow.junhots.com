@@ -104,6 +104,20 @@ def cases():
                 for sid, s in SETS.items():
                     if any(i in worn.values() for i in s[1]): pick += [i for i in s[1] if i in BYID and i not in pick]
                 out.append({'cls': cls, 'spec': spec, 'level': L, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': worn, 'bags': bags, 'items': pick})
+    # (two weapons of one set in the bags, Dal'Rend's swords: the pair with its bonus counts, 0.2.71)
+    for s in SETS.values():
+        hand = [i for i in s[1] if i in BYID and BYID[i]['v'] in (13, 21, 22)]
+        if not any(BYID[i]['v'] != 22 for i in hand) or not any(BYID[i]['v'] != 21 for i in hand) or len(hand) < 2 or not any(b[1] and b[0] <= len(hand) for b in s[2]): continue
+        for cls, specs in DB['W'].items():
+            if CID[cls] not in DW or not all(fits(BYID[i], CID[cls], 60) for i in hand): continue
+            for spec in specs:
+                for n in range(6):
+                    rnd = random.Random('pair %s %s %s %d' % (hand, cls, spec, n))
+                    worn = {k: v for k, v in worn_for(rnd, cls, 60).items() if v not in s[1]}
+                    if n == 5: worn[16] = hand[0]; worn.pop(17, None)   # (one of them on)
+                    bags = bags_for(rnd, cls, 60) + [i for i in hand if i not in worn.values()]
+                    r = RACES[cls][n % len(RACES[cls])]
+                    out.append({'cls': cls, 'spec': spec, 'level': 60, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': worn, 'bags': bags, 'items': sorted(set(bags + list(worn.values())))})
     return out
 
 LUA_MOCK = r'''
@@ -209,6 +223,8 @@ PAGE_RUN = r'''function(ns, cs, rows, items)
   P.cls, P.classId, P.spec, P.level, P.race, P.faction = cs.cls, cs.cid, cs.spec, cs.level, cs.race, cs.faction
   ns.ResetWeights(); if ns.Bump then ns.Bump() end
   wipe(WORN); for s, id in pairs(cs.worn) do WORN[tonumber(s)] = id end
+  wipe(BAG); for i = 1, cs.bags and #cs.bags or 0 do BAG[i] = cs.bags[i] end
+  fire("BAG_UPDATE_DELAYED")
   local _, all, lv = ns.MyGear()
   local gu = {}
   for i = 1, #rows do
@@ -231,15 +247,19 @@ def page_cases():
     pick = [('WARLOCK', 'demonology', 40), ('WARRIOR', 'fury', 35), ('PALADIN', 'holy', 50), ('HUNTER', 'marksmanship', 25), ('ROGUE', 'combat', 60),
             ('DRUID', 'restoration', 30), ('MAGE', 'frost', 18), ('SHAMAN', 'enhancement', 45), ('PRIEST', 'shadow', 55), ('WARRIOR', 'protection', 60)]
     if QUICK: pick = pick[:4] + pick[6:7]   # (the mage wears a pick kept only because they have it)
+    pick.append(('ROGUE', 'combat', 60, {'16': 2244, '17': 15806}, [12940, 12939]))   # (both Dal'Rend swords in the bags: 0.2.71)
     out = []
-    for n, (cls, spec, L) in enumerate(pick):
+    for n, (cls, spec, L, *pair) in enumerate(pick):
         if spec not in DB['W'][cls]: continue
         rnd = random.Random('pages %s %s %d' % (cls, spec, L))
         r = RACES[cls][n % len(RACES[cls])]
         worn = worn_for(rnd, cls, L)
         pool = [x['i'] for x in items if x['r'] <= L + 5]
         its = sorted(rnd.sample(pool, min(60 if QUICK else 150, len(pool))))
+        if pair:
+            worn.update({int(k): v for k, v in pair[0].items()}); its = pair[1] + [i for i in its if i not in pair[1]]
         out.append({'n': n, 'cls': cls, 'spec': spec, 'level': L, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': {str(k): v for k, v in worn.items()}, 'items': its})
+        if pair: out[-1].update({'bags': pair[1], 'pair': pair[1]})
     return out
 
 def check_pages(src):
@@ -251,7 +271,8 @@ def check_pages(src):
         site = json.load(open(os.path.join(tmp, 'out.json')))
     L, ns = addon_env(src, best=True)
     run = L.eval(PAGE_RUN)
-    bad, n_gu, n_it, n_kept, n_panel, n_got = [], 0, 0, 0, {'same': 0, 'down': 0, 'unsure': 0}, 0
+    bad, n_gu, n_it, n_kept, n_panel, n_got, n_pair = [], 0, 0, 0, {'same': 0, 'down': 0, 'unsure': 0}, 0, 0
+    ITEMS = {x['i']: x['n'] for x in items}
     run_score = L.eval('function(ns, cs, id) return ns.Score(ns.Item(id), cs.level) end')
     if len(site) != len(CS): return ['pages: %d characters asked, %d came back' % (len(CS), len(site))]
     n_miss = 0
@@ -261,6 +282,7 @@ def check_pages(src):
         if not s['loaded'] or not s['gu'] or not s['item']: bad.append('%s: the file did not load (%s)' % (who, s)); continue
         if s['kept']: n_kept += 1; cs['worn'] = s['worn']   # (the page check wore a pick kept only because you have it)
         t = dict(cs); t['cid'] = CID[cs['cls']]; t['worn'] = L.table_from({int(k): v for k, v in cs['worn'].items()})
+        t['bags'] = L.table_from(cs.get('bags') or []); t.pop('pair', None)
         rows = s['gu']['rows']
         allp, lv, gu, it = run(ns, L.table_from(t), L.table_from([L.table_from(r[:2]) for r in rows]), L.table_from(cs['items']))
         allp = None if allp == 'nil' else allp
@@ -285,6 +307,10 @@ def check_pages(src):
                 bad.append('%s: "I got this" ring %d with rings %s worn: the page wears %s, should be %s' % (who, g['got'], g['r'], g['after'], sorted([keep, g['got']])))
         # the panel's words (designer 22 Dec): "About the same as X" with no bracket, its exact gain in the hover;
         # "Worse than X (−24%)" says how much worse, jj Gear's own number (22 Dec: every gain and loss in percent)
+        pr = (s.get('panel') or {}).pop('pair', None)
+        if cs.get('pair'):
+            n_pair += 1; want = [ITEMS[i] for i in cs['pair'][1:] + [cs['worn']['16'], cs['worn']['17']]]
+            if not pr or not re.search(r'With your %s: ▲?\s*\+\d+%% better than %s and %s' % tuple(re.escape(x) for x in want), pr['text']): bad.append('%s: the pair\'s panel says %r' % (who, pr and pr['text']))
         for v, p in (s.get('panel') or {}).items():
             if not p: bad.append('%s: the item page panel did not show (%s)' % (who, v)); continue
             n_panel[v] += 1

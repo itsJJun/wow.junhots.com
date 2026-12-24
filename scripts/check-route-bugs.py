@@ -384,11 +384,47 @@ def a_kill_five_levels():
     return bad
 
 
+def a_offer_gone():
+    """A pickup the game no longer offers there (24 Dec): five routes went for They Call Him Smiling Jim after James Hyal, and Rogues
+    for the way-in quests to Redridge Rendezvous (Erion's Behest, Kingly Shakedown, SI:7) with that quest long taken."""
+    G, QA = json.load(open(os.path.join(ROOT, 'scripts/data/quest-gone.json')))['q'], json.load(open(os.path.join(D, 'quests-all.json')))['q']
+    bad = []
+    for rid, r in routes(False):
+        got = set()
+        for i, s in enumerate(r['steps']):
+            q = s.get('q')
+            if s.get('t') != 'accept' or not q:
+                continue
+            o = [x for x in G.get(str(q), []) if x in got] if q not in got else []
+            if o:
+                bad.append('%s line %d: %s (%s) is not offered any more after %s' % (rid, i + 1, QA[str(q)][0], q, QA[str(o[0])][0]))
+            got.add(q)
+    return bad
+
+
+def a_drop_needs():
+    """Kills that give nothing (site thread, 24 Dec): the Dwarf and Human Paladins killed about 40 undead for Dispelling Evil, whose stones
+    drop only while you wear the Argent Dawn Commission, and no route picked one up. What such an item needs comes earlier on the route."""
+    N, bad = json.load(open(os.path.join(ROOT, 'scripts/data/route-drop-needs.json')))['q'], []
+    for rid, r in routes(False):
+        done, seen = set(), set()
+        for i, s in enumerate(r['steps']):
+            q = s.get('q')
+            if s.get('t') == 'turnin':
+                done.add(q)
+            n = N.get(str(q))
+            if n and q not in seen and (s.get('t') in ('do', 'turnin') or s.get('rd') or s.get('in')):
+                seen.add(q)
+                if not done & set(n['any']):
+                    bad.append('%s line %d: %s (%s): %s, and nothing before it gives that' % (rid, i + 1, n['n'], q, n['why']))
+    return bad
+
+
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right,
           'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup, 'inside-part': a_inside_part,
           'dungeon-visit-first': a_dungeon_visit_first, 'far-under-level': a_far_under_level,
-          'goal-has-line': a_goal_has_line, 'kill-five-levels': a_kill_five_levels, 'run-level': a_run_level}
+          'goal-has-line': a_goal_has_line, 'kill-five-levels': a_kill_five_levels, 'run-level': a_run_level, 'offer-gone': a_offer_gone, 'drop-needs': a_drop_needs}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:

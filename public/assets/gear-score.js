@@ -249,6 +249,43 @@
     if (!a || !b) return a || b;
     return { score: a.score == null && b.score == null ? null : (a.score || 0) + (b.score || 0), moves: a.moves.concat(b.moves) };
   }
+  // the two weapons of one set, both in your bags (Dal'Rend's swords): what they do together with their bonus, against all you hold
+  // now (jj Gear ns.SetHands, the same sums), or null: not such a weapon, its other half isn't in your bags, one of them is on
+  // already (the other one's own verdict counts the bonus), or your spec doesn't hold two weapons
+  function setHands(x, lvl, ctx, S, kinds) {
+    var I = G.sets(ctx.sets), sid = I && x.c === 2 && (x.inv === 13 || x.inv === 21 || x.inv === 22) ? I.setOf[x.id] : null;
+    if (sid == null || !(kinds && kinds[13])) return null;
+    var mh = (ctx.worn || {})[16], oh = (ctx.worn || {})[17], two = !!(mh && mh.inv === 17), best = null;
+    if ((mh && I.setOf[mh.id] === sid) || (oh && I.setOf[oh.id] === sid)) return null;
+    var was = [mh, two ? null : oh].filter(Boolean), old = S(mh, 'main') + (two ? 0 : S(oh, 'off'));
+    (ctx.bags || []).forEach(function (p) {
+      if (p.id === x.id || p.c !== 2 || I.setOf[p.id] !== sid || (p.r || 0) > lvl || ctx.wear(p, lvl) !== lvl) return;
+      var mv = pairMove(x, p, was, lvl, ctx);
+      ['main', 'off'].forEach(function (hand) {
+        var m = hand === 'main' ? x : p, o = hand === 'main' ? p : x;
+        if (!((m.inv === 13 || m.inv === 21) && (o.inv === 13 || o.inv === 22))) return;
+        var own = S(m, 'main') + S(o, 'off'), nw = own + (mv && mv.score || 0);
+        if (!best || nw > best.nw + EPS) best = { nw: nw, own: own, old: old, was: was, mate: p, where: hand === 'main' ? 'mainhand' : 'offhand', mv: mv };
+      });
+    });
+    return best;
+  }
+  // a weapon that does more in one hand while the one you hold there goes over to the other: the two against all you hold now, or
+  // against your two changed over where that does more (jj Gear ns.MoveHands, the same sums). with.over: it is the one you hold
+  function moveHands(x, lvl, ctx, S, kinds) {
+    if (!(x.c === 2 && (x.inv === 13 || x.inv === 21 || x.inv === 22)) || !(kinds && kinds[13])) return null;
+    var mh = (ctx.worn || {})[16], oh = (ctx.worn || {})[17], best = null;
+    if ((mh && mh.inv === 17) || (x.u && ((mh && mh.id === x.id) || (oh && oh.id === x.id)))) return null;
+    var was = [mh, oh].filter(Boolean), old = S(mh, 'main') + S(oh, 'off');
+    if (oh && oh.inv === 13 && (!mh || mh.inv === 13)) old = Math.max(old, S(oh, 'main') + S(mh, 'off'));   // (your two changed over already do that much)
+    var go = function (m, o, mine, hand) {
+      var mv = pairMove(x, mine, was, lvl, ctx), own = S(m, 'main') + S(o, 'off'), nw = own + (mv && mv.score || 0);
+      if (!best || nw > best.nw + EPS) best = { nw: nw, own: own, old: old, was: was, mv: mv, where: hand === 'main' ? 'offhand' : 'mainhand', mate: Object.assign({}, mine, { nm: mine.nm || mine.n, over: hand }) };
+    };
+    if (mh && mh.inv === 13 && (x.inv === 13 || x.inv === 21)) go(x, mh, mh, 'off');
+    if (oh && oh.inv === 13 && (x.inv === 13 || x.inv === 22)) go(oh, x, oh, 'main');
+    return best;
+  }
   // An effect no score counts (a Use line, a chance on hit, a proc: gx.json "e", scripts/effect_items.py). Its item is worth
   // more than its number, by nobody knows how much, so no verdict stands on a number that leaves it out: one that looks
   // worse, or one that would take such a trinket or relic off (those are their effect). A weapon or armor with one still
@@ -334,6 +371,17 @@
     else { var add = {}; if (other) add[other.id] = true; mv = setMove(x, was, lvl, ctx, other ? { add: add } : null); }
     var own = nw;
     if (mv && mv.score != null) nw += mv.score;
+    // (two weapons of one set in your bags: the pair with its bonus, where the item alone, or with a better partner, does less)
+    var hk = G.pairKinds(ctx.cls, ctx.spec, lvl), up = (empty && nw > 0) || (old > 0 ? (nw - old) / old * 100 >= G.UP_PCT - EPS : nw > old);
+    var wins = function (t) { return t && t.nw > t.old && (t.old <= 0 || (t.nw - t.old) / t.old * 100 >= G.UP_PCT - EPS); };
+    var sh = setHands(x, lvl, ctx, S, hk), take = sh && (alone || (mate ? sh.nw > nw + EPS : !up && wins(sh)));
+    // (yours goes over to the other hand: where it wins only so, or by a bigger share than in place of one)
+    if (!take && !mate && !alone && !(empty && nw > 0)) {
+      sh = moveHands(x, lvl, ctx, S, hk); take = wins(sh) && (!up || (old > 0 && sh.old > 0 && sh.nw / sh.old > nw / old + EPS));
+    }
+    if (take) {
+      nw = sh.nw; own = sh.own; old = sh.old; was = sh.was; mate = sh.mate; mv = sh.mv; where = sh.where; empty = alone = false; other = null;
+    }
     var plain = G.isHair(x, own) && nw <= own;   // (nothing on it counts for you but its armor, by a hair)
     var pct = old > 0 ? (nw - old) / old * 100 : null;
     var spiOf = function (it) { return it && it.st && it.st.spi ? it.st.spi * (w.spi || 0) * ((G.RACIAL[G.raceId(ctx.race)] || {}).spi || 1) : 0; };
@@ -399,10 +447,15 @@
     return out;
   };
   // the same from the item pages' files (hands: gx.json's h, so only the files of those few bag items are read), and only
-  // when a pair can matter: you hold a two-hander, or one hand is empty. item(x): a row of those files as G.compare takes it
-  G.bagItems = function (B, hands, worn, item) {
-    var mh = worn && worn[16], oh = worn && worn[17], H = {}, sh = {};
-    if (!B || !(mh ? mh.inv === 17 || !oh : oh)) return Promise.resolve([]);
+  // when a pair can matter: you hold a two-hander, one hand is empty, or two weapons of one set are in your bags (sets: sets.json).
+  // item(x): a row of those files as G.compare takes it
+  G.bagItems = function (B, hands, worn, item, sets) {
+    var mh = worn && worn[16], oh = worn && worn[17], H = {}, sh = {}, I = G.sets(sets), n = {}, two = false;
+    if (B && I) (hands || []).forEach(function (id) {
+      var sid = I.setOf[id]; if (sid == null || !(+B.ids[id] > 0 || B.hands.some(function (h) { return +h.id === +id; }))) return;
+      n[sid] = (n[sid] || 0) + 1; if (n[sid] > 1) two = true;
+    });
+    if (!B || !(two || (mh ? mh.inv === 17 || !oh : oh))) return Promise.resolve([]);
     (hands || []).forEach(function (id) { H[id] = 1; });
     Object.keys(B.ids).concat(B.hands.map(function (h) { return h.id; })).forEach(function (id) { if (H[id]) sh[id % 100] = 1; });
     return Promise.all(Object.keys(sh).map(function (n) {
