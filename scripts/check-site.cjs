@@ -4871,7 +4871,7 @@ print(json.dumps([
     }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'item_needs.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('search', '/item/data/', g.stdout.trim()) : fail('search', '/item/data/', (g.stdout + g.stderr).trim().slice(0, 300)); }
     // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
-    { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
+    { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data')).filter(f => f.endsWith('.json'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
       const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });
       bad.length || g.status ? fail('search', '/item/data/', 'Outland chests: ' + bad.slice(0, 4).join(', ') + ' · ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/data/', 'no chests from Outland; ' + g.stdout.trim()); }
     { const bad = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/index.json'), 'utf8')).q).filter(([, v]) => /^\d+$/.test(v[2]));
