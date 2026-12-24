@@ -525,6 +525,18 @@ place(nil)
                              'b:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_RIGHT")\n'
                              '  GameTooltip:AddLine("Learned  \\226\\156\\147")\n  GameTooltip:Show() end)\n'},
                             'glyphs (enUS): "\u2713" (CHECK MARK, U+2713) is not in'),
+    # Jun's log 24 Dec (jj Guide 0.3.166's header): true where a tooltip's alpha belongs is an error, seen only with the mouse there
+    'tip_alpha': ({'Core.lua': 'local function Tip(s) GameTooltip:SetText(s.full or f(1, 2), 1, 1, 1, true) end\n'},
+                  "Core.lua:1: gives a tooltip's SetText true or false where its alpha belongs"),
+    'tip_alpha_hover': ({'Core.lua': 'local WRAP = true\nlocal b = CreateFrame("Button", "TipAlphaBtn", UIParent)\nb:SetSize(20, 20)\nb:SetPoint("CENTER")\n'
+                         'b:SetScript("OnEnter", function(s) GameTooltip:SetText("Hello", 1, 1, 1, WRAP) end)\n'},
+                        "load test (OnEnter): tip_alpha_hover/Core.lua:5: bad argument #5 to 'SetText'"),
+    # (the same in a window that only its slash command opens)
+    'tip_line_window': ({'Core.lua': 'SLASH_TIPLINE1 = "/tipline"\nSlashCmdList.TIPLINE = function()\nlocal b = CreateFrame("Button", "TipLineBtn", UIParent)\nb:SetSize(20, 20)\n'
+                         'b:SetPoint("CENTER")\nb:SetScript("OnEnter", function(s) GameTooltip:AddLine("Hello", true) end)\nend\n'}, "Core.lua:6: bad argument #2 to 'AddLine'"),
+    'tip_ok': ({'Core.lua': 'local b = CreateFrame("Button", "TipOkBtn", UIParent)\nb:SetSize(20, 20)\nb:SetPoint("CENTER")\nb:SetScript("OnEnter", function(s)\n'
+                'GameTooltip:SetText("Hello, (you)", 1, 1, 1, 1, true); GameTooltip:SetText("Hello", nil, nil, nil, nil, true)\n'
+                'GameTooltip:AddLine("Line", 1, 1, 1, true); GameTooltip:AddDoubleLine("a", "b", 1, 1, 1, 1, 1, 1); s:SetAlpha(C_Nothing.Here or 1) end)\n'}, None),
     'glyph_no_font_file': ({'Core.lua': 'local f = CreateFrame("Frame", "GlyphNoFont", UIParent)\nlocal t = f:CreateFontString(nil, "OVERLAY")\n'
                             't:SetFont("Interface\\\\AddOns\\\\GlyphNoFontFile\\\\media\\\\Nope.ttf", 12, "")\nt:SetText("Caf\\195\\169")\n'},
                            'a font file the game does not have'),
@@ -1324,6 +1336,10 @@ def busy_cases(root):
         ('bm_twice', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('Kolkar Leaders')),
          at('JunhotsBmB', 'PLAYER_LOGIN', free.replace('160', '370') + words('Kolkar Leaders')), '', '[twice JunhotsBmA JunhotsBmB]'),
         ('bm_error', 'local e = CreateFrame("Frame"); e:RegisterEvent("MAIL_SHOW"); e:SetScript("OnEvent", function() if GetNumGuildMembersNo.x then end end)\n', '', '', 'busy moments: LUA MAIL_SHOW JunhotsBmA'),
+        # the mouse on everything at each moment (24 Dec): an error in a tip that only the open mailbox shows
+        ('bm_hover', at('JunhotsBmA', 'MAIL_SHOW', 'f:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 6, 0)\n' + words('Hello') + 'f:SetScript("OnEnter", function() local a = true; GameTooltip:SetText("Hi", 1, 1, 1, a) end)\n'
+                        + 'f:RegisterEvent("MAIL_CLOSED"); f:SetScript("OnEvent", f.Hide)').replace('SetSize(200, 100)', 'SetSize(100, 60)'),
+         '', '', 'busy moments: LUA OnEnter JunhotsBmA/'),
         # the first ten minutes: a window that comes up at your death must go when you live again
         ('bm_stays', at('JunhotsBmA', 'PLAYER_DEAD', free.replace('160, -120', '20, -5') + words('Way to body')), '', '', '[stays JunhotsBmAWin]', 'orc'),
         ('bm_goes', at('JunhotsBmA', 'PLAYER_DEAD', free.replace('160, -120', '20, -5') + words('Way to body') + 'f:RegisterEvent("PLAYER_UNGHOST"); f:SetScript("OnEvent", f.Hide)'), '', '', None, 'orc'),

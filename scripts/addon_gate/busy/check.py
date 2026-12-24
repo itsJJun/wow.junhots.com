@@ -7,6 +7,7 @@ jj window at 130% (the kit's own slider, BIG):
                    world map, a dungeon fight (26 moments)
   orc, human       the first ten minutes of a new character: quest, loot, death, level, reward, trainer, vendor
   warrior, priest  the second evening of a level 60 with every quest done
+Each walk is played once more with the mouse put on everything that shows a tip (play.py's HOVER), for Lua errors only.
 Fails when a jj window lies over another window or a piece of the game's screen, stands off the screen, cuts its words, two
 addons say the same words at once, or (new character, level 60) the addons send the player two ways; judge.py says what counts.
 
@@ -42,20 +43,20 @@ class Played:
     def __init__(self, set_dir, walks=WALKS):
         self.found, self.broken, self.errors, names, dirty = {}, [], [], set(), set()
         tmp = tempfile.mkdtemp(prefix='busy-')   # (TMPDIR of the runs too: what the evening before saved goes with it)
-        env = {k: v for k, v in os.environ.items() if k not in ('SHOT', 'MOMENT', 'YESTERDAY')}
+        env = {k: v for k, v in os.environ.items() if k not in ('SHOT', 'MOMENT', 'YESTERDAY', 'HOVER')}
 
         def play(job):
-            walk, size = job
-            out = os.path.join(tmp, f'{walk}-{size}.json')
+            walk, size, hover = job
+            out = os.path.join(tmp, f'{walk}-{size}{hover}.json')
             p = subprocess.run([sys.executable, os.path.join(HERE, 'play.py'), os.path.abspath(set_dir), size, out],
-                               env=dict(env, WALK=walk, TMPDIR=tmp), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                               env=dict(env, WALK=walk, TMPDIR=tmp, **({'HOVER': '1'} if hover else {})), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             if p.returncode or not os.path.exists(out):
                 return walk, size, None, p.stdout
             with open(out) as f:
                 return walk, size, json.load(f), ''
         try:
             with ThreadPoolExecutor(6) as pool:
-                played = list(pool.map(play, [(w, s) for w in walks for s in (LABELS if w == 'busy' else SCREENS)]))
+                played = list(pool.map(play, [(w, s, '') for w in walks for s in (LABELS if w == 'busy' else SCREENS)] + [(w, next(iter(SCREENS)), '-hover') for w in walks]))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         for walk, size, d, txt in played:
