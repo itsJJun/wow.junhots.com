@@ -6713,7 +6713,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     const load = async (pg, f) => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
     const verd = pg => pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
-      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
+      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]), ONE = file('one', 'WARRIOR', 'fury', { 16: [2941, 'Prison Shank'] });
     const cases = [
       ['no partner in the bags', NONE, DAG, /^On its own: worse than Spellshifter Rod \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Spellshifter Rod\.$/],
       ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Spellshifter Rod$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Spellshifter Rod$/],
@@ -6721,6 +6721,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: (\+\d+% better than|big upgrade over) Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: (\+\d+% better than|big upgrade over) Combatant Claymore$/],
+      ['yours goes over to the off hand', ONE, [790, "Forester's Axe"], /^▲With your Prison Shank in the off hand: \+\d+% better than Prison Shank alone$/],
       ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+%\)$/]];
     const pg = await newPage(); let last = null, pairGain = 0;
     for (const [what, f, it, re] of cases) {
@@ -6816,6 +6817,25 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       for (const u of ['item/', 'recipe/']) { await nf.goto(BASE + u, { waitUntil: 'load' }); await until(nf, () => nf.evaluate(() => document.querySelectorAll('#hqList td.nm a').length > 10), 8000); await look(nf, '/' + u, '#hqList td.nm a span'); }
       await nf.context().close(); await pg.setViewportSize({ width: 1440, height: 900 });
       !cut.length && Object.values(sums).every(n => n > 10) ? ok('hands', '/item/?v=best', `every item name whole at ${W.join(', ')} px, no list off the page (${Object.keys(sums).join('; ')})`) : fail('hands', '/item/?v=best', 'names cut or lists off the page: ' + JSON.stringify(cut.slice(0, 8)) + ' ' + JSON.stringify(sums));
+    }
+    // a whole set's row names the best piece on its own too (24 Dec): in the "or" icons where they have room, else as a line of its
+    // own under the set's name, in the item name's colour. At every width exactly one of the two, never off the page
+    {
+      const sp = await newPage(), out = []; let rows = 0;
+      for (const q of ['cl=shaman&sp=restoration&lv=20&fa=H', 'cl=priest&sp=shadow&lv=60&fa=H']) {
+        await sp.setViewportSize({ width: 1440, height: 900 }); await sp.goto(BASE + 'item/?v=best&' + q, { waitUntil: 'load' }); await until(sp, () => sp.evaluate(() => document.querySelectorAll('#hqList .hd-bt .hd-bset').length > 1), 8000);
+        for (const w of [1440, 1300, 1100, 960, 820, 390, 360]) {
+          await sp.setViewportSize({ width: w, height: 900 }); await sp.waitForTimeout(150);
+          const r = await sp.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].filter(t => t.querySelector('.hd-bset')).map(t => {
+            const seen = e => !!e && e.getBoundingClientRect().height > 0, c = e => getComputedStyle(e).color, a = t.querySelector('.hd-bor a'), i = [...t.querySelectorAll('.hd-balt .hq-hv')].find(e => /Best on its own/.test(e.textContent)), set = t.querySelector('.hd-bset');
+            const probe = a && [...document.querySelectorAll('#hqList .hd-la')].find(l => l.classList.contains(a.className));
+            return { slot: t.cells[0].textContent, alone: i ? i.querySelector('a').getAttribute('aria-label') : '', line: a ? a.textContent : '', icons: seen(i), shown: seen(a), off: seen(a) && a.getBoundingClientRect().right > document.documentElement.clientWidth, tint: !!probe && c(probe) !== c(a), dot: seen(a) && getComputedStyle(set, '::before').display !== 'none' };
+          }));
+          rows += r.filter(x => x.alone).length; for (const x of r) if (x.alone !== x.line || x.alone && x.icons === x.shown || x.off || x.tint || x.dot) out.push([q, w, x]);
+        }
+      }
+      await sp.context().close();
+      rows >= 28 && !out.length ? ok('hands', '/item/?v=best', `a set's row names the best piece on its own at every width (${rows} rows)`) : fail('hands', '/item/?v=best', `a set's row and the best piece on its own, ${rows} rows: ` + JSON.stringify(out.slice(0, 4)));
     }
     // what you wear beats the pick (board 22 Dec: a row never names an item you should not get): the row is your own item with
     // one tick, "The best", the pick is the first of its other choices and says so; a two-hander that beats the pair is one row,

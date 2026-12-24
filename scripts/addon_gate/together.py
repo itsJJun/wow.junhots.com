@@ -111,7 +111,7 @@ GAME.caught = {}
 local function caught(ok, ...)
   if not ok then
     local e = tostring((...))
-    if e:find("AddOns/Junhots") and e:find(":%d+: attempt to ") then GAME.caught[#GAME.caught + 1] = e end
+    if e:find("AddOns/Junhots") and (e:find(":%d+: attempt to ") or e:find(":%d+: bad argument #") or e:find("out of range", 1, true)) then GAME.caught[#GAME.caught + 1] = e end
   end
   return ok, ...
 end
@@ -502,6 +502,8 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
     saved = set(res.get('saved', ()))
     partners = CT.addons_in(set_dir) if set_dir else {}
     nruns, short = 0, 0
+    told = [e for e in rep.errors if not e.startswith('older partner')]   # (one that comes with today's partners too: said once)
+    fresh = lambda game, **kw: [e for e in errors_of(game, name, **kw) if not any(e[1] in t for t in told)]
     for glob in sorted(want):
         prov = provider_of(res, glob)
         kinds = surf.get(glob) or {}
@@ -516,7 +518,7 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
             nruns += 1
             what = {'bare': f'an older {prov} whose {glob} has none of {", ".join(sorted(mem)) or "it"}',
                     'mute': f'an older {prov} whose {glob} has {", ".join(sorted(mem))} but answers nothing'}[shape]
-            for w, k, _ in errors_of(game, name)[:4]:
+            for w, k, _ in fresh(game)[:4]:
                 (rep.err if shape == 'bare' else rep.warn)(
                     f'older partner: with {what}: ({w}) {k}. Check each member before using it '
                     f'(type(x.F) == "function", a version number) and treat nil answers as "not known"')
@@ -527,7 +529,7 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
                 walk_and_press(lua, game, [name])
                 nruns += 1
                 short += 1
-                for w, k, _ in errors_of(game, name, first=True)[:3]:
+                for w, k, _ in fresh(game, first=True)[:3]:
                     rep.err(f'older partner: with {prov} from before {glob}.{m} (the rest as now): ({w}) {k}. '
                             f'Check {m} itself before using it, not only the global or another member')
     if want:
@@ -998,7 +1000,7 @@ WIDE_LOOK = r"""function(GAME, G, wx, wy)
 end"""
 
 
-def _stop_wide(lua, game, say, rep, step, travel):
+def _stop_wide(lua, game, say, rep, step, travel, again=False):
     """jj Map's wide view (0.2.70) lies over the game's map page from the first scroll or drag: the Guide's step and
     Travel's way must be drawn on it too, on the step's spot. step: {'x', 'y'} in world yards."""
     if lua.eval('function(G) local M = rawget(G, "JunhotsMap"); return not (type(M) == "table" and type(M.WideView) == "function") end')(game.G):
@@ -1018,8 +1020,11 @@ def _stop_wide(lua, game, say, rep, step, travel):
             elif d > 12:
                 rep.err(say + f': on the Map\'s wide view (a scroll {how}) the nearest mark of {who} is {d:.0f} px from the '
                         f'step. Fix in {who}: place it at x, y of WideView().map on its frame')
+        if delta > 0:   # (as far in as it goes: what it lays down then must not be too much for the game, Jun's save 24 Dec)
+            for _ in range(5):
+                opened(game, game.G, 1)
         lua.eval('function(G, GAME) G.WorldMapFrame:Hide(); GAME.Timers(1); G.WorldMapFrame:Show(); GAME.Timers(2) end')(game.G, game)
-    if not [e for e in rep.errors if say in e]:
+    if not again and not [e for e in rep.errors if say in e]:
         rep.note(say + ': on the Map\'s wide view too, scrolled in and out: the step is marked'
                  + (' and Travel\'s way ends there' if travel else ''))
 
@@ -1054,6 +1059,12 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
     say = lambda s: f'together (map shows the guide\'s step, {s})'
     plain = None     # the step the first set-up found when it is no quest (where Travel's goal is)
     stepped = None   # the step the first set-up found (the same character must have it in the next)
+
+    def lua_errors(name, game):
+        errs = errors_of(game) + [('caught by the addon itself', k, k) for k in caught_of(game)]
+        for what, k, _ in errs:
+            rep.err(say(name) + f': Lua error ({what}): {k}')
+        return errs
     for setup in STOP_SETUPS:
         if not set(setup) <= set(adds):
             continue
@@ -1068,9 +1079,7 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
             o = _stop_look(lua, game)
             if o['marks']:
                 rep.err(say(name) + ': the Map draws a "you are here" step mark with no Guide loaded')
-            errs = errors_of(game) + [('caught by the addon itself', k, k) for k in caught_of(game)]
-            for what, k, _ in errs:
-                rep.err(say(name) + f': Lua error ({what}): {k}')
+            errs = lua_errors(name, game)
             if not o['marks'] and not errs:
                 rep.note(say(name) + ': no step mark, no error')
             continue
@@ -1103,6 +1112,7 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
             else:
                 rep.note(say(name) + ': the Guide has no step with a map spot for this character in the stand-in; not checked'
                          + ('' if player else ' (give --player for a real character)'))
+            lua_errors(name, game)
             continue
         stepped = stepped or here
         travel = 'JunhotsTravel' in setup
@@ -1145,6 +1155,8 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
                 break
             if turn == 0:
                 first, spot0 = (here['wx'], here['wy']), spot
+                _stop_wide(lua, game, say(name), rep, {'x': here['wx'], 'y': here['wy']}, travel)   # (before it is done: the next may have no spot near here)
+                _stop_show(lua, game, here['map'])
             r = lua.eval(STOP_DO)(game, game.G, here['q'])
             if r:
                 rep.note(say(name) + f': {r}; only the step now was checked')
@@ -1159,10 +1171,9 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
         else:
             rep.warn(say(name) + ': the Guide\'s step stayed on the same spot after doing 4 steps; the mark could not be seen move')
             moved = None
-        if o.get('here'):
-            _stop_wide(lua, game, say(name), rep, {'x': here['wx'], 'y': here['wy']}, travel)
-        for what, k, _ in errors_of(game) + [('caught by the addon itself', k, k) for k in caught_of(game)]:
-            rep.err(say(name) + f': Lua error ({what}): {k}')
+        if moved and o.get('here'):   # (the step it moved to, there too)
+            _stop_wide(lua, game, say(name), rep, {'x': here['wx'], 'y': here['wy']}, travel, again=True)
+        lua_errors(name, game)
         if moved:
             rep.note(say(name) + ': the mark' + (' and Travel\'s path are' if travel else ' is') + f' on the Guide\'s step ({spot0}) '
                      f'and moved with it to the next one ({spot})')

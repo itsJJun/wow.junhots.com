@@ -39,5 +39,6 @@ def run(s, play, look, walk):
     for e in ('GROUP_ROSTER_UPDATE', 'GROUP_JOINED', 'ZONE_CHANGED_NEW_AREA'): F(e)
     F('PLAYER_ENTERING_WORLD', False, False); play(5); look('6 dungeon')
     do('GAME.AT.fight = true; G.TargetFrame.__shown = true; G.PlayerCastingBarFrame.__shown = true'); near('Lady Anacondra', 3671); F('PLAYER_REGEN_DISABLED'); F('ENCOUNTER_START', 585, 'Lady Anacondra', 1, 5); play(4); look('6b dungeon fight')
+    do('GAME.Low(true)'); F('BAG_UPDATE_DELAYED'); F('UNIT_HEALTH', 'player'); play(1); look('6b2 low health in the fight'); do('GAME.Low(false)'); F('BAG_UPDATE_DELAYED'); F('UNIT_HEALTH', 'player'); play(1)
     F('ENCOUNTER_END', 585, 'Lady Anacondra', 1, 5, 1); do('GAME.AT.fight = nil; GAME.npc = nil; G.TargetFrame.__shown = false; G.PlayerCastingBarFrame.__shown = false'); F('PLAYER_REGEN_ENABLED'); play(3)
     F('START_LOOT_ROLL', 1, 60000); play(1); look('6c after the fight')

@@ -357,8 +357,9 @@ function M:SetFormattedText(fmt, ...)
   self.__text = ok and t or ""
 end
 local tipFile = function() return fileOf(rawget(G, "GameTooltipText")) end
-function M:AddLine(t) keep(t, tipFile(), "tooltip") end
-function M:AddDoubleLine(a, b) keep(a, tipFile(), "tooltip"); keep(b, tipFile(), "tooltip") end
+local oldLine, oldDouble = M.AddLine, M.AddDoubleLine   -- (they refuse a wrong kind of value, as the game)
+function M:AddLine(t, ...) keep(t, tipFile(), "tooltip"); return oldLine(self, t, ...) end
+function M:AddDoubleLine(a, b, ...) keep(a, tipFile(), "tooltip"); keep(b, tipFile(), "tooltip"); return oldDouble(self, a, b, ...) end
 -- chat: the chat window's font
 local chatFile = function() return fileOf(rawget(G, "ChatFontNormal")) end
 local add = G.DEFAULT_CHAT_FRAME.AddMessage
