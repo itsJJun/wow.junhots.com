@@ -619,6 +619,7 @@ def main():
     import quest_words; quest_words.main(True)         # steps that are no kill (23 Dec)
     import quest_inside; quest_inside.main(True)       # a step in another dungeon or raid says which (23 Dec)
     import quest_twins; quest_twins.main()             # quests that share a name: what sets them apart (23 Dec)
+    import quest_flight; quest_flight.main()           # "Fly to X": the nearest flight point on foot (24 Dec)
     dropped_report('quests', DROPPED)
     print('Quest pages: %d quests, %d data files' % (len(recs), len(shards)))
     return recs

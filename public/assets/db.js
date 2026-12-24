@@ -252,13 +252,26 @@
   function tooltip(x, extra) {
     var h = '<div class="hd-tt"><b class="hd-tn q' + x.q + 't">' + esc(x.n) + '</b>';
     var me = window.WSLV ? WSLV.me() : 0;
+    var own = me && byAt(x, me), top = own && x.by[x.by.length - 1];   // (what it gives at your level, like the game's tooltip)
     (x.tt || []).forEach(function (l) {
+      if (own && l[0].indexOf(top[1]) > 0) l = [l[0].replace(top[1], own[1]), l[1]];
       var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '', m = /^Requires Level (\d+)$/.exec(l[0] || '');
       if (m && me && +m[1] > me) cls = 'r';   // above your level: red, like the game (16 Dec)
       h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + (l[3] ? '" title="' + esc(l[3]) : '') + '">' + esc(l[0]) + '</div>' : '');
     });
     if (x.sell) h += '<div class="hd-tl hd-sell">Sell Price: ' + coin(x.sell, 1) + '</div>';
     return h + (extra || '') + '</div>';
+  }
+
+  // a camping thing gives more at a higher level (24 Dec): each step, your own marked
+  function byAt(x, lv) { var o = null; (x.by || []).forEach(function (r) { if (lv >= r[0]) o = r; }); return o; }
+  function byLevel(x) {
+    if (!x.by) return '';
+    var own = byAt(x, window.WSLV ? WSLV.me() : 0);
+    return '<div class="hd-by"><span class="hd-k">What it gives, by level</span><ul>' + x.by.map(function (r, i) {
+      var to = x.by[i + 1] ? x.by[i + 1][0] - 1 : 60;
+      return '<li' + (r === own ? ' class="on" title="Your level"' : '') + '><span>' + (to === r[0] ? r[0] : r[0] + ' to ' + to) + '</span><b>' + esc(r[2]) + '</b></li>';
+    }).join('') + '</ul></div>';
   }
 
   // ------------------------------------------------------------------ price panel with a 14 day line
@@ -549,8 +562,11 @@
   function dunLink(n) { return '<a href="/dungeons/#' + n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-') + '">' + esc(n) + '</a>'; }
   // the bosses of the dungeons that come in parts: which part each one is in (check-site.cjs compares it with the Dungeons page)
   var WING = {"Scarlet Monastery: Graveyard":[3983,4543,6488,6489,6490],"Scarlet Monastery: Library":[3974,6487],"Scarlet Monastery: Armory":[3975],"Scarlet Monastery: Cathedral":[3976,3977,4542],"Lower Blackrock Spire":[9196,9217,9218,9219,9236,9237,9568,9596,9718,9736,10220,10263,10268,10376,10584,10596,16080],"Upper Blackrock Spire":[9816,10264,10339,10363,10429,10430,10509,10899,16042],"Dire Maul: East":[11490,11492,13280,14327,14354,16097],"Dire Maul: West":[11467,11486,11487,11488,11489,11496,14506],"Dire Maul: North":[11501,14321,14322,14323,14324,14325,14326],"Stratholme: Living":[10393,10516,10558,10808,10811,10813,10997,11032,11058,11143,16101,16102],"Stratholme: Undead":[10435,10436,10437,10438,10439,10440,10809]}, INWING = {};
-  Object.keys(WING).forEach(function (n) { WING[n].forEach(function (i) { INWING[i] = n; }); });
-  function at(z, id) { if (INWING[id] && /^(Scarlet Monastery|Dire Maul|Stratholme|Blackrock Spire)$/.test(z)) return '<span class="hd-rt">' + dunLink(INWING[id]) + '</span>'; z = DUNAS[z] || z || ''; return '<span class="hd-rt">' + (DUNG.indexOf('|' + z + '|') >= 0 && z ? dunLink(z) : esc(z)) + '</span>'; }
+  // the ordinary monsters of the same dungeons (scripts/dungeon_parts.py)
+  var MOBS = {"Dire Maul: East":[11451,11452,11453,11454,11455,11456,11457,11461,11462,11464,11465,13021,13022,13196,13197,13276,13285,14349],"Dire Maul: North":[11441,11444,11445,11448,11450,13036,13160,14338],"Dire Maul: West":[11458,11459,11469,11470,11471,11472,11473,11475,11476,11477,11480,11483,11484,14303,14308,14371,14398,14399,14400,14690],"Lower Blackrock Spire":[9045,9097,9098,9197,9198,9199,9200,9201,9216,9239,9240,9241,9257,9258,9259,9260,9261,9262,9263,9264,9265,9266,9267,9268,9269,9416,9583,9692,9693,9696,9701,9716,9717,10177,10221,10374,10375],"Scarlet Monastery: Armory":[4286,4289,4290,4292,4297],"Scarlet Monastery: Cathedral":[4294,4300,4301,4302,4303],"Scarlet Monastery: Graveyard":[4293,4306,4308,6426,6427],"Scarlet Monastery: Library":[4287,4288,4291,4296,4304],"Stratholme: Living":[10381,10382,10384,10385,10387,10390,10391,10414,10418,10419,10420,10421,10422,10423,10424,10425,10426,10812,11043,11082,11120,14684],"Stratholme: Undead":[10398,10399,10400,10406,10407,10408,10409,10412,10413,10416,10417,10463,10464,11121],"Upper Blackrock Spire":[10083,10316,10317,10319,10366,10762,10814]};
+  [WING, MOBS].forEach(function (w) { Object.keys(w).forEach(function (n) { w[n].forEach(function (i) { INWING[i] = n; }); }); });
+  function zoneOf(z, id) { return INWING[id] && /^(Scarlet Monastery|Dire Maul|Stratholme|Blackrock Spire)$/.test(z) ? INWING[id] : DUNAS[z] || z || ''; }
+  function at(z, id) { if (INWING[id] && zoneOf(z, id) === INWING[id]) return '<span class="hd-rt">' + dunLink(INWING[id]) + '</span>'; z = zoneOf(z, id); return '<span class="hd-rt">' + (DUNG.indexOf('|' + z + '|') >= 0 && z ? dunLink(z) : esc(z)) + '</span>'; }
   // the bosses that drop it, each with the row it has in the drop list (level, chance); what is left of that list is everybody else
   // (23 Dec: King Op, Snowtalon and Vitrix stood in "Dungeon boss" and again in "Dropped by" next to it: 1,300 items)
   function bosses(list, drops, found) {   // -> {l: [[dungeon, name, npc, row or null]], left: rows}
@@ -642,7 +658,7 @@
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
       '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + esc(x.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + iurl(x.id, x.sl)) + findBox() + '</span></header>' +
-      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
+      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + byLevel(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
       (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : x.nr || x.pr ? 'We don\'t know who sells it yet. It needs ' + asks(x) + '.'
         : 'We don\'t know a source for this item yet.') + '</p>') +
       (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
@@ -753,14 +769,15 @@
         alt = '<span class="hd-calt">instead of ' + (ah ? coin(ah * a[4]) + ' on the auction house' : 'buying it: none listed') + '</span>'; }
       rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none" title="Nobody has counted this one yet">—</span>') + '</span>' + alt + '</li>';
     });
-    var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
+    var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>·\u00a0' + esc(houseName()) + ', ' + ago(P.raw.asOf).replace(/ /g, '\u00a0') + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
     // a total of 0 only because nothing has a price is no total (board 5 Dec)
     if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Today\'s prices can\'t be reached right now.') + '</p>';
     else out += '<div class="hd-ctot"><span>' + (known || P === null ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '<span class="ws-load">…</span>' : coin(total)) + '</b></div>';
     var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, at = r.it && P && !r.ibop ? sellAt(P, r.it[0]) : null, sell = at && at.c, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
-    if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
-    else if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
+    // (nobody makes it to sell: no vendor price and no loss, designer 24 Dec)
+    if (r.ibop) return out + '<p class="hd-none">Binds when picked up, so you make it for yourself.</p></div>';
+    if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
     if (back) out += '<div class="hd-ctot"><span>Auction house' + made + ' <i title="The auction house keeps 5% of the sale">after the 5% cut</i></span><b>' + coin(back) + '</b></div>' +
       (sell < at.now ? '<p class="hd-none">Counted at its usual price, ' + coin(sell) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
     if (ven) out += '<div class="hd-ctot"><span>A vendor pays' + made + '</span><b>' + coin(ven) + '</b></div>';
@@ -821,7 +838,7 @@
   }
   function learnLine(r) {
     var h = r.how || {}, txt = '', tag = '';
-    var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
+    var zones = function (l) { var o = []; (l || []).forEach(function (x) { var z = zoneOf(x[4], x[0]); if (z && o.indexOf(z) < 0) o.push(z); }); return o; };
     var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
     if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
     else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
@@ -851,7 +868,7 @@
   function recipePage(r) {
     var meta = [pic(r.p) + esc(PROF[r.p] || ''), SIDE[r.id] ? SIDE[r.id] + ' only' : '', r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill\u00a0' + r.l + ' <i class="hd-lc">(Classic\u00a0' + r.lc + ')</i></span>' : 'Skill\u00a0' + about(r.l, r.le, (r.how || {}).t === 'trainer'), r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
-    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
+    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0, by: r.by }) + byLevel(r) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
     var h = '<div class="hq hd hd-rec"' + (ART[r.p] ? ' style="--art:url(/assets/prof-art/' + r.p + '.webp)"' : '') + '>' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '</div>' +

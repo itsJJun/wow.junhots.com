@@ -33,6 +33,7 @@ input, select { font: inherit; font-size: 13px; color: var(--ink); background: v
 .m { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; display: grid; grid-template-columns: 26px minmax(0, 1fr) 26px 40px; gap: 2px 8px; align-items: center; }
 .m img { width: 26px; height: 26px; border-radius: 5px; box-shadow: 0 0 0 1px var(--line2); }
 .m > div { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .m > div { white-space: normal; } }
 .m .nm { font-weight: 600; font-size: 13px; }
 .m .lv { font: 600 11.5px var(--mono); color: var(--muted); text-align: right; }
 .m .lv.ok { color: var(--good); }

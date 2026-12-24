@@ -127,6 +127,9 @@
 .hd-ri:hover .hd-ritip, .hd-ri:focus-visible .hd-ritip { display: grid; }
 /* recipe page */
 .hd-makes { display: flex; align-items: center; gap: 10px; font-size: 14px; } .hd-makes .hd-k { font-size: 14px; color: var(--hquiet); }
+.hd-by { display: grid; gap: 5px; } .hd-by ul { display: grid; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.hd-by li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--hbronze) 22%, transparent); color: var(--hquiet); }
+.hd-by b { font-weight: 400; color: var(--hbody); } .hd-by .on, .hd-by .on b { font-weight: 600; color: var(--hink); }
 .hd-skill { display: grid; gap: 5px; }
 .hd-skill p { margin: 0; min-height: 0; } .hd-skill p:empty { display: none; }
 .hd-skb { position: relative; height: 10px; border-radius: 2px; background: #1a1612; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #3a3027; }
@@ -426,6 +429,7 @@ html.ws-site[data-theme="light"] .hd-ctag.vendor { color: #8a5a1c; } html.ws-sit
 html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inset 0 0 0 1px #c9bea6; }
 /* phones: a small icon beside the title, the rest under it, so the header stays short */
 @media (max-width: 640px) {
+  .hd-cost > .hd-k { display: block; line-height: 1.5; }   /* one flowing line: beside a long house name the title broke in two (24 Dec) */
   .hd-rec .hd-learn { display: block; line-height: 1.55; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 6px; } .hd-rec .hd-learn .hd-trd { display: inline-block; }
 }
 

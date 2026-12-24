@@ -340,6 +340,7 @@ def main():
             for c in t.get('categories', []):
                 for rr in c.get('recipes', []): INPROF[str(rr)] = c.get('name') or ''
     made = {r.get('it') for r in RECIPES.values()}
+    import new_recipes   # crafts that bind when picked up, so no auction house has seen them (24 Dec)
     ADDED = set()
     added = []
     for sp, ls in sorted(SLA.items()):
@@ -350,7 +351,7 @@ def main():
             if not e or e['Effect'] != '24' or not b or not b.get('reagents') or r['ID'] not in INPROF: continue
             it = int(e['EffectItemType'] or 0); nm = ST.name.get(sp, '')
             # only what Forever really has: the item has been on Forever's auction house, and no other recipe makes it already
-            if not nm or JUNK.search(nm) or JUNK2.search(nm) or it not in base or b.get('item') != it or it not in AH_SEEN or it in made: continue
+            if not nm or JUNK.search(nm) or JUNK2.search(nm) or it not in base or b.get('item') != it or (it not in AH_SEEN and int(sp) not in new_recipes.BOUND) or it in made: continue
             made.add(it)
             lo, hi = int(r['TrivialSkillLineRankLow'] or 0), int(r['TrivialSkillLineRankHigh'] or 0)
             RECIPES[sp] = {'id': sp, 'n': nm, 'ic': icon(it), 'cat': INPROF[r['ID']], 'l': int(r['MinSkillLineRank'] or 1), 's': [lo, (lo + hi) // 2, hi],
