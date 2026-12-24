@@ -19,7 +19,10 @@ Sources (WF_SRC, default /mnt/project-files):
   public/item/data/index.json           item quality, so the best drops come first
   public/level-route/data/travel.json, public/data/npcs.json   zone (area) -> uiMap, as the Gathering map does
 
-Run: python3 scripts/rares.py
+Run: python3 scripts/rares.py                  # everything anew
+     python3 scripts/rares.py --loot [--check]  # the loot alone, from the item pages (after db_pages.py)
+24 Dec: 70 rares said "No loot of its own" while the item pages named them (Mazzranache: Sleek Feathered Tunic). The list now is what the item
+pages say: green or better, at most 3 monsters have it, 5 in 100 or more where the chance is known, no gear every monster of that level drops.
 """
 import json, os, sys
 
@@ -32,9 +35,31 @@ sys.path.insert(0, os.path.join(REPO, 'scripts'))
 OPEN_NOMAP = {616, 16593}   # Mount Hyjal, Zephras Isle: open world, no map yet
 
 
+def loot(res):
+    """Puts every rare's own loot and the items' names in; -> the rares that had something else."""
+    import season_items, world_drops
+    all_, off = world_drops.rows(), season_items.ids(); X, by, bad, I = {}, {}, [], {}
+    for n in range(100): X.update(json.load(open(os.path.join(PUB, 'item/data/i%02d.json' % n), encoding='utf-8')))
+    for i, x in X.items():
+        s = x.get('src') or {}
+        if x['q'] < 2 or s.get('wd') or int(i) in all_ or int(i) in off or not s.get('d') or (s.get('dn') or 0) > 3: continue
+        for m in s['d']:
+            if m[7] is None or m[7] >= 5: by.setdefault(m[0], []).append(x)
+    def gear(x):   # what scores it
+        if x['c'] not in (2, 4) or not x.get('inv'): return 0
+        w = x.get('w') or [0, 0]
+        return [x.get('st') or {}, w[0] or 0, w[1] or 0, x['inv'], x['c'], x.get('s') or 0, x.get('cm') or 0, x.get('rl') or 0]
+    for r in res['r']:
+        l = sorted(by.get(r[0], []), key=lambda x: (-x['q'], x['id'] < 200000, -x['il'], x['id']))[:6]   # (from 200000 on: made for Forever, so its own)
+        if r[8] != [x['id'] for x in l]: bad.append(r[1]); r[8] = [x['id'] for x in l]
+        for x in l: I[str(x['id'])] = [x['n'], x['q'], x['ic'], x['sl'], x['il'], gear(x)]
+    if json.dumps(res['i'], sort_keys=True) != json.dumps(I, sort_keys=True): bad.append('the items'); res['i'] = I
+    return bad
+
+
 def main():
     q = json.load(open(os.path.join(SRC, 'level-route/qdb-28nov-questie.json')))
-    NPC, ITEM = q['Npc'], q['Item']
+    NPC = q['Npc']
     import db_cdb
     classic = set(int(k) for k in db_cdb.load()['C'])
     tr = json.load(open(os.path.join(PUB, 'level-route/data/travel.json')))
@@ -45,20 +70,7 @@ def main():
         A2U.setdefault(z[7], z[0]); UNAME[z[0]] = z[6]; UCONT[z[0]] = z[1]; ULV[z[0]] = (z[8], z[9])
     for a, zz in npcs['z'].items():
         if zz[1]: A2U.setdefault(int(a), zz[1]); UNAME.setdefault(zz[1], zz[0])
-    idx = json.load(open(os.path.join(PUB, 'item/data/index.json')))['i']
-    drops, drops_by = {}, {}
-    for iid, it in ITEM.items():
-        for n in it.get('2') or []:
-            drops.setdefault(int(n), []).append(int(iid)); drops_by.setdefault(int(iid), set()).add(int(n))
-    out, zones, skipped, items = [], {}, [], {}
-    shards = {}
-    def gear(i):   # an item's scoring fields from its item page data (public/item/data/iNN.json)
-        n = i % 100
-        if n not in shards: shards[n] = json.load(open(os.path.join(PUB, 'item/data/i%02d.json' % n)))
-        x = shards[n].get(str(i))
-        if not x or x.get('c') not in (2, 4) or not x.get('inv'): return 0
-        w = x.get('w') or [0, 0]
-        return [x.get('st') or {}, w[0] or 0, w[1] or 0, x['inv'], x['c'], x.get('s') or 0, x.get('cm') or 0, x.get('rl') or 0]
+    out, zones, skipped = [], {}, []
     for k, v in NPC.items():
         if not isinstance(v, dict) or v.get('6') not in (2, 4) or not v.get('1'): continue
         # not a hunt: friendly to both sides (Wandering Swordsman), unnamed placeholders, or no level (not spawned yet)
@@ -79,12 +91,7 @@ def main():
         um, pts, area = best
         flat = []
         for x, y in pts[:60]: flat += [round(x, 1), round(y, 1)]
-        # its own loot: green or better items that only a few monsters drop (not the world drops every mob has: Tigerseye, lockboxes,
-        # recipes). No drop chances: the old Classic tables are not Forever's, so we don't guess.
-        dr = [i for i in drops.get(int(k), []) if str(i) in idx and idx[str(i)][1] >= 2 and len(drops_by[i]) <= 3]
-        dr.sort(key=lambda i: (-idx[str(i)][1], -idx[str(i)][3], i))
-        for i in dr[:6]: items[i] = [idx[str(i)][0], idx[str(i)][1], idx[str(i)][2], idx[str(i)][9], idx[str(i)][3], gear(i)]
-        out.append([int(k), v['1'], v.get('4') or 0, v.get('5') or v.get('4') or 0, v['6'], 0 if int(k) in classic else 1, um, flat, dr[:6]])
+        out.append([int(k), v['1'], v.get('4') or 0, v.get('5') or v.get('4') or 0, v['6'], 0 if int(k) in classic else 1, um, flat, []])
         if isinstance(um, int):
             lv = ULV.get(um) or (None, None)
             if lv[0] is None:   # a city has no level range in travel.json: the rares' own levels
@@ -108,11 +115,14 @@ def main():
         if best: near[best[1]['s']] = [best[1]['n'], best[1]['ic']]
     out.sort(key=lambda r: (r[2], r[1]))
     os.makedirs(os.path.join(PUB, 'rares/data'), exist_ok=True)
-    res = {'r': out, 'z': zones, 'i': items, 'd': near}
-    import season_items; season_items.rares(res)   # no runes of Season of Discovery
+    res = {'r': out, 'z': zones, 'i': {}, 'd': near}; loot(res)
     json.dump(res, open(os.path.join(PUB, 'rares/data/rares.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
     print('rares:', len(out), 'in', len(zones), 'zones;', sum(r[5] for r in out), 'new; not on a map:', len(skipped))
 
 
 if __name__ == '__main__':
+    if '--loot' in sys.argv:
+        f = os.path.join(PUB, 'rares/data/rares.json'); d = json.load(open(f, encoding='utf-8')); bad = loot(d); check = '--check' in sys.argv
+        if bad and not check: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+        print(', '.join(bad[:12])); print(len(bad), 'rares have other loot than the item pages say' if check else 'rares changed'); sys.exit(1 if bad and check else 0)
     main()

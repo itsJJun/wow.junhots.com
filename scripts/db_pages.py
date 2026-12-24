@@ -739,6 +739,7 @@ def main():
     import gear_source; gear_source.main(True)   # who sells the Theramore Expeditionary Force's gear (24 Dec)
     import item_needs; item_needs.main(True)     # "Requires Timbermaw Hold - Revered", "Requires Knight-Captain" (24 Dec)
     import vendor_changes; vendor_changes.main(True)   # what a vendor pays, by the game's own rule (24 Dec)
+    import subprocess; subprocess.run([sys.executable, os.path.join(REPO, 'scripts/rares.py'), '--loot'], check=True)   # a rare's loot = what these pages say (24 Dec)
     import season_items; season_items.items(True)   # Season of Discovery's runes: nobody can get them on Forever
     # Best gear by level (5 Dec, wowf.io idea 11): g.json + best.json, shared with jj Gear (scripts/best_gear.py)
     import best_gear

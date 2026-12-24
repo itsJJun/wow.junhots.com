@@ -2,6 +2,12 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Rares: 70 more show what they drop",
+    "text": "70 rares said they have no loot of their own, though our item pages knew it. Mazzranache drops the Sleek Feathered Tunic, The Rake the Lionfur Armor. The Rares page now lists the same loot as the item pages, and \"upgrade for you\" works for it too."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Quests: no hunt for what you already have",
     "text": "55 quests sent you to kill for something the quest hands you when you take it. Report to Thomas asked for about 3 murlocs; now it says \"You get it when you take the quest\". On 510 quest pages the chain asked for a quest of the other side, or for a second way in you do not need; no more. 104 item pages say which quest they come with, and 20 more say which quest needs them. Crystal Infused Bandage is gone from the recipes: its material is no longer in the game."
   },
