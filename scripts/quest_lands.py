@@ -24,6 +24,8 @@ FIRST = {'A': ['Stormwind City', 'Elwynn Forest', 'Ironforge'], 'H': ['Orgrimmar
 CAP = {'A': ['Stormwind City', 'Ironforge', 'Darnassus'], 'H': ['Orgrimmar', 'Thunder Bluff', 'Undercity']}
 TOWN = {15350, 15351, 16817}   # shown in the first capital: the battleground officers, the Festival Loremaster (he stood in "Teldrassil", which is Darnassus)
 ONE = {8870, 8871, 8872, 8873, 8874, 8875}   # "The Lunar Festival": one quest for each city
+# seen in the game: who should give it doesn't, and what to take instead (`ig` on the quest). {quest: [who and where, the same quest: id, name, slug, who and where, day]}
+SEEN = {'8419': ['Zevrost in Orgrimmar', 8420, 'Hot and Itchy', 'hot-and-itchy', 'Impsy in Felwood', 'December 3']}   # (check-route-bugs.py keeps it off the routes)
 rd = lambda *p: json.load(open(os.path.join(*p), encoding='utf-8'))
 files = lambda: sorted(glob.glob(os.path.join(OUT, 'q[0-9][0-9].json')))
 DATA = os.path.join(HERE, 'data', 'quest-lands.json')   # {"n14828": {"A": [uiMap, x, y, zone], "H": [...]}}: everybody with a place in both
@@ -74,6 +76,7 @@ def main():
     for f in files():
         d, c = rd(f), 0
         for i, q in d.items():
+            if SEEN.get(i) != q.get('ig'): c += 1; q.pop('ig', None); q.update({'ig': SEEN[i]} if i in SEEN else {})
             for e in 'st':
                 w = q.get(e) or {}
                 if w.get('k') not in ('n', 'o') or not w.get('um') or not w.get('id'): continue
@@ -109,6 +112,7 @@ def check():
     T, bad = rd(DATA), []
     for f in files():
         for i, q in rd(f).items():
+            if SEEN.get(i) != q.get('ig'): bad.append('quest %s: not given in the game, the page does not say so' % i)
             for e in 'st':
                 w = q.get(e) or {}; t = T.get('q%s%s' % (i, e)) or T.get(str(w.get('k')) + str(w.get('id')))
                 two = (w.get('os') or {}).get('n') or ''; a = str(w.get('n')).split(' ')[0] + ' '   # (both names in the title without a character, as quest.js names(): two lines hold 36 letters)

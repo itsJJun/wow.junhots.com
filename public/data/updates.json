@@ -1,9 +1,17 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "new",
+    "title": "Quest pages know your own route",
+    "text": "\"On the route at level 45\" was the middle of all 56 routes. With your race and class known, a quest page now says at what level your own route takes the quest, and when it doesn't, why: how many minutes it would cost, or what else is in the way. The Quests list filters by your route too, and items say when your route hands in the quest that gives them.",
+    "link": "/quest/?k=32",
+    "linkText": "See the quests on your route"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "fix",
     "title": "Class quests send you to your own trainer",
-    "text": "63 quests for both sides showed only one side's person: The Islander sent every warrior to Thunder Bluff, An Imp's Request sent Horde warlocks to Stormwind. Now you get your own side's, or both when you have no character loaded. Where someone in another city gives the same quest, the page names them, and the battleground officers stand in the capitals instead of at one battleground's gate. And 195 small pictures on quest pages showed another creature or none, now everyone has their own.",
+    "text": "63 quests for both sides showed only one side's person: The Islander sent every warrior to Thunder Bluff, Mor'zul Bloodbringer sent Horde warlocks to Stormwind. Now you get your own side's, or both when you have no character loaded. Where someone in another city gives the same quest, the page names them, and the battleground officers stand in the capitals instead of at one battleground's gate. And 195 small pictures on quest pages showed another creature or none, now everyone has their own.",
     "link": "/quest/1718/the-islander",
     "linkText": "See The Islander"
   },

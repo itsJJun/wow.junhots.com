@@ -1326,6 +1326,14 @@
     var r = RACES.filter(function (x) { return x[0] === +v || x[1].toLowerCase().replace(/\s/g, '') === k || (x[2] || '').toLowerCase() === k; })[0];
     return r ? { id: r[0], name: r[1], key: r[2] || r[1], fac: ALLIANCE.indexOf(r[0]) >= 0 ? 'A' : 'H' } : +v ? { id: +v, name: '', key: '', fac: ALLIANCE.indexOf(+v) >= 0 ? 'A' : 'H' } : null;
   };
+  // your own level route (race and class known): what level it takes a quest at, or why not (scripts/quest_route_own.py). null = no character, or no such route
+  var ROUTES = 'Dwarf-Hunter Dwarf-Paladin Dwarf-Priest Dwarf-Rogue Dwarf-Shaman Dwarf-Warrior Gnome-Mage Gnome-Priest Gnome-Rogue Gnome-Warlock Gnome-Warrior Human-Hunter Human-Mage Human-Paladin Human-Priest Human-Rogue Human-Warlock Human-Warrior NightElf-Druid NightElf-Hunter NightElf-Priest NightElf-Rogue NightElf-Warrior Orc-Hunter Orc-Mage Orc-Rogue Orc-Shaman Orc-Warlock Orc-Warrior SkyborneA-Druid SkyborneA-Hunter SkyborneA-Mage SkyborneA-Rogue SkyborneA-Warrior SkyborneH-Druid SkyborneH-Hunter SkyborneH-Rogue SkyborneH-Shaman SkyborneH-Warrior Tauren-Druid Tauren-Hunter Tauren-Shaman Tauren-Warrior Troll-Hunter Troll-Mage Troll-Priest Troll-Rogue Troll-Shaman Troll-Warlock Troll-Warrior Undead-Mage Undead-Paladin Undead-Priest Undead-Rogue Undead-Warlock Undead-Warrior';
+  var routeGot = {};
+  window.wsRoute = function () {
+    var r = wsRace(), c = String(myChar().cls || '').toLowerCase(), k = r && c ? r.key + '-' + c.charAt(0).toUpperCase() + c.slice(1) : '';
+    if (!k || (' ' + ROUTES + ' ').indexOf(' ' + k + ' ') < 0) return Promise.resolve(null);
+    return routeGot[k] = routeGot[k] || fetch('/quest/data/route/' + k + '.json').then(function (x) { return x.json(); }).then(function (d) { d.k = k; return d; }).catch(function () { delete routeGot[k]; return null; });
+  };
   // a zone for your character: -1 the other side's own land, 1 on your race's own continent (0 Eastern Kingdoms, 1 Kalimdor), else 0
   var LANDS = { A: [1429, 1426, 1438, 1439, 1436, 1432], H: [1411, 1412, 1420, 1421, 1413] };
   window.wsLand = function (zone, cont) {

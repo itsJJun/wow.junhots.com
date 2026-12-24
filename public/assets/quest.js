@@ -65,7 +65,9 @@
     if (Q) (Q.o || []).forEach(function (o) { if (o.src) o.src = o.src.filter(function (s, i, l) { return l.findIndex(function (t) { return t.n === s.n; }) === i; }); });   // (a name once: "Bernard Gump, Felicia Gump, Bernard Gump")
     if (!Q) { root.innerHTML = '<div class="hq"><h1 class="hq-404">No quest ' + esc(mm[1]) + '</h1>' + findBox() + '</div>'; wireFind(); return; }
     var want = qurl(Q.id, Q.n); if (location.pathname.replace(/\/$/, '') !== want) history.replaceState(null, '', want + location.search + location.hash);
-    render(); game();
+    // (your own route is a small file: the page waits for it a moment, so the line doesn't change under your eyes)
+    var go = function () { if (go) { go = null; render(); game(); ownRoute(); } };
+    if (window.wsRoute) { wsRoute().then(function (r) { OWN = r; if (go) go(); }); setTimeout(function () { if (go) go(); }, 900); } else go();
   }).catch(function () { root.innerHTML = '<div class="hq"><p>Could not load this quest. Check your connection and reload.</p></div>'; });
 
   // ------------------------------------------------------------------ steps
@@ -225,7 +227,7 @@
     else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? cap(esc(zones[0])) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p>' +
       // (36 quests, the Hinterlands and Feralas Missions. Board, 23 Dec, twice: they stay listed, because only Questie's data says this; Blizzard's own file holds them with text, XP and rewards)
-      (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + '<dl class="hq-dl">';
+      (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + (q.ig ? '<p class="hq-gone">' + esc(q.ig[0]) + ' did not give this in the game (seen ' + q.ig[5] + '). ' + esc(q.ig[4]) + ' gives the same quest: <a href="/quest/' + q.ig[1] + '/' + q.ig[3] + '">' + esc(q.ig[2]) + '</a>.</p>' : '') + '<dl class="hq-dl">';
     var kl = killTotal(q), k = kl.n, est = kl.est, elite = kl.elite;
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
     if (q.wh && window.wsWhen) { var wh = wsWhen(q.wh); h += '<dt>Only during</dt><dd class="hq-wh">' + esc(wh.name) + (wh.when ? '<br><span class="hq-q">' + wh.when + '</span>' : '') + '</dd>'; }   // (scripts/quest_when.py)
@@ -238,9 +240,22 @@
     if (q.rp) h += '<dt>Reputation</dt><dd>' + q.rp.map(function (r) { return esc(r[0]) + ' ' + (r[1] < 0 ? '−' : '+') + nf(Math.abs(r[1])); }).join('<br>') + '</dd>';
     h += '</dl>';
     if (q.wh === 'wg') h += '<p class="hq-gone hq-src">The December 25 start comes from Classic 1.12 data; on Forever it may differ.</p>';
-    if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
-    else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
-    return h;
+    return h + '<div class="hq-you">' + routeLine() + '</div>';
+  }
+  // your own route's level, or why it leaves the quest out (site.js wsRoute, scripts/quest_route_own.py); without a character the middle of all our routes
+  var OWN = null;
+  function routeLine() {
+    var q = Q, r = OWN && !(q.f && q.f !== myFac()) ? OWN : null, i = String(q.id), go = '<a class="hq-go" href="/level-route/">Open in route ›</a>';
+    if (r && r.q[i]) { var l = r.q[i]; return '<span><b>On your route</b> at level ' + (l.pop ? l[0] + ', done at ' + l[1] : l) + '</span>' + go; }
+    if (r) {
+      var m = r.m[i], why = m === 0 ? 'It would not get you to 60 sooner' : m ? 'It would make the way to 60 about ' + (m < 90 ? m + '\u00a0min' : Math.round(m / 60) + '\u00a0hours') + ' longer' : r.x[i] != null ? r.t[r.x[i]] : '';
+      return '<span class="hq-q">Not on your route' + (why ? '<br>' + esc(why) : '') + '</span>';
+    }
+    if (q.rt) return '<span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span>' + go;
+    return '<span class="hq-q">Not on our level route</span>';
+  }
+  function ownRoute() {
+    if (window.wsRoute) wsRoute().then(function (d) { if (d === OWN || !d && !OWN) return; OWN = d; var e = document.querySelector('.hq-you'); if (e) e.innerHTML = routeLine(); });
   }
   function standing(r) {   // [faction, points needed] -> "Honored with X", and how far into it when that is not its start
     var S = [[42000, 'Exalted', 1000], [21000, 'Revered', 21000], [9000, 'Honored', 12000], [3000, 'Friendly', 6000], [0, 'Neutral', 3000]], v = r[1], s = S.filter(function (x) { return v >= x[0]; })[0];
@@ -770,7 +785,7 @@
       if (obs.length) { var dt = document.getElementById('hqDoneT'), dd = document.getElementById('hqDoneD'); dt.hidden = dd.hidden = false; dd.textContent = nd + ' of ' + obs.length; }
     }
   }
-  addEventListener('ws-files', function () { game(); });
+  addEventListener('ws-files', function () { game(); }); addEventListener('ws-char', ownRoute);
 
   // ------------------------------------------------------------------ Find: any quest by name
   function findBox() { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="Find any quest" autocomplete="off" aria-label="Find any quest"><span class="hq-res" hidden></span></label>'; }
@@ -966,15 +981,15 @@
 
     // Zones by level (4 Dec, after wowf.io's chart): worked out from our own quest data, so Forever's new zones and
     // changed levels are in it. Each zone gets a small bar per level (how many quests of that level it has) and its
-    // main range: the narrowest run of levels that holds three quarters of its quests. Cities, dungeon, raid, class
-    // and PvP quests and level 60 quests (Darkmoon Faire turn-ins, crafting) are left out: they don't tell where to level.
+    // main range: the narrowest run of levels that holds three quarters of its quests. Cities, dungeon, raid, class,
+    // holiday and PvP quests and level 60 quests (Darkmoon Faire turn-ins, crafting) are left out: they don't tell where to level.
     // With a faction picked, the other faction's zones are left out (a few neutral quests don't make Duskwood a Horde zone).
     var CITY = { 'Orgrimmar': 1, 'Stormwind City': 1, 'Ironforge': 1, 'Darnassus': 1, 'Thunder Bluff': 1, 'Undercity': 1, 'Moonglade': 1, 'City of Dalaran': 1 };
     function zoneRanges(fac) {
       var by = {}, side = {}, low = {};   // low: quests of level 1 and 2, class quests too. Five or more: characters start there, so the zone begins at 1 (jj Map 0.2.83, same rule)
       INDEX.forEach(function (x) {
         if (x.lv > 0 && x.lv < 3) low[x.w] = (low[x.w] || 0) + 1;
-        if (!x.w || CITY[x.w] || !(x.lv > 0 && x.lv < 60) || x.k & 23) return;
+        if (!x.w || CITY[x.w] || !(x.lv > 0 && x.lv < 60) || x.k & 87) return;
         var s = side[x.w] = side[x.w] || { A: 0, H: 0, N: 0 }; s[x.f || 'N']++;
         if (fac && x.f && x.f !== fac) return;
         (by[x.w] = by[x.w] || []).push(x.lv);
@@ -1135,7 +1150,9 @@
     THIN.addEventListener('change', function () { if (INDEX && !F.v) draw(); });
     // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
     var loaded = function () { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
-    loadIndex().then(function () { loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
+    // "On your route" is your own class and race's, as on the quest's page (without a character: on any of our routes)
+    var mine = window.wsRoute ? wsRoute().then(function (d) { if (d) { OWN = d; KINDS[5][1] = 'On your route'; } }) : null;
+    Promise.all([loadIndex(), mine]).then(function () { if (OWN) INDEX.forEach(function (x) { x.k = x.k & ~32 | (OWN.q[x.id] ? 32 : 0); }); loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
       .catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
     game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
   }

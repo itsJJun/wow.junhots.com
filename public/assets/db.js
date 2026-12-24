@@ -705,9 +705,14 @@
     add(u.q ? oneQ(u.q).length : 0, u.q && oneQ(u.q).length > 1 ? 'quests need it' : 'A quest needs it', '/assets/ui/hl-turnin.png', 'hd-use');
     return c.length ? '<div class="hd-gls">' + c.join('') + '</div>' : '';
   }
+  var OWN = null;
   function sideFacts(x) {
-    var h = '';
-    if (x.rt) h += '<div class="hd-fact"><img src="/assets/ui/hl-quest.png" alt=""><span>On our <a href="/level-route/">Level route</a>: reward from ' + qlink(x.rt) + ' at level ' + x.rt[3] + '</span></div>';
+    var h = '', t = x.rt && 'On our <a href="/level-route/">Level route</a>: reward from ' + qlink(x.rt) + ' at level ' + x.rt[3];
+    if (OWN && x.rt) {   // your own route: when you hand the quest in (site.js wsRoute)
+      var l = ((x.src || {}).q || [x.rt]).filter(function (r) { return OWN.q[r[0]]; }).map(function (r) { var v = OWN.q[r[0]]; return [v.pop ? v[1] : v, r]; }).sort(function (a, b) { return a[0] - b[0]; })[0];
+      t = l ? 'On your <a href="/level-route/">Level route</a>: reward from ' + qlink(l[1]) + ' at level ' + l[0] : 'Not on your <a href="/level-route/">Level route</a>, only on others: reward from ' + qlink(x.rt);
+    }
+    if (t) h += '<div class="hd-fact"><img src="/assets/ui/hl-quest.png" alt=""><span>' + t + '</span></div>';
     return h;
   }
   function have(x) {
@@ -1603,6 +1608,9 @@
     var x = d[mm[1]];
     if (!x) { root.innerHTML = '<div class="hq hd"><h1 class="hq-404">Nothing with the number ' + esc(mm[1]) + '</h1><span class="hd-findwrap">' + findBox() + '</span></div>'; wireFind(); return; }
     var want = '/' + KIND + '/' + x.id + '/' + x.sl; if (location.pathname.replace(/\/$/, '') !== want) history.replaceState(null, '', want + location.search + location.hash);
-    if (KIND === 'item') itemPage(x); else recipePage(x);
+    if (KIND !== 'item') { recipePage(x); return; }
+    if (!x.rt || !window.wsRoute) { itemPage(x); return; }
+    var go = function () { if (go) { go = null; itemPage(x); } };   // (your own route is a small file; not longer than a moment)
+    wsRoute().then(function (d) { OWN = d; if (go) go(); }); setTimeout(function () { if (go) go(); }, 900);
   }).catch(function () { root.innerHTML = '<div class="hq"><p>Could not load this page. Check your connection and reload.</p></div>'; });
 })();

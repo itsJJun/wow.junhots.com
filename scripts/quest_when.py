@@ -85,6 +85,11 @@ def main(write):
                 if T.get(i): q['wh'] = T[i]
                 else: q.pop('wh')
         if write and len(bad) > n: open(f, 'w', encoding='utf-8').write(dump(d))
+    # the list's row, kinds + 64: a holiday quest does not tell what level a zone is for (Zones by level leaves it out; board, 24 Dec)
+    p = os.path.join(os.path.dirname(files()[0]), 'index.json'); I = read(p); n = len(bad)
+    for i, v in I['q'].items():
+        if bool((v[6] or 0) & 64) != (i in T): bad.append('quest %s %s in the list: %s' % (i, v[0], T.get(i))); v[6] = (v[6] or 0) & ~64 | (64 if i in T else 0)
+    if write and len(bad) > n: open(p, 'w', encoding='utf-8').write(dump(I))
     return bad
 
 

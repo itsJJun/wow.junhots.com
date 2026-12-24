@@ -2642,6 +2642,15 @@ print(json.dumps([
       if (!/^Drops only during the Feast of Winter Veil: (now, until|December 15 to) January 2\.$/.test(it)) said.push('item/21524 says "' + it + '"');
       await p.close();
       g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'holiday quests and drops say when, by the game\'s own calendar') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
+    // your own route's level on quest and item pages and in the Quests list (24 Dec: "On the route at level 45" was the middle of 56 routes, the Orc Warlock's takes that quest at 60)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_route_own.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), said = [], D = JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/route/Orc-Warlock.json'), 'utf8'));
+      const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(); await p.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', spec: 'demonology', race: 2, level: 40 })));
+      const line = async q => { await p.goto(BASE + 'quest/' + q, { waitUntil: 'load' }); return (await p.locator('.hq-you').innerText({ timeout: 8000 }).catch(() => '')).replace(/[\s\u00a0]+/g, ' '); };
+      const on = Object.keys(D.q).find(q => !D.q[q].pop), off = Object.keys(D.m).find(q => D.m[q] > 1 && D.m[q] < 90), first = Object.keys(D.x)[0];
+      for (const [q, want] of [[on, 'On your route at level ' + D.q[on] + ' Open'], [off, 'Not on your route It would make the way to 60 about ' + D.m[off] + ' min longer'], [first, 'Not on your route ' + D.t[D.x[first]]]]) { const s = await line(q); if (!s.startsWith(want)) said.push('quest/' + q + ': "' + s + '", not "' + want + '"'); }
+      await p.goto(BASE + 'quest/?k=32', { waitUntil: 'load' }); const n = await p.locator('.hq-cnt b').first().textContent({ timeout: 8000 }).catch(() => ''), b = await p.locator('[data-k="32"]').textContent().catch(() => '');
+      if (+n.replace(/,/g, '') !== Object.keys(D.q).length || b !== 'On your route') said.push('the list: "' + b + '" shows ' + n + ' of ' + Object.keys(D.q).length); await cx.close();
+      g.status === 0 && !said.length ? ok('recipeskill', '/quest/', 'your own route: the level it takes a quest at, or why it leaves it out') : fail('recipeskill', '/quest/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : said.join('; ')); }
     // the round picture is that person's or monster's own (24 Dec: 195 on 103 quests showed another creature)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_faces.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/quest/', 'people and monsters have their own picture') : fail('recipeskill', '/quest/', `${few[few.length - 1]}, such as ${few[0]}`); }
