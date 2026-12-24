@@ -84,6 +84,10 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
       // pinned case is checked either way; CI 23 Dec, Orc Shaman 28 in Stonetalon, Further Instructions: on to Ashenvale, not Thousand Needles)
       if (!c.pin) { var s2 = mkStops(); if (!s2.length) return; var F2 = mkF(s2); d = rt2(c.Y, E) + 10 + rt2(E, F2) - rt2(c.Y, F2); if (!(d < 1e8) || xp / Math.max(60, d) < pay * lvPace(L)) return; }
       var tin = rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === c.q && s.t === 'turnin'; }); });
+      // (with the hand-in on the trip the page can go on to another stop first, where it no longer pays: then "no" is right. Both
+      // answers are tried; CI 24 Dec, Gnome Warrior 36 at the Mirage Raceway, Delivery to the Gnomes: 30 s on the way to the Swamp
+      // of Sorrows, but with it done the page goes to Booty Bay next, 114 s)
+      if (!c.pin && (g.st !== 'on' || !tin) && pmOn()) { pmGet().s[c.q + 'r'] = 1; applyQuests(); var s3 = mkStops(); if ((LOGST[c.q] || {}).st === 'on' && s3.length) { var F3 = mkF(s3), d3 = rt2(c.Y, E) + 10 + rt2(E, F3) - rt2(c.Y, F3); if (xp / Math.max(60, d3) < pay * lvPace(L)) return; } }
       if (g.st !== 'on' || !tin) badH.push(x[0] + ' (' + c.q + ', ready, you ' + Math.round(Math.hypot(c.Y.x - E.x, c.Y.y - E.y)) + ' yd away): ' + (g.st || 'not listed') + (g.secs ? ' ' + Math.round(g.secs) + ' s trip' : '') + (tin ? '' : ', no hand-in line') + '; from where you are it costs ' + Math.round(d) + ' s for ' + xp + ' xp'); });
     return { n: nH, bad: badH, info: 'here ' + hc.map(function (c) { return c.q; }).join(' ') };
   }
