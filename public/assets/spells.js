@@ -115,7 +115,7 @@
   function coCell(s, r) {   // r = the rank the row stands for, or null for the closed row (rank 1)
     var x = r || s[4][0], cost = x[2];
     return '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges for ' + (r ? 'rank ' + (s[4].indexOf(r) + 1) : 'the first rank') + '"' : '') + '>' +
-      (cost != null ? coin(cost) : x[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : from(x)) + '</span>';
+      (cost != null ? coin(cost) : x[1] <= 1 && !(D.w || {})[x[0]] ? '<span class="cs-free" title="You start with it">Free</span>' : from(x)) + '</span>';
   }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;

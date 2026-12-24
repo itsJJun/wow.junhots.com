@@ -15,7 +15,7 @@ Numbers are shown at the level you learn the rank, with no gear (spell power add
 
 Run: python3 scripts/class_spells.py, then python3 scripts/spell_source.py   (where it comes from; both need the project files; CI does not run them)
 """
-import collections, csv, difflib, gzip, json, math, os, re
+import collections, csv, difflib, glob, gzip, json, math, os, re
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get('WF_SRC', '/mnt/project-files')
@@ -368,6 +368,12 @@ def class_chains(sla, names, lv, lines, extra=()):
     return {n: sorted(v) for n, v in chains.items()}, tree
 
 
+# In the game's files, but nobody can learn them (24 Dec): no trainer, talent, quest or book has them. The first seven came with Season of Discovery and
+# still stand there under the same number, with its level 1 for four of them; a player's post on Blizzard's forum of 14 Dec asks for Aspect of the
+# Viper to be added. The other three were in Classic's files the same way. One that gets a trainer price is listed again by itself.
+NOBODY = {'Aspect of the Viper', 'Heart of the Lion', 'Redirect', 'Shadowfiend', 'Enchanted Flare', 'Aspect of the Falcon', 'Portal of Summoning', 'Black Arrow', 'Felfire', 'Polymorph: Cow'}
+
+
 def main():
     sql = gzip.open(os.path.join(SRC, 'farm-finder/src/cdb.sql.gz'), 'rt', encoding='utf-8', errors='replace').read()
     want = ['Id', 'CastingTimeIndex', 'RecoveryTime', 'CategoryRecoveryTime', 'ProcChance', 'ProcCharges', 'StackAmount', 'DurationIndex', 'PowerType', 'ManaCost',
@@ -385,6 +391,8 @@ def main():
     skill = {r['ID']: r['DisplayName_lang'] for r in rd(F, 'SkillLine.csv')}
     fsla, csla = rd(F, 'SkillLineAbility.csv'), rd(E, 'SkillLineAbility.csv')
     price = costs()
+    t = open(glob.glob(os.path.join(REPO, 'public/data/talent-planner-DATA-*.js'))[0], encoding='utf-8').read()   # a talent's first point: level 10 + the points its row needs
+    tier = {(c['id'], n['n']): 10 + n['need'] for c in json.loads(t[t.index('{'):t.rindex('}') + 1])['classes'] for tab in c['tabs'] for n in tab['nodes']}
     os.makedirs(OUT, exist_ok=True)
     report, idx = [], {}
     for cls, lines in LINES.items():
@@ -417,6 +425,8 @@ def main():
                 kept = set(keep.values())
                 cranks = [x for x in cranks if x[1] in kept or x[1] not in {y for _, y in ranks}]
                 ranks = [x for x in ranks if x[1] in kept]
+            if name in NOBODY and not any(s in paid for _, s in ranks): continue
+            if tier.get((cls, name), 0) > ranks[0][0] and ranks[0][1] not in paid: ranks[0] = (tier[cls, name], ranks[0][1])   # (the game's file says level 1 for five talents, such as Bane of Havoc, and 20 for Insect Swarm)
             cby = {s: l for l, s in cranks}
             for _, s in ranks:   # the same spell under Classic's other name: "Create Healthstone (Minor)", "Detect Lesser Invisibility" (they read "New rank")
                 if s not in cby and s in cn and str(s) in cb.name: cby[s] = cb.lvl.get(str(s)) or fb.lvl.get(str(s))

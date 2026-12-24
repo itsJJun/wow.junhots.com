@@ -2232,6 +2232,11 @@ print(json.dumps([
         const w = n => (all[n] || [])[5];
         if (!/^attack power \+\d+%, lasts 30 sec → 45 sec$/.test(w('warrior Demoralizing Shout'))) bad.push('Demoralizing Shout: ' + w('warrior Demoralizing Shout'));
         if (['Execute', 'Challenging Shout'].some(n => (all['warrior ' + n] || [])[3] === 'c')) bad.push('Execute, Challenging Shout: the same as in Classic, not "Changed"');
+        // a talent stands at the level its first point can be spent, not "Free" at level 1 (Bane of Havoc, Mana Tide Totem); spells nobody can learn are not listed (Aspect of the Viper: only in the game's files)
+        { const f = fs.readdirSync(path.join(ROOT, 'data')).find(f => /^talent-planner-DATA-.*\.js$/.test(f)), t = fs.readFileSync(path.join(ROOT, 'data', f), 'utf8'), plan = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+          for (const c of plan.classes) for (const n of c.tabs.flatMap(x => x.nodes)) { const sp = all[c.name.toLowerCase() + ' ' + n.n]; if (sp && sp[4][0][2] == null && sp[4][0][1] < 10 + n.need) bad.push(`${n.n}: level ${sp[4][0][1]}, but its talent needs level ${10 + n.need}`); }
+          for (const n of ['hunter Aspect of the Viper', 'hunter Heart of the Lion', 'rogue Redirect', 'priest Shadowfiend']) if (all[n]) bad.push(n + ': nobody can learn it');
+          for (const [c, n] of [['druid', 'Cat Form'], ['druid', 'Teleport: Moonglade'], ['warlock', 'Summon Incubus'], ['warlock', 'Summon Imp'], ['priest', 'Chastise']]) { const w = JSON.parse(fs.readFileSync(path.join(dir, c + '.json'))).w[all[c + ' ' + n][4][0][0]]; if (!w || w[0] !== 'q') bad.push(n + ': a quest teaches it, the page doesn\'t say so'); } }
         if (!/^was Curse of Agony, /.test(w('warlock Bane of Agony'))) bad.push('Bane of Agony: ' + w('warlock Bane of Agony'));
       }
       !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank, no text with the game\'s own marks (guides too)') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
@@ -2251,7 +2256,7 @@ print(json.dumps([
       const r = await pg.evaluate(() => { const row = n => [...document.querySelectorAll('.cs-sp')].find(x => x.querySelector('.cs-nm b').textContent === n);
         return { imm: (row('Immolate').querySelector('.cs-hint') || {}).textContent, coe: (row('Curse of the Elements').querySelector('.cs-hint') || {}).textContent,
           cost: (row('Corruption').querySelector('.cs-co') || {}).title, head: [...document.querySelectorAll('.cs-colh span')].map(x => x.textContent).join(','), url: location.search,
-          free: (row('Summon Imp').querySelector('.cs-co') || {}).textContent, sbOpen: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
+          free: (row('Demon Skin').querySelector('.cs-co') || {}).textContent, sbOpen: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
       /^base damage −\d+% to \+\d+%, damage over time −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner, damage 10% → 8%$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !/Free/.test(r.sbOpen) && !r.vague
         ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free, open Shadow Bolt (top rank) not`) : fail('spells', '/class-spells/', JSON.stringify(r));
     }

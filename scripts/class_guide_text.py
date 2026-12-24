@@ -100,7 +100,7 @@ HUNTER = {
     'tips': [
         ['ability_whirlwind', '<b>Stand still to shoot.</b> {Auto Shot} needs you to stop moving for half a second first.', 'blizz1015'],
         ['ability_hunter_pet_bear', '<b>No shooting up close.</b> Between melee range and 8 yards you can\'t melee or shoot. Step back or use {Raptor Strike}.', 'wfbe'],
-        ['ability_hunter_aspectoftheviper', '<b>Low on mana?</b> {Aspect of the Viper} gives back 10% of your mana every 3 sec but cuts your damage by 10%. Switch back after.', 'game'],
+        ['inv_drink_07', '<b>Low on mana?</b> Let {Auto Shot} and your pet finish the fight, both cost you none. Then drink before the next one.', 'game'],
         ['ability_hunter_beasttaming', '<b>Tame at your level or below.</b> On Forever you can\'t tame a beast above your own level.', 'blizz0924'],
         ['ability_hunter_pet_cat', '<b>Your pet shares your crit.</b> On Forever it gets your critical strike chance, so Agility helps it too.', 'blizz1015'],
         ['inv_misc_ammo_arrow_01', '<b>Carry ammo.</b> Buy arrows or bullets in every town, and keep a quiver or ammo pouch full.', 'wfbe'],

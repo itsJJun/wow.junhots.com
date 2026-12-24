@@ -2,6 +2,14 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Class spells: only what you can learn, and where",
+    "text": "Five talents, such as Bane of Havoc and Mana Tide Totem, stood there as free at level 1; they show the level their talent needs now. Ten spells nobody can learn are gone, such as Aspect of the Viper and Shadowfiend: they are only in the game's files, and the Hunter guide told you to use one. Thirteen spells name the quest that teaches them, such as Cat Form, Summon Imp and Teleport: Moonglade.",
+    "link": "/class-spells/?c=hunter",
+    "linkText": "Open Class spells"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Quests: the flight point you can really walk from",
     "text": "\"Fly to\" on 835 quest pages named the nearest flight point in a straight line, often behind a mountain: Thorium Point for a level 1 dwarf, Camp Mojache for a young tauren. It is the nearest one on foot now, and the yards are the way you walk, from our own map of the game's ground.",
     "link": "/quest/233/",
