@@ -45,7 +45,7 @@ def main(write):
             if group(a) not in map(group, out): out.append(a)
         return out
     HERE = set(AREA.values()) | set(part.values()) | set(door)
-    bad = []
+    bad, dirty = [], set()
     for f, d in D.items():
         n = len(bad)
         for r in d.values():
@@ -68,16 +68,31 @@ def main(write):
             for k in 'st':
                 w = r.get(k) or {}
                 if not w: continue
-                if w.get('in') and str(w.get('z')).isdigit() and int(w['z']) in AREA: bad.append(r['n'] + ': ' + w['z']); w['z'] = AREA[int(w['z'])]   # ("10022" is Dire Maul: North)
+                if str(w.get('z')).isdigit() and int(w['z']) in AREA: bad.append(r['n'] + ': ' + w['z']); w['z'] = AREA[int(w['z'])]; w['in'] = 1   # ("10022" is Dire Maul: North)
                 if w.get('in') and str(w.get('id')) in who and w.get('z') != who[str(w['id'])]: bad.append(r['n'] + ': ' + w['n'] + ' in ' + str(w.get('z'))); w['z'] = who[str(w['id'])]
-                z, dg = ALIAS.get(w.get('z'), w.get('z')), None
+                if w.get('z') in ALIAS: bad.append(r['n'] + ': ' + w['z']); w['z'] = ALIAS[w['z']]   # (one name for a dungeon on the whole site)
+                z, dg = w.get('z'), None
                 if w.get('in') and not own and z:
                     dg = next((o['dg'] for o in r.get('o') or [] if o.get('dg') and o['dg'].get('ent') and group(o['dg']['n']) == group(z)), None) or door.get(z) or door.get(DOOR.get(group(z)))
                     dg = dg and {'n': z, **{i: dg[i] for i in ('ent', 'ez', 'pin', 'fly') if dg.get(i)}}
                 if w.get('dg') != dg:
                     bad.append(r['n'] + ': ' + str(w.get('n'))); w.pop('dg', None)
                     if dg: w['dg'] = dg
-        if write and len(bad) > n: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+        if len(bad) > n: dirty.add(f)
+    # the Quests list and the chain rows name the giver's zone as well
+    ip = os.path.join(PUB, 'quest/data/index.json'); I = rd(ip); m = 0; Z = {}
+    for d in D.values():
+        for q, r in d.items():
+            z = r['dn']['n'] if r.get('dn') else (r.get('s') or {}).get('z')
+            if z and q in I['q'] and I['q'][q][2] != z: bad.append(r['n'] + ' in the list: ' + z); I['q'][q][2] = z; m = 1
+            Z[int(q)] = (r.get('s') or {}).get('z')
+    for f, d in D.items():
+        for r in d.values():
+            for c in r.get('ch') or []:
+                if Z.get(c[0]) and c[5] != Z[c[0]]: bad.append(c[1] + ' in a chain: ' + Z[c[0]]); c[5] = Z[c[0]]; dirty.add(f)
+    if write:
+        if m: json.dump(I, open(ip, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+        for f in dirty: json.dump(D[f], open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     return bad
 
 
