@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "new",
+    "title": "Best gear counts set bonuses",
+    "text": "A set's bonus needs enough of its pieces on, so a list that looks at one slot at a time never found it. Now it takes the whole set where that is at least 1% better: healers at 20 get three pieces of Rotmender's Raiment for 10 Intellect, Shadow priests at 60 six of the Vestments of the Virtuous. With your game files one number says what all of it does for you, and the best single piece stands among the slot's other choices. jj Gear 0.2.70 does the same in the game, and Equip best puts the whole set on once you have it.",
+    "link": "/item/?v=best&cl=priest&sp=holy&lv=20",
+    "linkText": "See a healer's list at 20"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "fix",
     "title": "Rares: 70 more show what they drop",
     "text": "70 rares said they have no loot of their own, though our item pages knew it. Mazzranache drops the Sleek Feathered Tunic, The Rake the Lionfur Armor. The Rares page now lists the same loot as the item pages, and \"upgrade for you\" works for it too. Gear upgrades and Best gear name the rare for 121 more pieces."

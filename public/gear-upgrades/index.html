@@ -2047,7 +2047,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (S.gear !== BAGG) { BAGG = S.gear; BAGH = S.gear && S.gear.hb && WSGEAR.handBag ? WSGEAR.handBag(S.gear.hb, id => DBI[id] ? vIt(basic(DBI[id])) : null) : []; }
     return BAGH;
   }
-  const vCtx = (L, worn) => ({ L, race: P.race, w: wAt, wear: (x, l) => WSGEAR.wearLevel(x, l, WHO(), DB), worn, sets: SETS, cls: P.cls, spec: P.spec, bags: bagHands() });
+  const vCtx = (L, worn) => ({ L, race: P.race, w: wAt, wear: (x, l) => WSGEAR.wearLevel(x, l, WHO(), DB), worn, sets: SETS, skill: WHO().skill, cls: P.cls, spec: P.spec, bags: bagHands() });
   // a weapon pair (main hand + off hand) against both hands you wear, scored and judged by the same rule
   function pairCompare(c, L, worn) {
     const [a, b] = c.pair.map(vIt), lvl = Math.max(L, obtainLv(c));
@@ -2646,7 +2646,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   let REF = null, IBY = null;
   function refRows(L, side, game, has) {
     if (!IBY) { IBY = {}; for (const id in GPOOL.i) { const x = DBI[id]; if (x) IBY[id] = { id: x.i, inv: x.v, c: x.c, s: x.s, rl: x.r }; } }
-    return WSBEST.pick({ B: { cl: P.cls, sp: P.spec, lv: L, fa: side === 1 ? "A" : "H", src: 55 }, W: DB, G: GPOOL, IBY, GAME: game, has });
+    return WSBEST.pick({ B: { cl: P.cls, sp: P.spec, lv: L, fa: side === 1 ? "A" : "H", src: 55 }, W: DB, G: GPOOL, IBY, GAME: game, has, SETS });
   }
   function addonRef() {
     const L0 = +S.level, worn = wornMap();
@@ -2659,9 +2659,9 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const skills = {}; if (mine) { for (const k in S.prof) skills[k] = S.prof[k]; for (const k in PROFKEY) if (S.skill[PROFKEY[k]]) skills[k] = S.skill[PROFKEY[k]]; }
     const has = {}; for (const s in worn) has[worn[s].id] = 1; if (mine && S.gear.own) for (const id in S.gear.own) if (!S.gear.own[id].alt) has[id] = 1;
     const rows = refRows(L, side, mine ? { cls: P.cls, race: P.race, skills } : null, id => !!has[id]);
-    const picks = rows.slots.map(c => c ? { id: c.x.id, inv: c.x.inv, st: c.e[0], dps: c.e[1] || undefined, speed: c.e[2] || undefined } : null);
-    const w = wAt(L);
-    REF.pct = WSBEST.myGear(picks, worn, (it, hand) => WSGEAR.score(w, it, hand, P.race), w);
+    const item = c => c ? { id: c.x.id, inv: c.x.inv, st: c.e[0], dps: c.e[1] || undefined, speed: c.e[2] || undefined } : null;
+    const w = wAt(L), S1 = (it, hand) => WSGEAR.score(w, it, hand, P.race);
+    REF.pct = WSBEST.myGear(rows.slots.map(item), worn, S1, w, rows.sets, ids => WSGEAR.setWorth(ids, L, { sets: SETS, race: P.race, w: wAt, skill: WHO().skill }), item);
     REF.level = L;
     return REF;
   }
