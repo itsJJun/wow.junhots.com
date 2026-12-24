@@ -1525,9 +1525,10 @@ const ENGINE = (function () {
           const p = s < x.y ? 1 : s >= x.g ? 0 : (x.g - s) / (x.g - x.y); if (p <= 0) continue;   // = chance(x.r, s)
           let net = x.paid, free = false, part = 1;
           if (x.bolt && cr[x.bolt] > 0) {
-            const u = unit(x.bolt); part = Math.min(1, cr[x.bolt] * p / (x.r.cnt || 1)); free = true;   // (the last craft may make more than is still needed: only what is counts)
-            net = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) * part : 0));
-            net += perCraft;
+            const u = unit(x.bolt), q = Math.min(1, cr[x.bolt] * p / (x.r.cnt || 1));   // (the last craft may make more than is still needed: only what is counts)
+            const own = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) * q : 0)) + perCraft;
+            // (when next to nothing is still needed, making and selling it is the cheaper way: the last point of Cured Light Hide went to a Kodo Hide Bag, 24 Dec)
+            if (q === 1 || own < net) { net = own; part = q; free = true; }
           }
           const e = net / p;
           if (!bx || e < be - 1e-9 || (Math.abs(e - be) < 1e-9 && p > bp)) { bx = x; be = e; bp = p; bn = net; bf = free; bt = part; }

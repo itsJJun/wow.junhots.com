@@ -2654,7 +2654,7 @@ print(json.dumps([
       g.status === 0 && z === 'Orgrimmar, Undercity, Thunder Bluff' ? ok('recipeskill', '/item/', 'sellers: your own capitals first') : fail('recipeskill', '/item/', g.status ? `${few[few.length - 1]}, such as ${few[0]}` : 'Coarse Thread, an Orc reads first: ' + z); }
     // a vendor who asks less than the auction house is named beside its price, never one who is away, has only a few or is the other side's; holiday sellers say when (24 Dec)
     { const pv = await newPage(); await pv.goto(BASE + 'item/2320', { waitUntil: 'load' }); await pv.waitForFunction(() => window.wsSellers, null, { timeout: 8000 }).catch(() => 0);
-      const v = await pv.evaluate(() => { const T = r => ({ buy: 50, bs: 5, src: { v: [r] } }), r = (id, f, few) => [id, 'X', '1', 0, 'Orgrimmar', f, 1, few], c = wsSellers.cheaper, txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+      const v = await pv.evaluate(() => { const T = r => ({ buy: 50, bs: 5, stk: 20, src: { v: [r] } }), r = (id, f, few) => [id, 'X', '1', 0, 'Orgrimmar', f, 1, few], c = wsSellers.cheaper, txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
         const real = Date.now, at = (d, f) => { Date.now = () => +new Date(d); try { return f(); } finally { Date.now = real; } };
         return [c(T(r(1, 'AH', 0)), 12), c(T(r(1, 'AH', 0)), 11), c(T(r(1, 'AH', 0)), 9), c(T(r(1, 'AH', 2)), 12), at('2026-12-24T12:00', () => c(T(r(13418, 'AH', 0)), 12)), at('2027-03-01T12:00', () => c(T(r(13418, 'AH', 0)), 12)),
           at('2026-12-24T12:00', () => txt(wsSellers.place(r(13418, 'AH', 0)))), at('2027-03-01T12:00', () => txt(wsSellers.place(r(13418, 'AH', 0))))].join('|'); }).catch(e => e.message);
