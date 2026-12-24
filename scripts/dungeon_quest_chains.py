@@ -2,7 +2,7 @@
 """The Dungeons page's quest chains: public/dungeons/data/dungeons.json "cs" (the chains), "cq" {quest id: chain} and
 "cg" {chain: gaps}.
 
-  python3 scripts/dungeon_quest_chains.py     (run again after the dungeon data or the quest pages' data is rebuilt)
+  python3 scripts/dungeon_quest_chains.py [--check]     (run again after the dungeon data or the quest pages' data is rebuilt)
 
 Each dungeon quest that is part of a chain gets the same whole chain its own quest page shows (scripts/quest_chain.py,
 public/quest/data/qNN.json "ch"), so the two pages can never disagree. One row per quest, in order:
@@ -17,7 +17,7 @@ Gaps (board, 5 Dec: a chain must never stop without saying so): quests the Level
 before or after the chain that have no quest page. "cg" {chain index: [[where 's' or 'e', count, names, [id, name, slug]
 of the quest on the other side of the gap, or None]]}. Chains several quests share are stored once.
 """
-import collections, json, os, re
+import collections, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = os.path.join(REPO, 'public/dungeons/data/dungeons.json')
@@ -105,6 +105,10 @@ def main():
                 if gs: cg[str(index[key])] = gs
             cq[str(q['id'])] = index[key]
     D['cs'], D['cq'], D['cg'] = chains, cq, cg
+    if '--check' in sys.argv:   # (24 Dec: the zones on the quest pages moved on, "Blackrock Spire" stayed here)
+        same = json.load(open(P, encoding='utf-8')) == json.loads(json.dumps(D)); print('the chains are the quest pages\'s' if same else 'chains on the Dungeons page are not the quest pages\'s: python3 scripts/dungeon_quest_chains.py')
+        if not same: sys.exit(1)
+        return
     json.dump(D, open(P, 'w'), separators=(',', ':'), ensure_ascii=False)
     print(f'{len(cq)} of {nq} dungeon quests are part of a chain ({len(chains)} chains, '
           f'{sum(len(c) for c in chains)} rows, {len(json.dumps(chains, separators=(",", ":")))} bytes)')

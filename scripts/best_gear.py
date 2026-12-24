@@ -42,12 +42,17 @@ WINGS = (('Scarlet Monastery: Graveyard', 30, 'Interrogator Vishas|Bloodmage Tha
          ('Dire Maul: West', 0, "Tendris Warpwood|Illyanna Ravenoak|Magister Kalendris|Immol'thar|Prince Tortheldrin|Tsu'zee"),
          ('Dire Maul: North', 0, "Captain Kromcrush|Cho'Rush the Observer|King Gordok"),
          ('Lower Blackrock Spire', 0, "Highlord Omokk|Shadow Hunter Vosh'gajin|War Master Voone|Mother Smolderweb|Urok Doomhowl|Quartermaster Zigris|Gizrul the Slavener|Halycon|Overlord Wyrmthalak|Bannok Grimaxe|Crystal Fang|Ghok Bashguud|Spirestone Battle Lord|Spirestone Butcher|Spirestone Lord Magus|Burning Felguard"),
-         ('Upper Blackrock Spire', 0, 'Pyroguard Emberseer|Solakar Flamewreath|Jed Runewatcher|Warchief Rend Blackhand|Gyth|The Beast|General Drakkisath|Lord Valthalak|Mor Grayhoof'),
-         ('Stratholme: Live', 0, 'Timmy the Cruel|Cannon Master Willey|Archivist Galford|Hearthsinger Forresten|Malor the Zealous|Skul|The Unforgiven|Postmaster Malown'),
+         ('Upper Blackrock Spire', 0, 'Pyroguard Emberseer|Solakar Flamewreath|Jed Runewatcher|Warchief Rend Blackhand|Gyth|The Beast|General Drakkisath|Lord Valthalak'),
+         ('Stratholme: Living', 0, 'Timmy the Cruel|Cannon Master Willey|Archivist Galford|Hearthsinger Forresten|Malor the Zealous|Skul|The Unforgiven|Postmaster Malown'),
          ('Stratholme: Undead', 0, "Magistrate Barthilas|Baroness Anastari|Nerub'enkan|Maleki the Pallid|Ramstein the Gorger|Baron Rivendare|Stonespine"),
          ('Maraudon: Orange', 0, 'Noxxion|Razorlash'), ('Maraudon: Purple', 0, 'Lord Vyletongue|Meshlok the Harvester|Celebras the Cursed'),
          ('Maraudon: Inner', 0, 'Tinkerer Gizlock|Landslide|Rotgrip|Princess Theradras'))
 WING = {n: (nm, lv) for nm, lv, npcs in WINGS for n in npcs.split('|')}
+# a boss the list above lacks, or has in the wrong part: the Dungeons page says which part he is in (24 Dec: Mor Grayhoof stood in Upper
+# Blackrock Spire, and Balnazzar, Goraluk Anvilcrack and the Gordok guards in no part at all)
+_LV = {nm: lv for nm, lv, _ in WINGS}
+for _d in json.load(open(os.path.join(PUB, 'dungeons/data/dungeons.json'), encoding='utf-8'))['d']:
+    if _d['n'] in _LV: WING.update({b['n']: (_d['n'], _LV[_d['n']]) for b in _d.get('b') or [] if b['n'] != 'Trash Drops'})
 DSIDE = {16919: 1, 717: 1, 2437: 2}   # Hall of Thanes, Stockade: Alliance; Ragefire Chasm: Horde (Gear upgrades' DUNGEON_SIDE)
 
 
@@ -105,6 +110,7 @@ def item_ways(GDB, g, pl):
         elif t == 'd' or (t == 'b' and sr.get('dg')):
             d = GDB['dun'].get(str(sr['z'])); w = WING.get(sr.get('npc'))
             place = w[0] if w else (d[0] if d else GDB['zones'].get(str(sr['z']), ''))
+            place = {"The Temple of Atal'Hakkar": 'Sunken Temple'}.get(place, place)   # the name its own page has
             lv = (w[1] if w and w[1] else d[1] if d else 0)
             ss.append(['d' if t == 'd' else 't', lv, DSIDE.get(sr['z'], 0), 0, sr.get('npc') or '', pl(place), sr['z']])
         elif t == 'c':

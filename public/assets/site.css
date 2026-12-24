@@ -122,7 +122,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-snone { padding: 14px 10px; color: #a0947f; font-size: 13.5px; }
 /* narrow phones: Search joins the top bar, so the HotS link (also in the footer) steps aside to keep one row */
 @media (max-width: 440px) { .ws-acts a.ws-btn[href*="junhots.com"] { display: none; } }
-@media (max-width: 640px) { .ws-search { padding: 8px; } .ws-sbox { max-height: 86vh; } .ws-sr i { max-width: 45%; } }
+@media (max-width: 640px) { .ws-search { padding: 8px; } .ws-sbox { max-height: 86vh; } .ws-sr b { white-space: normal; line-height: 1.3; } .ws-sr i { max-width: 45%; white-space: normal; text-align: right; line-height: 1.3; } }   /* a phone: whole names, on two lines when they need it (24 Dec) */
 
 /* ---- phone top bar ---- */
 @media (max-width: 899px) {
@@ -684,6 +684,7 @@ html.ws-site:has(#minibar.show) .wf-top { display: none !important; }   /* one T
 /* too long for its card: the source is cut first, then the slot; "From level 37" and the marks always stay (designer 22 Dec) */
 html.ws-site .trow .sub { display: flex !important; flex-wrap: nowrap; gap: 0; white-space: nowrap; overflow: hidden; }
 html.ws-site .trow .sub > * { flex: none; } html.ws-site .trow .sub > .slw { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 1px; }
+@media (max-width: 380px) { html.ws-site .trow .sub.two:has(.wn) > .slw, html.ws-site .trow .sub.two:has(.wn) > .srw { display: none; } }   /* (two weapons on the smallest phones: "We…") */
 html.ws-site .trow .sub > .srw { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
 html.ws-site .trow .sub > .srw.gone { display: none; }   /* (no room for all of it: its icon says the source; fitSrc on the page) */
 html.ws-site .trow .sub .tg { font-size: 0 !important; padding: 0 !important; width: 13px; height: 13px; line-height: 13px !important; display: inline-block !important; text-align: center; vertical-align: -2px; margin-left: 4px; border-radius: 50%; }
@@ -1084,7 +1085,7 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
   html.ws-site .wf-head > h1.ws-h1c { padding: 0 0 3px 58px; font-size: 26px !important; line-height: 30px !important; } html.ws-site .wf-head > .ws-h1c + .wf-lead { padding-left: 58px; }
   html.ws-site .wf-head > .ws-h1c > .ws-crest { top: 0; width: 44px; height: 44px; background-size: 37px, 44px; } html.ws-site .wf-head > .ws-h1c > .ws-crest img { width: 25px; height: 25px; }
   html.ws-site .wf-head > .ws-h1c ~ .wf-start { margin-top: 20px; }
-  html.ws-site .ws-ph .ws-pl { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  html.ws-site .ws-ph .ws-pl { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
   /* the bar on top: 92 px on every page, logo and buttons on one middle line at 38 px, the groups under them, then the group's pages */
   html.ws-site .ws-bar { position: relative; height: 92px; box-sizing: border-box; padding: 16px 16px 0; align-content: flex-start; flex-wrap: wrap; gap: 0 10px; }
   html.ws-site .ws-bar .ws-brand { height: 44px; min-height: 0; display: inline-flex; align-items: center; padding: 0; margin: 0; }

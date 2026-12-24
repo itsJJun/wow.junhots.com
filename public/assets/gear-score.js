@@ -137,6 +137,7 @@
   // (Lua and JavaScript add a score's parts in another order: a tie on the line falls the same way on both, jj Gear's EPS)
   var EPS = G.EPS = 1e-9;
   // item sets (jj Gear Sets.lua, the game's own tables; /item/data/sets.json): { sid: [name, [ids], [[pieces, "stat=v,..", text, spell], ...]] }
+  // (four sets give their bonus only to a crafter: a fourth part, [profession line, rank], Tailoring 300 for Bloodvine Garb)
   G.sets = function (data) {
     if (!data) return null;
     if (data.__idx) return data.__idx;
@@ -147,12 +148,14 @@
       bonus[sid] = s[2].map(function (b) {
         var st = {}, any = false;
         String(b[1] || '').replace(/(\w+)=([\-\d.e]+)/g, function (m, k, v) { st[k] = +v; any = true; return m; });
-        return { n: b[0], st: st, scored: any };
+        return { n: b[0], st: st, scored: any, need: s[3] || null };
       });
     });
-    Object.defineProperty(data, '__idx', { value: { setOf: setOf, bonus: bonus, ids: function (sid) { return data[sid][1]; } } });
+    Object.defineProperty(data, '__idx', { value: { setOf: setOf, bonus: bonus, ids: function (sid) { return data[sid][1]; }, name: function (sid) { return data[sid][0]; } } });
     return data.__idx;
   };
+  // does this bonus count for you? ctx.skill(line) -> your rank in a profession (none said: you have none; jj Gear ns.SetCounts)
+  G.setCounts = function (bn, ctx) { return bn.scored && !(bn.need && !((ctx.skill ? ctx.skill(bn.need[0]) : 0) >= bn.need[1])); };
   // the worn slots (game slot numbers 1-18: 16 main hand, 17 off hand, 11/12 rings, 13/14 trinkets) -> item
   var INVW = { 1: 'head', 2: 'neck', 3: 'shoulder', 5: 'chest', 20: 'chest', 6: 'waist', 7: 'legs', 8: 'feet', 9: 'wrist', 10: 'hands', 16: 'back',
     11: 'finger', 12: 'trinket', 15: 'ranged', 25: 'ranged', 26: 'ranged', 28: 'ranged', 17: 'twohand', 13: 'onehand', 21: 'mainhand', 22: 'offhand', 14: 'offhand', 23: 'offhand' };
@@ -185,7 +188,7 @@
       if (a === b) return;
       var lo = Math.min(a, b), hi = Math.max(a, b), crossed = null, sum = 0, scored = false;
       S.bonus[sid].forEach(function (bn) {
-        if (bn.n > lo && bn.n <= hi) { crossed = bn.n; if (bn.scored) { sum += G.score(ctx.w(lvl), { st: bn.st }, 'main', ctx.race); scored = true; } }
+        if (bn.n > lo && bn.n <= hi) { crossed = bn.n; if (G.setCounts(bn, ctx)) { sum += G.score(ctx.w(lvl), { st: bn.st }, 'main', ctx.race); scored = true; } }
       });
       if (crossed != null) {
         var sc = scored ? (b > a ? sum : -sum) : null;
@@ -205,7 +208,7 @@
     Object.keys(have).forEach(function (i) { var sid = S.setOf[i]; if (sid != null) n[sid] = 0; });
     Object.keys(n).forEach(function (sid) {
       S.ids(sid).forEach(function (i) { if (have[i]) n[sid]++; });
-      S.bonus[sid].forEach(function (bn) { if (bn.n <= n[sid] && bn.scored) t += G.score(ctx.w(lvl), { st: bn.st }, 'main', ctx.race); });
+      S.bonus[sid].forEach(function (bn) { if (bn.n <= n[sid] && G.setCounts(bn, ctx)) t += G.score(ctx.w(lvl), { st: bn.st }, 'main', ctx.race); });
     });
     return t;
   };

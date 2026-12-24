@@ -280,6 +280,7 @@ footer { font-size: 12px; color: var(--muted); }
   .qh .ql { grid-column: 2; grid-row: 1; }
   .qh { grid-template-columns: minmax(0, 1fr) auto 14px; row-gap: 0; }
   .qh .qr, .qh .qtags, .qn .qo1 { display: none; }
+  .qn { white-space: normal; padding-left: 19px; text-indent: -19px; }   /* (360 wide: "Into The Scarlet Monaste…"; the second line under the first letter) */
   /* phone: what your game file says (done, in your log) goes on a small line under the name */
   .qh .qtags:has(.done, .log), .qrow.open .qh .qtags:not(:empty) { display: flex; grid-column: 1; grid-row: 2; justify-content: flex-start; padding-left: 22px; font-size: 12px; }
   .qh .qtags .tg:not(.done):not(.log) { display: none; }

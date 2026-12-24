@@ -138,6 +138,7 @@ def race_only(cls):   # spell id -> (side, race names) for a spell only some of 
 
 def trainer(cls):
     d = load('class-spells/data/%s.json' % cls.lower())
+    d['s'] = [x for x in d['s'] if (d['w'].get(str(x[4][0][0])) or [0])[0] != '?']   # (a spell nobody has found yet is no tip: Aspect of the Viper)
     ro = race_only(cls)
     learn, icon, train, text = {}, {}, collections.defaultdict(list), {}
     for s in d['s']:

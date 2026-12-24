@@ -145,7 +145,8 @@ def first_things(r, o, src, I):
 
 def main(write):
     from quest_tips import step_tips
-    P, bad = read(DATA), []; I = {i: x for f in shards('item') for i, x in read(f).items()}
+    from quest_flight import put
+    P, bad = put(read(DATA)), []; put(BY_HAND); I = {i: x for f in shards('item') for i, x in read(f).items()}
     R = {f: read(f) for f in shards('quest')}; dirty = set()
     for f, d in R.items():
         n = len(bad)
