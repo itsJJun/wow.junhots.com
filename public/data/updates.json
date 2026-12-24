@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Gathering map: silver, gold and truesilver are as rare as in the game",
+    "text": "Best zones counted far too many rare veins in some zones: 21 gold veins standing in Tanaris at one time, when it is about one. A rare vein now counts as 5 of 100 in a common vein's place, as the Classic data has it. Iron in Tanaris, tin in Dustwallow Marsh, and silver and truesilver in four zones were missing from the map and are on it now.",
+    "link": "/gathering-map/?p=ore",
+    "linkText": "See the best zones for ore"
+  },
+  {
+    "date": "2026-12-24",
     "kind": "new",
     "title": "Enchants by what players really wear",
     "text": "The Enchants page now counts what players have on their gear, from Blizzard's own character pages: about 4,500 players of every class and level, counted again each week. Every formula says how many of 100 players wear it, and enchant pages and Craft finder say it too, armor kits included. Best enchant per slot goes by our own stat weights and shows what most players of that class wear.",

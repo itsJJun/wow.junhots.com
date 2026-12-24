@@ -1265,6 +1265,9 @@ print(json.dumps([
     // (board, 24 Dec) what stands at one time: well under the spots of a zone, one Black Lotus in each of its four zones, no kind more often than it has spots
     { const u = await pg.evaluate(async () => { const D = await fetch('/gathering-map/data/nodes.json').then(r => r.json()), bad = [], lotus = [];
         for (const um in D.z) { let up = 0, n = 0; for (const i in D.z[um][2]) { const c = D.z[um][2][i], v = (D.u[um] || {})[i]; if (v == null || v > c || v < 0) bad.push([um, D.n[i][1], c, v]); up += v; n += c; if (D.n[i][1] === 'Black Lotus') lotus.push(v); } if (n > 50 && up > n / 2) bad.push([D.z[um][0], n, up]); }
+        // a rare vein stands in a common one's place: never more of them in a zone than common ones (24 Dec: 21 gold veins in Tanaris, and its iron was missing)
+        const rare = Object.keys(D.z).filter(um => { let r = 0, c = 0; for (const i in D.z[um][2]) if (D.n[i][2] === 'ore') /Silver|Gold|Truesilver/.test(D.n[i][1]) ? r += D.u[um][i] : c += D.u[um][i]; return r > 1 && r > c / 4; }).map(um => D.z[um][0]);
+        if (rare.length) bad.push(['more than one rare vein to four common ones', rare.join(', ')]); const iron = D.n.findIndex(n => n[1] === 'Iron Deposit'); if (!((D.d['1446'] || {})[iron] || []).length) bad.push(['no iron in Tanaris']);
         return { bad: bad.slice(0, 5), lotus }; });
       !u.bad.length && u.lotus.length >= 4 && u.lotus.every(v => v === 1) ? ok('gather', '/gathering-map/', 'what stands at one time: under half of every zone, one Black Lotus in ' + u.lotus.length + ' zones') : fail('gather', '/gathering-map/', JSON.stringify(u)); }
     // your file: Herbalism 150 colours each herb like the game and starts with herbs that still give points
