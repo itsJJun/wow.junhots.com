@@ -161,7 +161,7 @@ function makeCase(R) {
       await c2.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
       if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); await rt.fulfill({ status: 200, contentType: 'text/html', body: s.replace('  function loadSPF(text) {', HOOK) }); });
       await p2.route(/\/data\/routes\/[^/]+\.json/, r => r.request().url().includes('/' + id + '.json') ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, R, { prev: { h: 'old.' + n, rm: [[0, 0, n]] } })) }) : r.continue());
-      await p2.addInitScript(([i, r, k, t, h]) => { localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', k); if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('lr.ticks.' + i, t); localStorage.setItem('lr.th.' + i, h); } }, [id, R.race.replace(/([a-z])([A-Z])/g, '$1 $2'), R.cls, JSON.stringify(tk), 'old.' + n]);
+      await p2.addInitScript(([i, r, k, t, h]) => { localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', k); if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('lr.ticks.' + i, t); localStorage.setItem('lr.th.' + i, h); } }, [id, R.race, R.cls, JSON.stringify(tk), 'old.' + n]);
       await p2.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'load' }); await p2.waitForSelector('.stop.here', { timeout: 60000 });
       const got = await p2.evaluate(i => ({ t: JSON.parse(localStorage.getItem('lr.ticks.' + i) || '{}'), h: ((document.querySelector('.stop.here') || {}).innerText || '').replace(/\s+/g, ' '), n: ((document.querySelector('#side .stop.here') || {}).previousElementSibling || {}).innerText || '',
         u: [...document.querySelectorAll('#nbody .then li .n')].map(e => +e.textContent) }), id), lost = Object.keys(tk).filter(k => !got.t[k]), lv = +(got.h.match(/level (\d+)/) || [])[1] || 0;
@@ -175,7 +175,9 @@ function makeCase(R) {
     // same place, no quest: a fresh start (no ticks), the addon's plan some lines further on
     { const st = R.steps, L0 = c.here - 1, inLog = new Set(c.log), dn = new Set(c.done);
       const NQ = st.map((s, i) => i).filter(i => i < L0 && ['train', 'hearth', 'bind', 'fp'].includes(st[i].t));
-      const iAt = st.findIndex((s, i) => i > L0 + 30 && s.t === 'accept' && s.q && !dn.has(s.q) && !inLog.has(s.q) && !s.in && !s.dq && !s.rd && s.q !== c.QS && s.q !== c.QO && s.q !== c.QN);
+      const iAt = st.findIndex((s, i) => i > L0 + 30 && s.t === 'accept' && s.q && !dn.has(s.q) && !inLog.has(s.q) && !s.in && !s.dq && !s.rd && s.q !== c.QS && s.q !== c.QO && s.q !== c.QN
+        // (never a follow-up of a quest that isn't handed in: the addon can't have you there. Tauren Hunter 23 Dec: 529 after 527 and 528)
+        && !((MQ[s.q] || [])[9] || []).some(l => (l || []).some(x => !dn.has(x) && st.some(y => y.q === x))));
       const c2 = Object.assign({}, c, { gSkip: [], gHand: [], gDone: [], at: iAt + 1 });
       for (let i = 0; i < L0; i++) if (!['section', 'note'].includes(st[i].t)) { c2.gDone.push(i + 1); if (!st[i].q) c2.gHand.push(i + 1); }
       const place = () => p.evaluate(([i, nq]) => window.__lrX(`(function (i, nq) {

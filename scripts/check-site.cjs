@@ -3951,7 +3951,7 @@ print(json.dumps([
           const t = [...box(b)].pop(), q = box(p)[0], d = q.top - t.bottom; if (d > 6 || d < -6) o.gap.push(b.textContent.slice(0, 20) + ' ' + d.toFixed(1)); });
         document.querySelectorAll('.stop li > input + span').forEach(s => { if (!seen(s)) return; const tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode()) && !t.data.trim()); if (!t) return; o.ticks++; if (s.querySelector('button')) o.btns++;
           const r = document.createRange(); r.selectNodeContents(t); const c = r.getClientRects()[0], i = s.previousElementSibling.getBoundingClientRect(), d = i.top + i.height / 2 - c.top - c.height / 2; if (Math.abs(d) > 2.5) o.lvl.push(s.textContent.trim().slice(0, 24) + ' ' + d.toFixed(1)); });
-        const n = document.querySelector('#nextCard .nhd'); o.edge = ['#nlab', '.pbar', '#backBtn'].map(q => n.querySelector(q)).filter(seen).map(e => e.getBoundingClientRect()).filter((r, i, l) => i !== 1 || r.top > l[0].bottom).map(r => Math.round(r.left));   // (the bar can stand beside "Next" too)
+        const n = document.querySelector('#nextCard .nhd'); o.edge = ['#nlab', '.pbar', '#backBtn'].map(q => n.querySelector(q)).filter(seen).map(e => e.getBoundingClientRect()).filter((r, i, l) => i !== 1 || r.top > l[0].bottom && ![...box(n.querySelector('#nwhere').firstChild)].some(q => q.top < r.bottom && q.bottom > r.top && q.right <= r.left + 1)).map(r => Math.round(r.left));   // (the bar can stand beside "Next" too, or behind the last word of a long zone name)
         // "Your start"'s buttons are one stack, both fold arrows and "Skip" end on one edge, and "Skip" and "Leave out" look the same, 44 px to tap (lead designer, 23 Dec)
         o.start = [...new Set([...document.querySelectorAll('#gCopyBtn, #startSec .ys-go-btn, #startSec .ys-skip, #startSec .ys-then')].filter(seen).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right); }))];
         o.tap = [...new Set([...document.querySelectorAll('.st-skip, .ys-lt')].filter(seen).map(e => { const c = getComputedStyle(e); return [Math.round(e.offsetHeight), c.fontSize, c.fontWeight, c.borderRadius].join(' '); }))];
@@ -3962,6 +3962,13 @@ print(json.dumps([
       g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 && g.start.length === 1 && g.tap.length === 1 && parseInt(g.tap[0]) >= 44 && g.arrow.length === 3 && Math.max(...g.arrow) - Math.min(...g.arrow) <= 2 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
       await c4.close();
     }
+    // My character keeps the race as the game's number: a Night Elf Hunter opened the route as an Orc (gear thread, 23 Dec)
+    for (const [n, want] of [[4, 'NightElf'], [95, 'SkyborneA']]) {
+      const c6 = await browser.newContext({ viewport: { width: 390, height: 844 } }), p6 = await c6.newPage(); await p6.addInitScript(r => localStorage.setItem('wf-char', JSON.stringify({ race: r, cls: 'HUNTER' })), n);
+      await p6.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p6, () => p6.evaluate(() => !!document.querySelector('#race option')), 15000);
+      const r = await p6.evaluate(() => document.querySelector('#race').value + ' ' + document.querySelector('#cls').value);
+      r === want + ' Hunter' ? ok('routelook', '/level-route/', 'My character with race ' + n + ' opens the ' + r + ' route') : fail('routelook', '/level-route/', 'My character with race ' + n + ' opens the ' + r + ' route');
+      await c6.close(); }
     // zone tiles are all one width: the last of ten over the whole row read as something special (board, 23 Dec)
     for (const w of [390, 820, 1100, 1200, 1440]) {
       const c5 = await browser.newContext({ viewport: { width: w, height: 850 } }), p5 = await c5.newPage(); await p5.addInitScript(() => { localStorage.setItem('lr.race', 'Orc'); localStorage.setItem('lr.cls', 'Warlock'); }); await p5.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p5, () => p5.evaluate(() => document.querySelectorAll('[data-band]').length > 5), 15000);
