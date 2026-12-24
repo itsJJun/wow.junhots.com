@@ -29,7 +29,10 @@
 .hq-wp.opt .hq-disc { opacity: .8; }
 .hq-sum { display: grid; gap: 10px; align-content: start; } .hq-sum > .hq-ans { margin-top: -4px; }   /* the words start at the map's top edge */
 .hq-ans { margin: 0; font: 400 24px/1.15 var(--head); color: var(--hink); }
-.hq-gone { margin: 0; font-size: 13px; line-height: 1.45; color: var(--hquiet); max-width: 60ch; }
+.hq-nw { white-space: nowrap; }
+.hq-src { margin-top: 10px !important; font-size: 12.5px !important; }
+.hq-gone { margin: 0; font-size: 13px; line-height: 1.45; color: var(--hquiet); max-width: 60ch; } .hq-gone.hq-ig { color: var(--hink); }
+.hq-you .hq-q a { color: inherit; text-decoration: underline; text-underline-offset: 2px; } .hq-you .hq-q a:hover { color: var(--hink); }
 .hq-ans2 { margin: -4px 0 2px; font-size: 14px; color: var(--hbody); max-width: 46ch; }
 .hq-dl { display: grid; grid-template-columns: auto 1fr; margin: 0; border-top: 1px solid var(--hrule); }
 .hq-dl dt, .hq-dl dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--hrule); font-size: 13.5px; }
@@ -179,13 +182,14 @@
 /* data-only warnings + how to get there */
 .hq-warn { display: inline-flex; align-items: center; gap: 5px; color: var(--hink); margin-right: 10px; white-space: nowrap; }
 @media (min-width: 1001px) and (max-width: 1240px) { .hq-warn { white-space: normal; align-items: flex-start; } .hq-warn svg { margin-top: 3px; } }
+.hq-nd .hq-warn { white-space: normal; align-items: flex-start; margin-right: 0; } .hq-nd .hq-warn svg { margin-top: 3px; }
 .hq-warn svg { width: 13px; height: 13px; flex: none; } .hq-warn path { fill: #e0773f; } .hq-warn path.x { fill: none; stroke: #1a0f07; stroke-width: 1.8; stroke-linecap: round; }
 .hq-at { display: inline-block; }   /* a place and its spot stay on one line: "Darkshore 44, 76" */
 .hq-fly { color: var(--hquiet); }
 .hq-fly img { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; } .hq-fly b { color: var(--hink); font-weight: 500; } .hq-fly i, .hq-fly b { font-style: normal; white-space: nowrap; }
 /* the dot before the distance stands in the gap: it is outside the box, so not drawn, when the distance starts a new line */
 .hq-fly:has(> .hq-flyt) { display: flex; align-items: flex-start; } .hq-fly:has(> .hq-flyt) > img { flex: none; margin-top: 3px; vertical-align: 0; }
-.hq-flyt { display: flex; flex-wrap: wrap; column-gap: 12px; min-width: 0; overflow-x: clip; } .hq-flyt > i, .hq-flyt > .hq-at { position: relative; } .hq-flyt > i::before, .hq-flyt > .hq-at::before { content: "·"; position: absolute; left: -8px; }
+.hq-flyt { display: flex; flex-wrap: wrap; column-gap: 12px; min-width: 0; overflow-x: clip; } .hq-flyt > i, .hq-flyt > .hq-at { position: relative; } .hq-flyt > i::before, .hq-flyt > .hq-at::before { content: "·"; position: absolute; left: -8px; } .hq-flyt > .hq-2l { flex: 0 0 100%; } .hq-flyt > .hq-2l::before { content: none; }
 /* pin menu + copied toast */
 .hq-menu { position: fixed; z-index: 60; width: 250px; display: grid; gap: 2px; padding: 8px 6px 6px; font-size: 13px; color: var(--hbody);
   background: #0b0b10f5; border: 5px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; box-shadow: 0 10px 26px #000c; }

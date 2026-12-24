@@ -14,6 +14,7 @@ A step then names the best thing first (first_things): what lies on the ground b
 same chance those of the quest's level before higher ones.
 A step whose spots are the Level route's own keeps them. Dungeon, raid and battleground quests stay as they are."""
 import glob, json, math, os, sys
+from quest_faces import face, walk
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/quest-drops.json')
 read = lambda f: json.load(open(f, encoding='utf-8'))
@@ -91,13 +92,13 @@ def table(qdb, cache):
                 if x.get('vn', 0) >= 2 and not o.get('qi') and not own and not (near1 and -L[0][2] >= 50):
                     side = r.get('f') if r.get('f') in ('H', 'A') else ''; v = sorted((w for w in x['v'] if not side or side in (w[5] or side)), key=lambda w: (not {m for m, _ in spots(w[0])} & near, w[5] != side))[:3]
                     if not side: new = {'src': [], 'sp': []}   # (both sides: the item's page lists yours first)
-                    elif v: new = {'src': [{'n': w[1], 'id': w[0], 'v': 1, 'd': NP['k'].get(w[1], 0), **({'h': 1} if str(w[0]) in NP['n'] else {})} for w in v], 'vn': x['vn'], **lay([w[0] for w in v], near)}; why['sold'] += 1
+                    elif v: new = {'src': [{'n': w[1], 'id': w[0], 'v': 1, 'd': face(w[0]), **({'h': 1} if str(w[0]) in NP['n'] else {})} for w in v], 'vn': x['vn'], **lay([w[0] for w in v], near)}; why['sold'] += 1
                 elif not o.get('qi') and not own and (not near1 and (x.get('sk') or x.get('f') or (I.get(str(o['id'])) or {}).get('c') == 0 or len(c) >= 40 and ((I.get(str(o['id'])) or {}).get('c') != 12 or best1 < 10)) or L and best1 < 1):
                     new = {'src': [], 'sp': []}; why['a link'] += 1
                 elif L:
                     best = ([t for t in L if t[:2] == L[0][:2]] + [t for t in L if t[:2] != L[0][:2]] + more)[:6]; src = []
                     for t in best:
-                        lo, hi, el = level(t[4]); s = {'n': name(t[4]), 'id': t[4], 'lv': '%d' % lo if lo == hi else '%d-%d' % (lo, hi), 'e': int(el), 'd': NP['k'].get(name(t[4]), 0)}
+                        lo, hi, el = level(t[4]); s = {'n': name(t[4]), 'id': t[4], 'lv': '%d' % lo if lo == hi else '%d-%d' % (lo, hi), 'e': int(el), 'd': face(t[4])}
                         if t[5] is not None: s.update(p=t[5], a=t[6], qo=t[7])
                         if str(t[4]) in NP['n']: s['h'] = 1
                         src.append(s)
@@ -115,6 +116,11 @@ BY_HAND = {'410': {'3080': {'src': [{'n': 'Crate of Candles', 'id': 1586, 'o': 1
 
 # people who hand it to you: friendly to the quest's side, with something to say (Questie's flags), read by hand (23 Dec: "Jaina's Autograph from Lady Jaina Proudmoore, Elite 63")
 GIVES = {6241, 3649, 1496, 251001, 10666, 15609, 15610, 15611, 2670, 3057, 3189, 6929, 11814, 6741, 6746, 12724, 7775, 11317, 4968, 6740, 6826, 5111, 6735}
+
+
+def faced(t):
+    """the table with everybody's own picture (its first copy had the person's number there, 24 Dec)"""
+    walk(t, []); return t
 
 
 def first_things(r, o, src, I):
@@ -146,7 +152,7 @@ def first_things(r, o, src, I):
 def main(write):
     from quest_tips import step_tips
     from quest_flight import put
-    P, bad = put(read(DATA)), []; put(BY_HAND); I = {i: x for f in shards('item') for i, x in read(f).items()}
+    P, bad = put(faced(read(DATA))), []; put(BY_HAND); I = {i: x for f in shards('item') for i, x in read(f).items()}
     R = {f: read(f) for f in shards('quest')}; dirty = set()
     for f, d in R.items():
         n = len(bad)

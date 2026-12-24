@@ -10,6 +10,7 @@ Stratholme, Blackrock Spire, Scarlet Monastery and Dire Maul (24 Dec): never the
 which part a monster, a person or a thing stands in. In more than one part: the one with the most to find (chance x how many stand there), or the one another step
 of the quest needs; a part with at least a third as much is named as well ("or")."""
 import glob, json, os, re, sys
+from quest_chain import zone
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
 AREA = {2017: 'Stratholme', 1583: 'Blackrock Spire', 1584: 'Blackrock Depths', 1585: 'Blackrock Depths', 2057: 'Scholomance', 2100: 'Maraudon', 721: 'Gnomeregan', 796: 'Scarlet Monastery', 1337: 'Uldaman',
@@ -113,7 +114,8 @@ def main(write):
         for q, r in d.items():
             z = r['dn']['n'] if r.get('dn') else (r.get('s') or {}).get('z')
             if z and q in I['q'] and I['q'][q][2] != z: bad.append(r['n'] + ' in the list: ' + z); I['q'][q][2] = z; m = 1
-            Z[int(q)] = (r.get('s') or {}).get('z')
+            Z[int(q)] = zone(r); h = ((r.get('s') or {}).get('os') or {}).get('z') if r.get('wh') != 'df' and not r.get('dn') else None   # (the Horde's own zone in the list; the fair moves)
+            if q in I['q'] and (I['q'][q][9:] or [None])[0] != h: bad.append(r['n'] + ' in the list, for the Horde: ' + str(h)); I['q'][q][9:] = [h] if h else []; m = 1
     for f, d in D.items():
         for r in d.values():
             for c in r.get('ch') or []:

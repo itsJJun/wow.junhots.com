@@ -19,6 +19,8 @@ html { scrollbar-gutter: stable; }
 :root { --ws-sw: 236px; }
 /* jjWoW accent (jj and the "!" disc of the logo). Jun may switch it later: this line, plus ACCENT in build_site.py for the tab icon */
 :root { --jj: #4fa8e2; }
+/* the words "New" (new in WoW Forever) and "Changed", one color each on every page */
+:root { --ws-new: #7cc4ff; --ws-chg: #e8c170; } html.ws-site[data-theme="light"] { --ws-new: #2a69ae; --ws-chg: #8e6427; }
 html.ws-mini { --ws-sw: 60px; }
 html.ws-site body { padding-left: var(--ws-sw); }
 html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above the Load files box, so the tip under its buttons can be read */
