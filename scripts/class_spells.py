@@ -239,9 +239,9 @@ class Book:
                     parts, j = [], i
                     while t.startswith('$?', j):
                         k = j + 2
-                        cm = re.match(r'(\$PL\s*(?:>=|<=|>|<|==)\s*\d+|!?[asSpc]?\d+(?:\|\|?!?[asSpc]?\d+)*|\$\w+)', t[k:])
+                        cm = re.match(r'(\$PL\s*(?:>=|<=|>|<|==)\s*\d+|!?\$?[aAsSpc]?\d+(?:\|\|?!?\$?[aAsSpc]?\d+)*|\$\w+)\s*', t[k:])   # (Classic's own files write "$?$s446374 [" and "$?A1226557[")
                         if not cm: break
-                        c = cm.group(1); k += len(c)
+                        c = cm.group(1); k += cm.end()
                         b, k = bracket(t, k)
                         if b is None: break
                         parts.append((c, b)); j = k

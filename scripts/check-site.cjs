@@ -2212,6 +2212,7 @@ print(json.dumps([
         for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
           const keys = sp[4].map(r => r[1] + '|' + r[9]);
           if (new Set(keys).size !== keys.length) bad.push(`${f} ${sp[0]}: the same rank twice (${keys.join(', ')})`);
+          for (const r of sp[4]) for (const t of [r[3], r[4]]) if (/\$|\[|\]|—\d/.test(t || '')) bad.push(`${f} ${sp[0]}: the game's own marks in the text (${t.slice(0, 90)})`);
           for (const r of sp[4]) if (r[10] != null && /^Rank \d+$/.test(r[9]) && /^Rank \d+$/.test(r[10]) && r[9] !== r[10]) bad.push(`${f} ${sp[0]} ${r[9]} compared with Classic ${r[10]}`);
         }
       }
