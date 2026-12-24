@@ -512,7 +512,10 @@ def build_home(updates):
         try: return fn(json.load(open(os.path.join(PUB, path)))[key])
         except Exception: return 0
     nq, nd = _count('quest/data/index.json', 'q'), _count('dungeons/data/dungeons.json', 'd')
-    ngs = _count('gathering-map/data/nodes.json', 'z', lambda z: sum(sum(c.values()) for _, _, c in z.values()))
+    def _spots(d):   # the dots on the Gathering map, as gather.js counts them (spotKey: one spot can hold several kinds)
+        n, half = json.load(open(os.path.join(PUB, 'gathering-map/data/nodes.json')))['n'], lambda v: int(v * 2 + .5)
+        return sum(len({(half(x), half(y)) for i, l in z.items() if n[int(i)][2] == k for x, y in zip(l[::2], l[1::2])}) for z in d.values() for k in ('herb', 'ore'))
+    ngs = _count('gathering-map/data/nodes.json', 'd', _spots)
     try: nsp = sum(v[0] for v in json.load(open(os.path.join(PUB, 'class-spells/data/index.json'))).values())
     except Exception: nsp = 0
     try: nwho = sum(sum(r) for r in json.load(open(os.path.join(PUB, 'census/data.json')))['lv']['all'])
