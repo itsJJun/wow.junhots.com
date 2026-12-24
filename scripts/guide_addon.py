@@ -836,7 +836,7 @@ def gear_db():
 def gear_weights(w):
     # (fx / fo: {item id: what its own effect is worth}, main and off hand)
     return '{%s}' % ','.join('%s={%s}' % (k, ','.join('[%d]=%s' % (int(i), lua(round(y, 4))) for i, y in sorted(x.items(), key=lambda t: int(t[0]))))
-                             if isinstance(x, dict) else '%s=%s' % (k, lua(round(x, 4))) for k, x in sorted(w.items()))
+                             if isinstance(x, dict) else '%s=%s' % (k, lua(round(x, 4))) for k, x in sorted(w.items()) if k != 'haste')   # (only a glove enchant has haste, no quest reward: 24 Dec)
 
 
 def export_gear(db):

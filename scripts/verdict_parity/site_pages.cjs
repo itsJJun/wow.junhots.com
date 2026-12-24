@@ -90,12 +90,19 @@ function snap(cs) {
     // the panel's words for one "about the same" and one "worse" item (designer 22 Dec: no bracket on about the same)
     const panel = {};
     for (const v of ['same', 'down', 'unsure']) {
-      const id = cs.items.find(i => (it.v[i] || [])[0] === v); if (!id) continue;
+      const id = cs.items.find(i => (it.v[i] || [])[0] === v && !it.sets[i]); if (!id) continue;
       await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' });
       await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdUp .hd-verdict')));
       panel[v] = await pg.evaluate(() => { const p = document.querySelector('#hdUp .hd-verdict'); return p ? { id: 0, text: p.textContent, title: p.getAttribute('title') || '', bracket: p.querySelector('i') ? p.querySelector('i').textContent : '' } : null; });
       if (panel[v]) panel[v].id = id;
       if (process.env.SHOTS) await (await pg.$('#hdUp')).screenshot({ path: process.env.SHOTS + '/' + cs.n + '_' + v + '.png' });
+    }
+    // a piece of a set Best gear takes whole: what all of it does first, then the piece on its own (jj Gear's tooltip, ns.VerdictLines)
+    for (const id of cs.items.filter(i => it.sets[i]).slice(0, 1)) {
+      await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => /more of/.test((document.querySelector('#hdUp') || {}).textContent)));
+      panel.whole = await pg.evaluate(i => { const l = [...document.querySelectorAll('#hdUp .hd-verdict')]; return { id: i, lines: l.map(p => p.textContent), rest: (document.querySelector('#hdUp .hd-rest') || {}).textContent || '' }; }, id);
+      if (process.env.SHOTS) await (await pg.$('#hdUp')).screenshot({ path: process.env.SHOTS + '/' + cs.n + '_whole.png' });
     }
     // two weapons of one set in the bags: the panel names the other one and says what the two do
     if (cs.pair) {
@@ -104,7 +111,14 @@ function snap(cs) {
       panel.pair = await pg.evaluate(() => { const p = document.querySelector('#hdUp'); return p ? { text: p.textContent } : null; });
       if (process.env.SHOTS) await (await pg.$('#hdUp')).screenshot({ path: process.env.SHOTS + '/' + cs.n + '_pair.png' });
     }
-    out.push({ n: cs.n, loaded, gu, item: it, errs, kept, worn: cs.worn, panel, got });
+    // Dungeons marks a piece that is no upgrade by itself but one with the rest of its set (jj Gear's Dungeons page: ns.Judge)
+    let dun = null; const inSet = cs.items.filter(i => it.sets[i]);
+    if (inSet.length) {
+      await pg.goto(BASE + 'dungeons/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!window.wsWornUps));
+      dun = await pg.evaluate(ids => new Promise(ok => { setTimeout(() => ok(null), 15000); let now; wsWornUps(ids, r => ok(r.ups)).then(r => { now = r; setTimeout(() => ok(now && now.ups), 6000); }); }), inSet);
+    }
+    out.push({ n: cs.n, loaded, gu, item: it, errs, kept, worn: cs.worn, panel, got, dun });
     await ctx.close();
   }
   fs.writeFileSync(process.argv[3], JSON.stringify(out));
