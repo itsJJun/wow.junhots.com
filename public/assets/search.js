@@ -41,6 +41,9 @@
       return { n: t, l: t.toLowerCase(), h: a.getAttribute('href'), ic: img ? img.outerHTML.replace(/ width="\d+" height="\d+"/, '') : '' };
     }).filter(function (x) { if (!x.n || seen[x.h]) return false; seen[x.h] = 1; return true; });
     TOOLS.forEach(function (x) { x.k = ALSO[x.h]; });
+    // a holiday opens its quests (24 Dec: "winter veil" found two quests of that name, not the 32 of the holiday)
+    if (window.wsHolidays) wsHolidays().forEach(function (w) { TOOLS.push({ n: w.name.replace(/^Feast of | Fire Festival$|^Stranglethorn /, '') + ' quests', l: w.name.toLowerCase() + ' quests', k: 'holiday holidays event seasonal' + (w.now ? ' now' : ''), typed: 1, m: w.when,
+      h: '/quest/?k=64&q=' + encodeURIComponent(w.name.toLowerCase()), ic: '<img src="/assets/ui/hl-quest.png" alt="">' }); });
     // a profession opens on its own plan
     PROFS.forEach(function (p) { TOOLS.push({ n: p[0] + ' leveling', l: p[0].toLowerCase() + ' leveling', h: '/profession-leveling/#' + p[0].toLowerCase().replace(' ', ''), typed: 1,
       ic: '<img src="https://wow.zamimg.com/images/wow/icons/medium/' + p[1] + '.jpg" alt="" style="border-radius:2px">' }); });
@@ -102,7 +105,7 @@
       group('Tools', tools().filter(function (x) { return !x.typed; }).map(function (x) { return row(x, 't', ''); }).join(''));
       res.innerHTML = html; mv(0); return;
     }
-    group('Tools', find(tools(), t, 5, function (a, b) { return a.o - b.o; }).map(function (x) { return row(x, 't', t); }).join(''));
+    group('Tools', find(tools(), t, 5, function (a, b) { return a.o - b.o; }).map(function (x) { return row(x, 't', t, x.m && innerWidth > 640 ? esc(x.m) : ''); }).join(''));
     group('Dungeons', find(DUN, t, 4, function (a, b) { return a.lo - b.lo; }).map(function (x) { return row(x, 'd', t, 'Level ' + x.lo + '–' + x.hi); }).join(''));
     group('Zones', find(ZONES, t, 4, function (a, b) { return b.c - a.c; }).map(function (x) { return row(x, 'z', t, nf(x.c) + (x.c === 1 ? ' quest' : ' quests')); }).join(''));
     // quests, items and recipes: the group with the closest name first

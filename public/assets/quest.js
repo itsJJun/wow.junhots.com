@@ -800,8 +800,10 @@
   // level: the list sorts and filters those by their required level (el).
   function loadIndex() {
     return INDEX ? Promise.resolve(INDEX = own(INDEX)) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
+      var hol = {}; Object.keys(d.hol || {}).forEach(function (h) { d.hol[h].forEach(function (i) { hol[i] = h; }); });   // (scripts/quest_when.py)
       INDEX = Object.keys(d.q).map(function (k) {
         var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', wa: v[2], wh: v[9], f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
+        if (hol[k]) x.hol = hol[k];
         x.el = x.lv > 0 ? Math.max(x.lv, x.rl) : x.rl; return x;   // (a level 1 quest at the end of a level 12 chain stands with the level 12 ones, 23 Dec)
       });
       return own(INDEX);
@@ -837,7 +839,10 @@
   var listRefresh;   // (set by findPage: it runs before the lines below, so nothing here may need a value)
   function siteChar() { try { return JSON.parse(ls('wf-char') || '{}') || {}; } catch (e) { return {}; } }
   function findPage() {
-    var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [32, 'On our route']];
+    // which holiday a quest belongs to stands on its row, in the filter's list too: they come and go (24 Dec)
+    var holName = function (k) { return window.wsWhen ? wsWhen(k).name : ''; }, holTag = function (k) {
+      var w = window.wsWhen ? wsWhen(k) : { name: 'Holiday' }; return '<em class="hol' + (w.now ? ' now' : '') + '" title="' + esc(w.when ? w.name + ': ' + w.when : w.name) + '">' + esc(w.name.replace(/^Feast of | Fire Festival$|^Stranglethorn /, '')) + '</em>'; };
+    var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [64, 'Holiday'], [32, 'On our route']];
     var LCLS = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid'];
     var CCOL = { Warrior: '#c79c6e', Paladin: '#f58cba', Hunter: '#abd473', Rogue: '#fff569', Priest: '#ffffff', Shaman: '#2a8cff', Mage: '#69ccf0', Warlock: '#9482c9', Druid: '#ff7d0a' };
     root.innerHTML = '<div class="hq hq-findpage hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
@@ -923,7 +928,7 @@
       var e = eff(), t = F.q.trim().toLowerCase(), lo = F.lo || 1, hi = F.hi || 60, ci = LCLS.indexOf(e.c);
       if (lo > hi) { var sw = lo; lo = hi; hi = sw; }
       var out = INDEX.filter(function (x) {
-        if (t && x.l.indexOf(t) < 0 && String(x.id) !== t) return false;
+        if (t && x.l.indexOf(t) < 0 && String(x.id) !== t && !(x.hol && holName(x.hol).toLowerCase().indexOf(t) >= 0)) return false;
         if (e.fac && x.f && x.f !== e.fac) return false;
         if ((F.lo || F.hi) && (x.el < lo || x.el > hi)) return false;
         if (F.k && !(x.k & F.k)) return false;
@@ -967,7 +972,7 @@
       var tags = function (x, m) {
         var o = m > 1 ? '<em class="nq" title="' + m + ' quests with this name: the quest&#39;s page lists the others">' + m + ' quests</em>' : '';
         var on = F.k === 0 ? 0 : F.k;   // (a kind you filter by is no news on every row)
-        if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>';
+        if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>'; if (x.hol) o += holTag(x.hol);
         if (x.cm) LCLS.forEach(function (c, i) { if (x.cm & (1 << i)) o += '<em class="cl" style="--c:' + CCOL[c] + '">' + c + '</em>'; });
         return o;
       };
@@ -1158,7 +1163,7 @@
     // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
     var loaded = function () { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
     // "On your route" is your own class and race's, as on the quest's page (without a character: on any of our routes)
-    var mine = window.wsRoute ? wsRoute().then(function (d) { if (d) { OWN = d; KINDS[5][1] = 'On your route'; } }) : null;
+    var mine = window.wsRoute ? wsRoute().then(function (d) { if (d) { OWN = d; KINDS[6][1] = 'On your route'; } }) : null;
     Promise.all([loadIndex(), mine]).then(function () { if (OWN) INDEX.forEach(function (x) { x.k = x.k & ~32 | (OWN.q[x.id] ? 32 : 0); }); loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
       .catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
     game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
