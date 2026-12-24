@@ -41,7 +41,7 @@ section { margin-top: 16px; }
 #next .el > :is(.chip, .mac, b) { flex: none; } #next .el > :is(.mac, .chip.new) { margin-left: auto; } #next .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; } @media (max-width: 359px) { #next .card > .el.meter { flex-wrap: wrap; row-gap: 0; } #next .card > .meter > .chip.new { margin-left: 0; } #next .facts .coin { white-space: nowrap; } }   /* the smallest phones: "New in Forever" goes under it when it no longer fits */
 /* the price and who sells it are never cut: they take the next line whole */
 #next .card > .el.facts:has(> .chip) { display: block; white-space: normal; line-height: 20px; } #next .facts > .chip { margin-right: 12px; } #next .facts > .chip ~ .ell { overflow: visible; white-space: normal; }
-#next .el > .chip { min-height: 0; } @media (max-width: 899px) { #next .card > .nm { white-space: normal; line-height: 1.25; } }
+#next .el > .chip { min-height: 0; } #next .card > .nm { white-space: normal; line-height: 1.25; }
 #next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: 0 1 60px; min-width: 12px; } @media (max-width: 420px) { #next .meter > .tr { flex-basis: 44px; } } #next .meter > .chip { flex: none; }   /* the bar gives way, so "New in Forever" ends where "I have it" and "Copy macro" do */
 .card > .fx { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rank { font: 600 12px var(--mono); color: var(--muted); min-width: 20px; padding-top: 6px; }
@@ -180,7 +180,7 @@ section:has(> .tablebox #rows) { container: formulas / inline-size; }
   #rows td.en { order: 1; flex: 0 0 100%; font-size: 13.5px !important; } #rows td.en > .ic { position: absolute; left: 10px; top: 10px; width: 30px; height: 30px; margin: 0; }
   #rows .chip { min-height: 0; }
   #rows td.sk { order: 2; } #rows td.sk::before { content: 'Skill '; color: var(--muted); }
-  #rows td.rq { order: 3; flex: 1; font-weight: 600; } #rows td.rq::after { content: ' of requests'; font-weight: 400; color: var(--muted); } #rows td.rq:has(> .muted) { visibility: hidden; }
+  #rows td.rq { order: 3; flex: 1; font-weight: 600; } #rows td.rq::after { content: ' wear it'; font-weight: 400; color: var(--muted); } #rows td.rq:has(> .muted) { visibility: hidden; }
   #rows td.fc { order: 4; flex: 0 0 100%; } #rows td.fc::before { content: 'Formula: '; color: var(--muted); }
   #rows td.wh { order: 5; flex: 0 0 100%; color: var(--muted); } #rows tr.k-trainer:not(.wf-open) > td.wh { display: none; }
   #rows td.mt { order: 6; flex: 1; } #rows td.mt::before { content: 'Mats: '; color: var(--muted); } #rows tr:not(.wf-open) td.mt > .mats { display: none; } #rows tr.wf-open td.mt { flex: 0 0 100%; }
@@ -756,23 +756,21 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-headart" style="--art:url(/assets/home/art-professions.webp)" aria-hidden="true"></div>
 
 <div class="wrap ws-wait ws-wait-ah">
-  <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="30" height="30"></span><div><h1>Enchants to learn</h1><p class="ws-pl wf-lead">The enchants Horde players ask for most<span id="dataAge"></span></p></div></header>
+  <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="30" height="30"></span><div><h1>Enchants to learn</h1><p class="ws-pl wf-lead">The enchants Horde players wear most<span id="dataAge"></span></p></div></header>
 
 <div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Set your Enchanting skill</li><li>Learn the top picks you can</li><li>Tick “I have it” on the ones you know</li></ol><span class="ws-pend"><span id="msg" class="small"></span><label class="ws-own" for="file" title="Auctionator.lua: material prices from your own auction house scan, for your realm and faction">Load my own prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden></span></div>
 
   <div class="bar">
-    <label>Your Enchanting <input type="number" id="skill" min="1" max="300"></label><button type="button" class="ws-fb" aria-expanded="false" data-none="today&#39;s customers, spend: normal"><b>Filters</b><span></span></button><span class="small muted" id="rankHint"></span><span class="kn" id="known"></span>
+    <label>Your Enchanting <input type="number" id="skill" min="1" max="300"></label><button type="button" class="ws-fb" aria-expanded="false" data-none="today&#39;s players"><b>Filters</b><span></span></button><span class="small muted" id="rankHint"></span><span class="kn" id="known"></span>
     <i class="ws-br" aria-hidden="true"></i>
-    <label id="cusL" hidden title="Whose players are counted: customers on your own side. Load your game file and it picks yours">Players <span class="seg" id="cus" data-say="{v} customers" data-say-first><button data-v="H">Horde</button><button data-v="A">Alliance</button></span></label>
-    <label>Customers <span class="seg" id="who" data-say="{v}"><button data-v="today">Today</button><button data-v="month">In a month</button><button data-v="60">Level 60s</button></span></label>
-    <label>They spend <span class="seg" id="spend" data-say="spend: {v}" data-say-first data-def="1"><button data-v="0.5">Little</button><button data-v="1">Normal</button><button data-v="2">A lot</button></span></label>
-    <label title="Formulas that need Exalted/Revered reputation, or drops nobody is selling: few enchanters have them, so customers can't ask for them"><input type="checkbox" id="hardOn" data-say="hard-to-get ones"> Count hard-to-get formulas</label>
+    <label id="cusL" hidden title="Whose players are counted: your own side. Load your game file and it picks yours">Players <span class="seg" id="cus" data-say="{v} players" data-say-first><button data-v="H">Horde</button><button data-v="A">Alliance</button></span></label>
+    <label title="Everybody as they are today, everybody about ten levels higher, or level 60 only">Look at <span class="seg" id="who" data-say="{v}"><button data-v="today">Today</button><button data-v="month">In a month</button><button data-v="60">Level 60s</button></span></label>
+    <label title="Formulas that need Exalted or Revered reputation, or drops nobody is selling. Off: What to get next leaves them out"><input type="checkbox" id="hardOn" data-say="hard-to-get ones"> Show hard-to-get formulas</label>
   </div>
 
 <div class="ws-sk"><p class="ws-sk-t"><b>What to get next</b> <span role="status">Getting today's prices</span></p><div class="ws-sk-g fit tall" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
   <section data-ws-later>
-    <div class="shead"><h2>What to get next</h2><span class="muted small" title="Which enchant each class wants at each level, times how many Horde players there are and what they can pay">Share of requests is our estimate from the classes and levels of Horde players. Tick "I have it" to drop one.</span></div>
-    <p class="ws-part muted small" style="margin:0 0 8px">Today's prices aren't in, so who can pay for which enchant is counted with older ones.</p>
+    <div class="shead"><h2>What to get next</h2><span class="muted small" id="wornNote">Counted from what Horde players wear. Tick "I have it" to drop one.</span></div>
     <div class="cols3" id="next"></div>
   </section>
 
@@ -782,6 +780,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       <div class="filters" style="margin:0">
         <select id="bisClass" aria-label="Class"></select><select id="bisSpec" aria-label="Spec"></select>
         <label class="small muted">Level <input type="number" id="bisLvl" min="10" max="60" value="30" style="width:56px"></label>
+        <label class="small muted" title="What the materials of one enchant may cost">Spend <span class="seg" id="spend"><button data-v="0.5">Little</button><button data-v="1">Normal</button><button data-v="2">A lot</button></span></label>
+        <span class="small muted" id="bisWho"></span>
       </div>
       <div class="bis" id="bisOut"></div>
     </div>
@@ -799,7 +799,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     </div>
     <div class="tablebox"><table><thead><tr>
       <th data-s="learn">Skill</th><th data-s="n">Enchant</th><th data-s="src">Get the formula</th><th data-s="fcost">Formula cost</th>
-      <th data-s="cost" class="num">Mats (AH)</th><th data-s="pct" class="num">Requests</th><th>Have · macro</th>
+      <th data-s="cost" class="num">Mats (AH)</th><th data-s="pct" class="num" title="How many of 100 players wear it">Worn by</th><th>Have · macro</th>
     </tr></thead><tbody id="rows"></tbody></table></div>
   </section>
 
@@ -808,10 +808,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <div class="panel"><div class="pop" id="pop"></div></div>
   </section>
 
-  <p class="wf-credits">Players: classicplus.io census, specs from WoWCensus.io (via wowforeverguides.com). Share of requests: Forever Leveling BiS stat weights, a leveling model. Best enchant per slot: our own stat weights from leveling sims. Prices: your auction house, each hour (or your own scan).</p>
+  <p class="wf-credits"><span id="wornSrc">What players wear: Blizzard's own character pages.</span> How many play each class: classicplus.io census. Best enchant per slot: our own stat weights from leveling sims. Prices: your auction house, each hour (or your own scan).</p>
 </div>
 <script>
-</script><script src="/data/enchants-D-32c6a86aaae339.js"></script><script>
+</script><script src="/data/enchants-D-a4503a50ac9af8.js"></script><script>
 // the site's daily census (wow.junhots.com puts window.WF_CENSUS in the page head): Horde PvP class counts + level spread
 D.census = '2026-11-13';
 // An Alliance visitor (race from the game file or the route) gets the Alliance census and its words (16 Dec, board:
@@ -828,15 +828,14 @@ function customersOf(side) {   // the numbers and the words of that side
 }
 customersOf(visitorSide());
 const ICONS = {"classicon_warrior": "/assets/i/16e5f2c446e243.jpg", "classicon_paladin": "/assets/i/c08d96d19cb16c.jpg", "classicon_hunter": "/assets/i/6b47d464e303e4.jpg", "classicon_rogue": "/assets/i/218ba90bbd5180.jpg", "classicon_priest": "/assets/i/3e45de6e6e063b.jpg", "classicon_shaman": "/assets/i/6d0da09f6d40a1.jpg", "classicon_mage": "/assets/i/762cb57ea6a628.jpg", "classicon_warlock": "/assets/i/965e514c0dd81c.jpg", "classicon_druid": "/assets/i/f3cd8b44cc5127.jpg", "inv_bracer_07": "/assets/i/82c9ab3988c6ff.jpg", "inv_chest_cloth_04": "/assets/i/7237b1e7ece2dd.jpg", "inv_boots_05": "/assets/i/e9f8a4d67daa19.jpg", "inv_gauntlets_04": "/assets/i/7690017ea0f850.jpg", "inv_misc_cape_02": "/assets/i/f4201b81abf332.jpg", "inv_shield_04": "/assets/i/0ac63433fab62f.jpg", "inv_sword_04": "/assets/i/f3f2d87eefa262.jpg", "inv_axe_09": "/assets/i/becbd510f58f30.jpg", "inv_jewelry_necklace_07": "/assets/i/411d18fc1337e2.jpg", "inv_misc_book_09": "/assets/i/50f6c911330eda.jpg", "inv_wand_07": "/assets/i/e19e2ad7550f99.jpg", "inv_potion_26": "/assets/i/20b268f09c7198.jpg", "inv_staff_01": "/assets/i/b87dc52e090cb4.jpg", "inv_misc_gem_01": "/assets/i/9c0a36277e0929.jpg", "trade_engraving": "/assets/i/e3fcd9e639e740.jpg", "inv_misc_coin_01": "/assets/i/87a0f24c0c6764.jpg", "inv_misc_note_01": "/assets/i/65b76eaaf60619.jpg", "inv_enchant_shardgleamingsmall": "/assets/i/969436fb5e72c5.jpg"};
-// Enchant demand engine: which enchant is "best in slot" for each Horde class/spec/level, weighted by how many players
-// there are (census), how many of them buy enchants at that level, and what they can afford (mats cost).
+// Best enchant per slot for a class, spec and level, by stat weights, within what a player of that level pays for the materials.
+// (What players really wear, and the order of "What to get next", is counted: see WORN below.)
 const ENG = (() => {
   const BASE_SLOTS = ['wrist', 'chest', 'feet', 'hands', 'back', 'neck'];
   const SETUP_SLOTS = { '2h': [['weapon', ['twohand', 'weapon'], 1]], staff: [['weapon', ['twohand', 'weapon'], 1]],
     dw: [['weapon', ['weapon'], 1.5]], sh: [['weapon', ['weapon'], 1], ['shield', ['shield'], 1]],
     oh: [['weapon', ['weapon'], 1], ['offhand', ['offhand'], 1]] };
   const DEF = {
-    part: [[19, .05], [29, .12], [39, .25], [49, .45], [59, .6], [60, .85]],   // share of players at that level who buy enchants
     budget: [[19, 30], [29, 100], [39, 300], [49, 800], [59, 2000], [60, 8000]], // silver one player spends on one enchant's mats
     speedLeveling: .5, speedAt60: .35,
   };
@@ -862,7 +861,7 @@ const ENG = (() => {
   const hard = e => e.f && (e.f.kind === 'rep' && /Exalted|Revered/.test(e.f.rep || '') || (e.f.kind === 'drop' && !e.f.ah));
   // Best enchant(s) per slot for one spec at level L. Each pick: {slot, win:[enchants], w: demand weight, best}
   function slotPicks(D, bySlot, speeds, ck, sp, L, cap, opts = {}) {
-    const br = opts.W ? opts.W(ck, sp.id) : D.W[ck + '.' + sp.id]; if (!br) return [];
+    const br = opts.W(ck, sp.id); if (!br) return [];
     const [, w, speedRef] = bracket(br, L);
     const setups = sp.setup === 'staff' && L >= 55 ? [['staff', .5], ['oh', .5]] : [[sp.setup, 1]];
     const picks = [];
@@ -877,14 +876,14 @@ const ENG = (() => {
           if (s > 0) cands.push([e, s]);
         }
         // an enchant whose stat has no number in our weights yet (haste): named, never ranked
-        const open = !opts.W ? [] : cats.flatMap(k => bySlot[k] || []).filter(e => e.cost <= cap && e.st.hastertng && w.hastertng == null && !(opts.skipHard && hard(e)));
+        const open = cats.flatMap(k => bySlot[k] || []).filter(e => e.cost <= cap && e.st.hastertng && w.hastertng == null && !(opts.skipHard && hard(e)));
         let rest = 1;
         if (g === 'feet') {
           const sp8 = speeds.find(e => e.cost <= cap && (L === 60 || e.st.speed < 8));
           const share = L === 60 ? DEF.speedAt60 : DEF.speedLeveling;
           if (sp8) { picks.push({ slot: g, win: [sp8], w: gw * share, speed: true }); rest = 1 - share; }
         }
-        if (!cands.length) { if (opts.W) picks.push({ slot: g, win: [], open, w: 0, dear: !cats.some(k => (bySlot[k] || []).some(e => e.cost <= cap)) }); continue; }   // the slot stays, and says so
+        if (!cands.length) { picks.push({ slot: g, win: [], open, w: 0, dear: !cats.some(k => (bySlot[k] || []).some(e => e.cost <= cap)) }); continue; }   // the slot stays, and says so
         const best = Math.max(...cands.map(x => x[1]));
         picks.push({ slot: g, win: cands.filter(x => x[1] >= best * .9).sort((a, b) => b[1] - a[1]).map(x => x[0]), w: gw * rest, best, open });
       }
@@ -898,41 +897,11 @@ const ENG = (() => {
     const bySlot = {}; D.ench.forEach(e => { if (e.st && e.cat) (bySlot[e.cat] = bySlot[e.cat] || []).push(e); });
     return [bySlot, D.ench.filter(e => e.st && e.st.speed).sort((a, b) => b.st.speed - a.st.speed)];
   }
-  // levels: players per level 1..60. opts: {mult (budget x), shift (levels added), only60}
-  function run(D, opts = {}) {
-    const mult = opts.mult || 1, byId = {}, out = {};
-    D.ench.forEach(e => byId[e.id] = e);
-    let lv = new Array(61).fill(0);
-    D.levels.forEach((n, i) => { const L = opts.only60 ? 60 : Math.min(60, i + 1 + (opts.shift || 0)); lv[L] += n; });
-    if (opts.only60) lv = lv.map((n, L) => L === 60 ? 1 : 0);
-    const [bySlot, speeds] = bySlotOf(D);
-    const add = (e, v, cls, spec, L) => {
-      const o = out[e.id] || (out[e.id] = { id: e.id, d: 0, cls: {}, spec: {}, lv: new Array(6).fill(0) });
-      o.d += v; o.cls[cls] = (o.cls[cls] || 0) + v; o.spec[spec] = (o.spec[spec] || 0) + v; o.lv[Math.min(5, Math.floor((L - 10) / 10))] += v;
-    };
-    let total = 0;
-    for (const c of D.classes) for (const sp of c.specs) {
-      const br = D.W[c.key + '.' + sp.id]; if (!br) continue;
-      for (let L = 10; L <= 60; L++) {
-        const n = lv[L]; if (!n) continue;
-        const wt = c.n * sp.share * n * pick(DEF.part, L); if (!wt) continue;
-        const cap = pick(DEF.budget, L) * 100 * mult;
-        const picks = slotPicks(D, bySlot, speeds, c.key, sp, L, cap, opts);
-        for (const p of picks) {
-          const v = wt * p.w;
-          for (const e of p.win) add(e, v / p.win.length, c.name, sp.name, L);
-          total += v;
-        }
-      }
-    }
-    for (const id in out) { const o = out[id]; o.pct = 100 * o.d / total; }
-    return { res: out, total };
-  }
   function bis(D, ck, sp, L, opts = {}) {
     const [bySlot, speeds] = bySlotOf(D);
     return slotPicks(D, bySlot, speeds, ck, sp, L, pick(DEF.budget, L) * 100 * (opts.mult || 1), opts);
   }
-  return { run, score, bis, hard, DEF, pick };
+  return { score, bis, hard, DEF, pick };
 })();
 if (typeof module !== 'undefined') module.exports = ENG;
 
@@ -1209,28 +1178,60 @@ function sellerTag(e, html) {
   const at = html.indexOf(' <span class="muted">· AH'), rest = at < 0 ? '' : html.slice(at); if (rest) html = html.slice(0, at);
   return npcTag(l[0][0], html, 'Sells ' + e.f.item + (l.length > 1 ? '. Also sold by ' + l.slice(1, 4).map(n => n[1] + ' (' + n[2] + ')').join(', ') + (l.length > 4 ? ' and ' + (l.length - 4) + ' more' : '') : '')) + rest;
 }
-const pctTxt = r => r.pct < .05 ? '&lt;0.1%' : r.pct.toFixed(1) + '%';   // never "0.0% of requests"
+// what players really wear (24 Dec, board): counted once a week from Blizzard's own character pages by scripts/worn_enchants.py. A cell is a class
+// and a band of levels (class * 6 + band); seen = players looked at in it, weight = how many of all players it stands for, horde = how many
+// of 100 of those are Horde. The Worker has the newest count, the file on the site is the first one.
+let WORN, WE = {};   // undefined = on its way, null = did not load; WE = enchant id -> how many wear it, cell by cell
+function wornIn(j) {
+  if (!j || !j.e || !(j.n > 0)) return false;
+  const name = {}; D.ench.forEach(e => name[e.full] = e.id); WE = {}; WORN = j;
+  for (const k in j.e) { const id = name[k.split('|')[0]]; if (!id) continue; const a = WE[id] || (WE[id] = new Array(54).fill(0)), v = j.e[k]; for (let i = 0; i < v.length; i += 2) a[v[i]] += v[i + 1]; }
+  return true;
+}
+const BAND = L => L >= 60 ? 5 : Math.max(0, Math.floor(L / 10) - 1), CK = c => WORN.classes.indexOf(c);
+// how many of 100 people a cell stands for: your side's players; "in a month" = everybody one band higher; or level 60 only
+function people60() {
+  const A = D.fac === 'Alliance', w = WORN.weight.map((x, i) => x * (A ? 100 - WORN.horde[i] : WORN.horde[i]) / 100), out = new Array(54).fill(0);
+  w.forEach((x, i) => { const b = i % 6; if (S.who === '60') { if (b === 5) out[i] += x; } else out[S.who === 'month' && b < 5 ? i + 1 : i] += x; });
+  return out.map((x, i) => WORN.seen[i] ? x : 0);
+}
+const nOf = p => !p ? '0' : p < .5 ? 'under 1' : String(Math.round(p));
+const pctTxt = r => nOf(r.pct) + ' of 100';
+const noneOf = () => 'None of the ' + WORN.n.toLocaleString() + ' players we looked at wears it';
+// one class at one level: that band when 50 players of it were looked at, else the bands around it too (and the words say which)
+function wornAt(ck, L) {
+  if (!WORN || CK(ck) < 0) return null;
+  const at = CK(ck) * 6; let a = BAND(L), b = a; const n = () => { let t = 0; for (let i = a; i <= b; i++) t += WORN.seen[at + i]; return t; };
+  while (n() < 50 && (a > 0 || b < 5)) { if (a > 0) a--; if (n() < 50 && b < 5) b++; }
+  const from = WORN.bands[a][0], to = WORN.bands[b][1];
+  return { n: n(), at: from === to ? 'level ' + to : 'level ' + from + ' to ' + to, of: id => { const e = WE[id]; let t = 0; if (e) for (let i = a; i <= b; i++) t += e[at + i]; return 100 * t / n(); } };
+}
 const srcPlain = e => e.f.kind === 'drop' && !e.f.ah ? e.f.where.replace(/: buy on the AH$/, '') : e.f.where + (e.f.rep ? ' · ' + e.f.rep : '');   // (none on the auction house today: the price column says so)
 const srcText = e => people(e).length ? (e.f.kind === 'trainer' ? 'Trainer: ' : '') + people(e).map(n => n[1] + ' ' + n[2]).join(', ') : srcPlain(e);   // the search finds every name
 function skillChip(e) {
   return `<span class="chip ${e.learn <= S.skill ? 'ok' : 'soon'}">Skill ${e.learn}</span>`;   // (green = you can learn it now, as in the list below)
 }
 function whoHtml(r, n = 3) {
-  return '<span class="who">' + Object.entries(r.cls).sort((a, b) => b[1] - a[1]).slice(0, n)
+  return '<span class="who" title="Of 100 players who wear it">' + Object.entries(r.cls).sort((a, b) => b[1] - a[1]).slice(0, n)
     .map(([c, v]) => `<span><img src="${CLS_IC(c)}" alt="">${c} ${Math.round(100 * v / r.d)}%</span>`).join('') + '</span>';
 }
-let R = {};
+let R = {}, TOP = 1;   // R: enchant id -> {pct: how many of 100 wear it, cls: which classes they are}
 function compute() {
-  const o = { mult: +S.spend, skipHard: !S.hard };
-  if (S.who === 'month') o.shift = 12; if (S.who === '60') o.only60 = true;
-  R = ENG.run(D, o).res;
+  R = {}; if (!WORN) return;
+  const w = people60(), all = w.reduce((t, x) => t + x, 0) || 1;
+  for (const e of D.ench) {
+    if (!ENCH_CATS.has(e.cat)) continue;   // wands, oils and rods are not counted
+    const v = WE[e.id], r = R[e.id] = { id: e.id, d: 0, pct: 0, cls: {} };
+    if (v) v.forEach((c, i) => { if (c && w[i]) { const x = 100 * w[i] * c / WORN.seen[i] / all, k = D.classes.find(y => y.key === WORN.classes[Math.floor(i / 6)]).name; r.d += x; r.cls[k] = (r.cls[k] || 0) + x; } });
+    r.pct = r.d;
+  }
 }
 function card(e, r, i) {
   const fc = fcost(e), have = isHave(e);
   return `<div class="card${have ? ' have' : ''}">${i === 1 && e.learn <= S.skill ? '<span class="hl-tag learn hl-corner">Learn first</span>' : ''}
     <span class="rank">${i}</span><img class="ic lg" src="${ICONS[SLOT[e.cat][1]]}" alt=""><span class="nm" title="${esc(e.n)}">${esc(e.n)}</span>
       ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>I have it</label>`}
-    <div class="el meter"><b>${pctTxt(r)}</b><span class="muted">of requests</span><span class="tr"><i style="width:${Math.min(100, r.pct * 8)}%"></i></span>${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div>
+    <div class="el meter"${r.d ? '' : ` title="${noneOf()}"`}><b>${pctTxt(r)}</b><span class="muted">players wear it</span><span class="tr"><i style="width:${Math.min(100, 100 * r.pct / TOP)}%"></i></span>${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div>
     <div class="el facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span class="ell"><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span></div>
     <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${part() ? dash : money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
     <div class="el whol">${whoHtml(r)}</div>
@@ -1239,7 +1240,9 @@ function card(e, r, i) {
 }
 function renderNext() {
   if (waits()) return;
-  const list = Object.values(R).map(r => [byId[r.id], r]).filter(([e]) => !isHave(e)).sort((a, b) => b[1].d - a[1].d);
+  if (!WORN) { $('#next').innerHTML = '<div class="muted">' + (WORN === null ? 'What players wear did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
+  const list = Object.values(R).filter(r => r.d > 0).map(r => [byId[r.id], r]).filter(([e]) => !isHave(e) && (S.hard || !ENG.hard(e))).sort((a, b) => b[1].d - a[1].d);
+  TOP = Math.max(1, ...Object.values(R).map(r => r.pct));
   const now = list.filter(([e]) => e.learn <= S.skill), soon = list.filter(([e]) => e.learn > S.skill && e.learn <= S.skill + 75), later = list.filter(([e]) => e.learn > S.skill + 75);
   const col = (t, sub, l) => `<div><div class="colh"><h3>${t}</h3><span class="muted small">${sub}</span></div><div class="list">${l.slice(0, 6).map(([e, r], i) => card(e, r, i + 1)).join('') || '<div class="muted small">Nothing left here.</div>'}</div></div>`;
   $('#next').innerHTML = col('Learn now', `skill ${S.skill} or less`, now) + col('Next up', `skill ${S.skill + 1} to ${Math.min(300, S.skill + 75)}`, soon) + col('Later', `skill ${S.skill + 76}+`, later);
@@ -1256,13 +1259,22 @@ function renderBis() {
   const L = Math.max(10, Math.min(60, +$('#bisLvl').value || 30));
   if (!OWNW) { $('#bisOut').innerHTML = '<div class="muted">' + (OWNW === null ? 'The best enchants did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
   const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, skipHard: !S.hard, W: ownW });
+  const at = wornAt(c.key, L), bare = e => esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''));
+  $('#bisWho').textContent = at ? 'Worn by: of 100 ' + c.name + 's at ' + at.at : '';
+  // under each pick: how many wear it, and what most of them wear in that slot when it is something else
+  const wear = (slot, win) => {
+    if (!at) return '';
+    const cats = slot === 'weapon' ? sp.setup === '2h' || sp.setup === 'staff' ? ['weapon', 'twohand'] : ['weapon'] : [slot], top = D.ench.filter(e => cats.includes(e.cat)).map(e => [e, at.of(e.id)]).sort((a, b) => b[1] - a[1])[0];
+    const w = win.length ? 'Worn by ' + win.map(e => nOf(at.of(e.id))).join(' / ') : '', m = top && top[1] >= 2.5 && !win.includes(top[0]) ? (w ? ', most wear ' : 'Most wear ') + bare(top[0]) + ' (' + nOf(top[1]) + ')' : '';
+    return w || m ? `<br><span class="muted" title="${at.n} ${c.name}s at ${at.at} were looked at">${w}${m}</span>` : '';
+  };
   const merged = {};
   for (const p of picks) (merged[p.slot] = merged[p.slot] || []).push(p);
   $('#bisOut').classList.toggle('four', Object.keys(merged).length % 3 === 1);   // 7 or 10 slots: four across, so none is left alone
   $('#bisOut').innerHTML = Object.entries(merged).map(([slot, ps]) => {
     const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="Our stat weights have no number for haste yet, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored yet</span>`).join('');
-    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => `<b>${esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''))}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
-    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || (open ? '' : '<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${open && names ? '<br>' : ''}${open}</div>`;
+    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => `<b>${bare(e)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span>`).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
+    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || (open ? '' : '<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${wear(slot, ps.flatMap(p => p.win.slice(0, 2)))}${open && names ? '<br>' : ''}${open}</div>`;
   }).join('') || '<div class="muted">No enchant fits this budget.</div>';
 }
 const CATS = [['enchants', 'All enchants'], ['weapon', 'Weapon'], ['twohand', '2H Weapon'], ['wrist', 'Bracer'], ['chest', 'Chest'], ['feet', 'Boots'], ['hands', 'Gloves'],
@@ -1298,7 +1310,7 @@ function row(e) {
       <td class="en"><img class="ic" src="${ICONS[SLOT[e.cat][1]]}" alt=""> <b>${esc(e.n)}</b> ${e.new ? '<span class="chip new">New</span>' : ''}${ENG.hard(e) ? ' <span class="chip hard">Hard</span>' : ''}<div class="mats fx2" title="${esc(e.txt)}">${esc(fx(e))}</div></td>
       <td class="wh">${srcHtml(e)}</td><td class="fc">${fcost(e).html}</td>
       <td class="num mt" title="${esc(mats)}">${part() ? dash : money(e.cost) + (e.est ? '<span class="muted">*</span>' : '')}<div class="mats">${esc(mats)}</div></td>
-      <td class="num rq">${r ? pctTxt(r) : '<span class="muted">—</span>'}</td>
+      <td class="num rq"${r && WORN && !r.d ? ` title="${noneOf()}"` : ''}>${r ? pctTxt(r) : '<span class="muted">—</span>'}</td>
       <td class="hm">${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
   }
 }
@@ -1322,9 +1334,10 @@ function renderAge() {
   const dd = s => new Date(s + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const pr = AHREC ? new Date(AHREC.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : dd(D.scan);
   const plain = h => { const e = document.createElement('i'); e.innerHTML = h; return e.textContent; };
-  $('#dataAge').innerHTML = ' · census ' + dd(D.census) + (holdAh ? '' : ' · prices ' + pr);   // where both come from, and a warning when they are old, on hover
-  $('#dataAge').title = holdAh ? '' : (D.fac || 'Horde') + ' player census (PvP realms).' + (window.wfStale ? plain(wfStale(D.census, 3, 'This census is')) : '')
+  $('#dataAge').innerHTML = (WORN ? ' · counted ' + dd(WORN.at) : '') + (holdAh ? '' : ' · prices ' + pr);   // where both come from, and a warning when they are old, on hover
+  $('#dataAge').title = holdAh ? '' : (WORN ? 'What ' + WORN.n.toLocaleString() + ' players in guilds wear, all seen in the last ' + WORN.days + ' days.' + (window.wfStale ? plain(wfStale(WORN.at, 10, 'This count is')) : '') : '')
     + ' Material prices: ' + (AHREC ? plain(esc(WFAH.label(AHREC))) + '.' + (window.wfStale ? plain(wfStale(AHREC.scan, 7, 'These prices are')) : '') : 'auction house.' + (window.wfStale ? plain(wfStale(D.scan, 14, 'These prices are')) : ''));
+  if (WORN) $('#wornSrc').textContent = "What players wear: Blizzard's own character pages, from " + WORN.n.toLocaleString() + ' players in guilds, last ' + WORN.days + ' days, counted ' + dd(WORN.at) + '.';
 }
 renderAge();
 function initBis() {
@@ -1363,6 +1376,8 @@ if (CENSUS && CENSUS.alliance && CENSUS.aclasses) {   // whose customers: yours,
   $('#cus').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SAVE('cus', b.dataset.v); customersOf(b.dataset.v); paint(); renderPop(); all(); renderAge(); };
 }
 seg('#who', 'who'); seg('#spend', 'spend'); initBis(); renderPop(); all();
+{ const take = u => fetch(u).then(r => r.ok ? r.json() : null).then(wornIn).catch(() => false);
+  take('/api/worn').then(ok => ok || take('/enchants/data/worn.json')).then(ok => { if (!ok) WORN = null; renderAge(); all(); }); }
 if (window.WFAH) WFAH.on((rec, err, name) => {
   const m = $('#msg');
   if (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } m.textContent = "Couldn't read " + (name || 'that file') + ': ' + err.message; return; }

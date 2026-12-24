@@ -16,7 +16,7 @@ Rules (board, 24 Dec):
   a character is kept longer than 30 days. Here it is gone when the run ends, and a weekly run counts afresh.)
 - Only who logged out within DAYS days counts. A share is shown from 50 players on (the pages do that, "seen" says how many).
 
-  python3 scripts/worn_enchants.py --out out       count: out/worn.json (enchants per class and band), out/worn-gear.json (per class,
+  python3 scripts/worn_enchants.py --out out       (--send: and to the site, /api/admin/worn) count: out/worn.json (enchants per class and band), out/worn-gear.json (per class,
                                                    talent tree and band: items, stats, sets), out/worn-talents.json (per class and level)
   python3 scripts/worn_enchants.py --probe 500     what the answers hold: field names and counts, no values that could name somebody
 """
@@ -247,7 +247,25 @@ def cells(cnt, keep=1):
     return out
 
 
-def count(tok, out):
+def send(kind, text):
+    """one count to the site (src/worn.js keeps the last good one when this one is much smaller)"""
+    from site_url import SITE
+    req = urllib.request.Request('%s/api/admin/worn?k=%s' % (SITE, kind), data=text.encode(), method='POST',
+                                 headers={'Authorization': 'Bearer ' + os.environ['ADMIN_PASSWORD'], 'Content-Type': 'application/json', 'User-Agent': 'wow site weekly count'})
+    for n in range(3):
+        try: print('site', kind, urllib.request.urlopen(req, timeout=120).read().decode()[:200]); return
+        except urllib.error.HTTPError as e:
+            print('site', kind, 'says', e.code, e.read().decode()[:200])
+            if e.code < 500: break
+        except Exception as e: print('site', kind, 'failed:', type(e).__name__)
+        time.sleep(10)
+    BAD.append(kind)
+
+
+BAD = []
+
+
+def count(tok, out, post=False):
     t0 = time.time()
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         (who, side), C, G = rosters(tok, pool), (Count(), Count()), Gear()
@@ -273,16 +291,20 @@ def count(tok, out):
     for k, v in sorted(S.items(), key=lambda x: -x[1])[:70]: print('%5.1f %5.1f %5.1f' % (v, A.get(k, 0), B2.get(k, 0)), k[1], k[2], k[0])
     print('without a formula name:', sorted({k[1:] for k in S if not k[0]}, key=str)[:60])
     os.makedirs(out, exist_ok=True)
+    DONE = []
     def write(name, **kw):
-        s = json.dumps({**head, **kw}, ensure_ascii=False, separators=(',', ':')); open(os.path.join(out, name), 'w', encoding='utf-8').write(s); print(name, len(s) // 1024, 'KB')
+        s = json.dumps({**head, **kw}, ensure_ascii=False, separators=(',', ':')); DONE.append((name, s)); open(os.path.join(out, name), 'w', encoding='utf-8').write(s); print(name, len(s) // 1024, 'KB')
     nest = lambda d: {'|'.join(map(str, k)): v for k, v in d.items()}
     write('worn.json', e=nest(cells(T('ench'))))
     write('worn-gear.json', rows=G.gear())
     write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=G.talents())
+    if post:
+        for k, (_, s) in zip(('e', 'gear', 'talents'), DONE): send(k, s)
+        if BAD: sys.exit('not sent: ' + ', '.join(BAD))
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int); ap.add_argument('--out', default='out'); a = ap.parse_args(); sys.stdout.reconfigure(encoding='utf-8')
+    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int); ap.add_argument('--out', default='out'); ap.add_argument('--send', action='store_true'); a = ap.parse_args(); sys.stdout.reconfigure(encoding='utf-8')
     try:
-        probe(B.token(), a.probe) if a.probe else count(B.token(), a.out)
+        probe(B.token(), a.probe) if a.probe else count(B.token(), a.out, a.send)
     except Stop as e: print('stopped:', e)

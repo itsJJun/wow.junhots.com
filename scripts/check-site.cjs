@@ -653,6 +653,34 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- worn: what players really wear, on Enchants (24 Dec): the Worker keeps the last good count, and the page's numbers add up ----
+  console.log('worn: the weekly count of worn enchants');
+  {
+    const os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'worn-')); fs.copyFileSync(path.join(__dirname, '..', 'src', 'worn.js'), path.join(tmp, 'worn.mjs'));
+    const W = await import(require('url').pathToFileURL(path.join(tmp, 'worn.mjs')).href), kv = {}, env = { WOW: {
+      getWithMetadata: async k => kv[k] ? { value: { cancel: async () => {} }, metadata: kv[k].m } : { value: null, metadata: null }, get: async k => kv[k] ? kv[k].v : null, put: async (k, v, o) => { kv[k] = { v, m: o && o.metadata }; } } };
+    const K = ['WARRIOR', 'PALADIN', 'HUNTER', 'ROGUE', 'PRIEST', 'SHAMAN', 'MAGE', 'WARLOCK', 'DRUID'], e = {}; for (let i = 0; i < 25; i++) e['Enchant Test - ' + i + '|BACK|' + i] = [0, 1];
+    // a made-up count: 50 players in every class and band, all bands alike, all Horde but the paladins; 25 of 50 rogues of 60 wear Crusader, 10 of 50 everybody Minor Stamina on the wrist
+    e['Enchant Weapon - Crusader|WEAPON|1900'] = [3 * 6 + 5, 25]; e['Enchant Bracer - Minor Stamina|WRIST|41'] = [...Array(54).keys()].flatMap(i => [i, 10]);
+    const count = (at, n) => ({ at, days: 14, n, classes: K, bands: [[10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 60]], seen: Array(54).fill(50), weight: Array(54).fill(100), horde: Array(54).fill(100).fill(0, 6, 12), e });
+    const put = (j, k = 'e') => W.storeWorn({ text: async () => typeof j === 'string' ? j : JSON.stringify(j) }, env, new URL('https://x/api/admin/worn?k=' + k)).then(r => r.status);
+    const got = [await put(count('2026-12-24', 2700)), await put(count('2026-12-31', 900)), await put(count('2026-12-17', 2700)), await put('<html>'), await put(count('2026-12-31', 2700), 'x'), await put({ ...count('2026-12-31', 2700), e: {} })], kept = kv['worn:e'].m.at, next = await put(count('2026-12-31', 2500));
+    got.join() === '200,409,409,400,400,400' && kept === '2026-12-24' && next === 200 && kv['worn:e'].m.at === '2026-12-31' && kv['worn:e:2026-12-24'] ? ok('worn', '/api/worn', 'a good count is stored; a much smaller, an older, an empty or a broken one is refused and the last good one stays') : fail('worn', '/api/worn', JSON.stringify([got, kept, next, Object.keys(kv)]));
+    fs.rmSync(tmp, { recursive: true, force: true });
+    const pg = await newPage(); await pg.route('**/api/worn', r => r.fulfill({ json: count(new Date().toISOString().slice(0, 10), 2700) })); await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => typeof WORN !== 'undefined' && !!WORN && document.querySelectorAll('#next .card').length > 0), 15000);
+    const see = () => pg.evaluate(() => { const c = n => { const x = [...document.querySelectorAll('#next .card')].find(x => x.querySelector('.nm').textContent === n); return x ? x.querySelector('.meter b').textContent : ''; }, z = [...document.querySelectorAll('#rows tr')].find(r => /Beastslayer/.test(r.textContent)); return { cru: c('Weapon - Crusader'), sta: c('Bracer - Minor Stamina'), none: z ? [z.querySelector('.rq').textContent, z.querySelector('.rq').title] : [], src: document.querySelector('.wf-credits').textContent, borrowed: /Leveling BiS|of requests/.test(document.body.innerText) || 'W' in D }; });
+    const a = await see(); await pg.evaluate(() => document.querySelector('#who [data-v="60"]').click()); const b = await see();
+    await pg.selectOption('#bisClass', 'ROGUE'); await pg.fill('#bisLvl', '60'); const rog = await pg.evaluate(() => [document.getElementById('bisWho').textContent, document.getElementById('bisOut').innerText.replace(/\s+/g, ' ')]);
+    // Horde: 48 cells of 100 (no paladins), rogues of 60 are one of them, half wear Crusader: 1 of 100; at 60 one class of eight: 6 of 100
+    a.cru === '1 of 100' && a.sta === '20 of 100' && b.cru === '6 of 100' && b.sta === '20 of 100' && a.none[0] === '0 of 100' && /None of the 2,700 players/.test(a.none[1]) && /2,700 players in guilds, last 14 days/.test(a.src) && !a.borrowed && /100 Rogues at level 60$/.test(rog[0]) && /Crusader \(50\)|Crusader<?.*Worn by 50/.test(rog[1])
+      ? ok('worn', '/enchants/', 'worn by 1 of 100, at level 60 by 6 of 100, by 50 of 100 rogues of 60; what nobody wears says so') : fail('worn', '/enchants/', JSON.stringify([a, b, rog]).slice(0, 1500));
+    // the file on the site is a real count: every class and band known, no share over 100
+    const f = await pg.evaluate(async () => { const j = await (await fetch('/enchants/data/worn.json')).json(); return { n: j.n, sum: j.seen.reduce((x, y) => x + y, 0), len: [j.seen.length, j.weight.length, j.horde.length], over: Object.entries(j.e).filter(([k, v]) => v.some((x, i) => i % 2 && x > j.seen[v[i - 1]])).length, w: j.weight.reduce((x, y) => x + y, 0) }; });
+    f.n > 2000 && f.n === f.sum && f.len.join() === '54,54,54' && !f.over && f.w > 9000 ? ok('worn', '/enchants/data/worn.json', f.n + ' players, no more wearers than players') : fail('worn', '/enchants/data/worn.json', JSON.stringify(f));
+    pg.errs.length && fail('worn', '/enchants/', pg.errs.join(' | ')); await pg.context().close();
+  }
+
   // ---- light: Sell spare mats on a first visit downloads nothing it cannot show yet ----
   console.log('light: Sell spare mats waits for your bags before the heavy downloads');
   {
@@ -1599,7 +1627,7 @@ print(json.dumps([
           const a = k.querySelector('.facts .chip').getBoundingClientRect(), b = k.querySelector('.facts .ell').getBoundingClientRect(); if (b.top < a.bottom && b.height < 25 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) > 1.5) bad.push(nm + ': skill and formula not level'); }
         const R1 = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().right; };   // one right edge: "I have it", "New in Forever", "Copy macro"
         for (const k of col.querySelectorAll('.card')) { const x = [...k.querySelectorAll('label, .chip.new, button')].filter(e => e.checkVisibility()).map(R1); if (Math.max(...x) - Math.min(...x) > 1) bad.push(k.querySelector('.nm').textContent + ': right edges ' + x.map(Math.round)); }
-        if (![...col.querySelectorAll('.meter')].every(m => /% ?of requests/.test(m.textContent))) bad.push('a percent without "of requests"');
+        if (![...col.querySelectorAll('.meter')].every(m => /^(under 1|\d+) of 100 ?players wear it/.test(m.textContent))) bad.push("a share without \"of 100 players wear it\"");
         return { n: L.length, bad }; });
       c.n > 20 && !c.bad.length ? ok('edges', '/enchants/ @' + w, c.n + ' cards: no name, price or seller cut') : fail('edges', '/enchants/ @' + w, c.n + ' cards, cut: ' + c.bad.slice(0, 4).join(' | ')); }
     // phones: the Stat and Slot filters are one row each that you swipe, with a fade while more is hidden (they were ten ragged rows)
@@ -6899,7 +6927,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     !far.length ? ok('answerfirst', BASE, Object.keys(ROW).length + ' pages at 390: the first useful row at most ' + Math.max(...Object.values(top)) + ' px down') : fail('answerfirst', BASE, far.join(', '));
     [...links].join() === 'Load my own prices' ? ok('answerfirst', BASE, 'your own prices: the same words everywhere') : fail('answerfirst', BASE, 'words: ' + [...links].join(', '));
     // the line opens and closes, and says what is on
-    const T = [['tailoring-finder/', '#hideStuck', /stuck hidden/], ['enchants/', '#spend [data-v="2"]', /a lot/i], ['enchant-macros/', '#stats [data-stat="sta"], #stats button:nth-child(2)', /\w/], ['farm-finder/', '#chips button:nth-child(2)', /elites/i], ['item/', '[data-c="2"]', /Weapons/], ['recipe/', '[data-hb="2"]', /Vendor/], ['dungeons/', '', /Warrior/], ['level-route/', '', /Warrior/]], bad = [];
+    const T = [['tailoring-finder/', '#hideStuck', /stuck hidden/], ['enchants/', '#who [data-v="60"]', /level 60s/i], ['enchant-macros/', '#stats [data-stat="sta"], #stats button:nth-child(2)', /\w/], ['farm-finder/', '#chips button:nth-child(2)', /elites/i], ['item/', '[data-c="2"]', /Weapons/], ['recipe/', '[data-hb="2"]', /Vendor/], ['dungeons/', '', /Warrior/], ['level-route/', '', /Warrior/]], bad = [];
     for (const [p, sel, want] of T) {
       await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-fb span') && document.querySelector('.ws-fb').offsetHeight >= 40 && document.querySelector('.ws-fb span').textContent.length > 2), 15000);
       const st = () => pg.evaluate(() => { const b = document.querySelector('.ws-fb'), rows = [...document.querySelectorAll('.ws-fb ~ *, .hq-frow:has(> .ws-fb) ~ .hq-frow')].filter(e => e.offsetHeight > 0).length; return { t: b.querySelector('span').textContent, x: b.getAttribute('aria-expanded'), rows }; });
