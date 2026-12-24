@@ -5,6 +5,9 @@ steps were called "Credit" and "DNT KILL CREDIT"). The quest data has one kind o
   python3 scripts/quest_words.py [--check]          # after quest_pages.py: sets "nk" (no kill) on the step, quest.js then shows the quest's own words
   python3 scripts/quest_words.py --table <qdb.json> # scripts/data/quest-words.json anew: {quest: {step's id: 1, or its plain name}}
 
+Quests without a step (24 Dec: "Just a talk" stood on "Slay 10 Lost Ones"): scripts/data/quest-tasks.json, read one by one: "words" = the quest's own words are the step
+({k: "t"}), "items" = [id, number] to bring, "first" = things you need before the step ("fi": Facing Negolash, 10 Barbecued Buzzard Wings to lure him).
+
 How many: Questie leaves the number out on 107 kills ("8 Youths, 6 Protectors and a Matriarch" added up to 14). scripts/data/quest-counts.json {quest: {step's id: number}}
 holds the 55 a person read in the quest's own words; where the words give no number quest.js shows no total.
 
@@ -18,6 +21,7 @@ KILL = re.compile(r"\b(kill(s|ed|ing)?|slay(ing)?|slain|defeat\w*|destroy\w*|eli
                   r"exterminate|clear|thin|take down|death|dead|lives of|attack|crush|put down|avenge|rid|cleanse|decimation|assault on|remove \d+|impale|subdue|evil clutches|confront|bounty|no longer available)\b", re.I)
 MARK = re.compile(r"\b(DNT|credit)\b|(marked|freed|banished|assaulted|signed|destroyed|planted|placed|escaped|rescued|saved|cleansed)$|^(Accept|Scare|Test|Help) ", re.I)
 COUNT = os.path.join(REPO, 'scripts/data/quest-counts.json')
+TASK = os.path.join(REPO, 'scripts/data/quest-tasks.json')
 NAME = {'92753': 'Extra-Destructive Explosives', '92643': 'The cultist turncoat', '98067': 'Sentinel Owl', '98095': 'Apothecary Vial', '98903': 'Darkspear Islands', '98904': 'Darkspear Islands',
         '98905': 'Darkspear Islands', '98906': 'Darkspear Islands', '98907': 'Darkspear Islands', '98908': 'Darkspear Islands'}
 READ = {('4866', 'Ragged John'), ('92947', 'Hyusaa Quickbreeze'), ('99134', 'Deathguard Linnea'), ('92693', 'Aamelia Windfield')}     # read one by one: the word for killing is about somebody else
@@ -37,19 +41,37 @@ def table(qdb):
     return dict(sorted(out.items(), key=lambda t: int(t[0])))
 
 
+def tasks(q, r, K, I):
+    """the steps of a quest our source has none for; None = nothing to change"""
+    now = [o for o in r.get('o') or [] if o.get('k') != 't' and not o.get('own')]; new = list(now)
+    if not now and int(q) in K['words'] and r.get('ot'): new = [{'k': 't', 'n': 'What to do', 'c': None, 'nk': 1}]
+    if not now and q in K['items']: new = [{'k': 'i', 'id': i, 'n': I[str(i)][0], 'c': n, 'ic': I[str(i)][2], 'src': [], 'own': 1} for i, n in K['items'][q]]
+    old = r.get('o') or []; slim = lambda l: [{k: v for k, v in o.items() if k not in ('it', 'how')} for o in l]
+    ch = slim(old) != slim(new)
+    if ch: r['o'] = new
+    fi = [[i, n, I[str(i)][0]] for i, n in K['first'].get(q) or []] or None
+    if r['o'] and r['o'][0].get('fi') != fi:
+        ch = True; r['o'][0].pop('fi', None)
+        if fi: r['o'][0]['fi'] = fi
+    return ch
+
+
 def main(write):
-    T, C, bad = read(DATA), read(COUNT), []
+    T, C, bad = read(DATA), read(COUNT), []; K = read(TASK); I = read(os.path.join(REPO, 'public/item/data/index.json'))['i']
     for f in files():
         d = read(f); n = len(bad)
         for q, r in d.items():
+            if tasks(q, r, K, I): bad.append(r['n'] + ': a step')
             for o in r.get('o') or []:
+                if o.get('k') == 't': continue
                 w = (T.get(q) or {}).get(str(o.get('id'))) if o.get('k') == 'k' else None
                 if (w and 1) != o.get('nk') or isinstance(w, str) and o['n'] != w:
                     bad.append(r['n'] + ': ' + o['n']); o.pop('nk', None)
                     if w: o['nk'] = 1
                     if isinstance(w, str): o['n'] = w
-                c = (C.get(q) or {}).get(str(o.get('id'))) if o.get('k') == 'k' else None
+                c = (C.get(q) or {}).get(str(o.get('id')))
                 if c and o.get('c') != c: bad.append(r['n'] + ': %d %s' % (c, o['n'])); o['c'] = c
+            if (r.get('d') or '').strip() == 'NYI': bad.append(r['n'] + ': no text yet'); r['d'] = ''   # ("not yet implemented")
             if r.get('tp') and q in T and all(o.get('nk') for o in r['o'] if o.get('k') in ('k', 'i')) and any(t['k'] == 'tg' for t in r['tp']):   # "same monsters as": there is nobody to fight
                 bad.append(r['n'] + ': same monsters'); r['tp'] = [t for t in r['tp'] if t['k'] != 'tg']
                 if not r['tp']: del r['tp']
