@@ -111,6 +111,8 @@ def check():
         for i, q in rd(f).items():
             for e in 'st':
                 w = q.get(e) or {}; t = T.get('q%s%s' % (i, e)) or T.get(str(w.get('k')) + str(w.get('id')))
+                two = (w.get('os') or {}).get('n') or ''; a = str(w.get('n')).split(' ')[0] + ' '   # (both names in the title without a character, as quest.js names(): two lines hold 36 letters)
+                if two and len(w['n'] + ' or ' + (two[len(a):] if two.startswith(a) else two)) > 36: bad.append('quest %s: "%s or %s" is too long for a title' % (i, w['n'], two))
                 if t and not q.get('f') and ([w.get('um'), w.get('x'), w.get('y'), w.get('z')] != t['A'] or [(w.get('os') or {}).get(k) for k in ('um', 'x', 'y', 'z')] != t['H']):
                     bad.append('quest %s %s, %s: %s' % (i, q['n'], w['n'], w.get('z')))
     return bad

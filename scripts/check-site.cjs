@@ -2654,6 +2654,7 @@ print(json.dumps([
         const s = await p.evaluate(() => { const e = document.querySelector('.hq-at'), c = e && (e.closest('.hq-step') || e.closest('div').parentElement.parentElement); return c ? c.innerText.replace(/[\s\u00a0]+/g, ' ') : ''; });
         if (!want.test(s)) said.push('quest/' + q + ' for ' + ['nobody', 'the Alliance', 'the Horde'][who] + ' on ' + day + ': "' + s.slice(0, 160) + '"'); await cx.close();
       }
+      { const p = await browser.newPage(); await p.goto(BASE + 'quest/84402', { waitUntil: 'load' }); const a = await p.locator('.hq-ans').textContent({ timeout: 8000 }).catch(() => ''); if (a !== 'Your city and Western Plaguelands') said.push('quest/84402 for nobody is headed "' + a + '"'); await p.close(); }
       for (const [r, want] of [[2, 'Orgrimmar'], [1, 'Stormwind City']]) {   // (the list names your side's zone too)
         const cx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), p = await cx.newPage(); await p.addInitScript(r => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARRIOR', spec: 'arms', race: r, level: 60 })), r);
         await p.goto(BASE + 'quest/?q=The%20Islander', { waitUntil: 'load' }); const z = await p.locator('td.zn').first().textContent({ timeout: 8000 }).catch(() => ''); if (z.trim() !== want) said.push('the list has The Islander in "' + z + '", not ' + want); await cx.close();

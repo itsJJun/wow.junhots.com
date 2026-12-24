@@ -49,7 +49,7 @@
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
     if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="' + far(f[i]) + '">' + yd(f[i][1]) + '</i></span></span>';
     if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="' + far(f[0]) + '">' + yd(f[0][1]) + '</i></span></span>';
-    return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to ' + [1, 0].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b>\u00a0<i>(' + (j ? 'Alliance' : 'Horde') + ')</i>'; }).join(' <i>or</i> ') + '</span></span></span>';
+    return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt">' + [1, 0].filter(function (j) { return f[j]; }).map(function (j, k) { return '<span class="hq-2l">' + (k ? 'or' : 'Fly to') + ' <b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'Alliance' : 'Horde') + ')</i></span>'; }).join(' ') + '</span></span>';
   }
 
   // ------------------------------------------------------------------ data
@@ -200,24 +200,29 @@
       if (all) all.textContent = c ? 'Show all ' + l.querySelectorAll('.hq-crow').length + ' quests' : 'Show fewer'; }); });
     document.querySelectorAll('.hq-map').forEach(drawMap);
   }
+  // somebody else for each side, or one person in both lands, and no character: both names, "your city" (scripts/quest_lands.py)
+  var CITIES = /^(Stormwind City|Ironforge|Darnassus|Orgrimmar|Thunder Bluff|Undercity)$/;
+  function names(w) { if (!w.two || !w.two.n) return w.n; var a = w.n.split(' ')[0] + ' ', b = w.two.n; return w.n + ' or ' + (b.indexOf(a) === 0 ? b.slice(a.length) : b); }
+  function zoneOf(x) { var o = x.w && x.w.two; return !o || !o.z || o.z === x.zone ? x.zone : CITIES.test(o.z) && CITIES.test(x.zone) ? 'your city' : x.zone.replace(/ City$/, '') + ' or ' + o.z.replace(/ City$/, ''); }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function summary() {
     var q = Q, st = STEPS, h = '';
     var zones = [], dunIn = 0, out = 0;
-    st.forEach(function (x) { if (x.dun) dunIn++; else out++; if (x.zone && zones.indexOf(x.zone) < 0) zones.push(x.zone); });
+    st.forEach(function (x) { if (x.dun) dunIn++; else out++; if (x.zone && zones.indexOf(zoneOf(x)) < 0) zones.push(zoneOf(x)); });
     var home = st[0] && st[0].same ? st[0] : st[st.length - 1] || {}, ans, obs = st.filter(function (x) { return x.kind === 'ob'; });
     var bgs = obs.map(function (x) { return x.o && Array.isArray(x.o.it) ? x.o.it[0] : ''; }).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
     if (bgs.length) zones = [bgs.length > 1 ? bgs.length + ' battlegrounds' : bgs[0]].concat(zones.length > 2 ? [zones.length + ' zones'] : zones);   // (a mark is won in a battleground, handed in elsewhere)
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
       ans = !oout ? inName(partNames(partsOf(q))) : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
-    } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? (st[0].same && st[0].w && st[0].w.k === 'o' ? (/\b(present|gift)\b/i.test(st[0].w.n) ? 'Just open it' : 'Just a click') : 'Just a talk') : 'Not much known yet';
+    } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(zoneOf(st[1])) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(names(st[1].w))) : st.some(function (x) { return x.w && x.w.n; }) ? (st[0].same && st[0].w && st[0].w.k === 'o' ? (/\b(present|gift)\b/i.test(st[0].w.n) ? 'Just open it' : 'Just a click') : 'Just a talk') : 'Not much known yet';
     else if (oneDun(q) && obs.every(function (x) { return x.o.dg; })) ans = inName(oneDun(q));   // (one form for every dungeon quest: the work is in there, who gives it may stand outside)
-    else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? st[st.length - 1].zone : en.n || 'someone we don’t know yet'); }
+    else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? zoneOf(st[st.length - 1]) : names(en) || 'someone we don’t know yet'); }
     else if (home.w && home.w.n && obs.every(function (x) { return x.o.k === 'i' && (x.o.it === 1 || x.o.it === 2 || x.o.bu || x.o.mk) && !x.zone && !x.ins; }))   // ("All in Ironforge": the axes are made or bought elsewhere)
-      ans = 'Bring ' + (obs.length > 1 || obs[0].o.c > 1 ? 'them' : 'it') + ' to ' + esc(home.w.n);
+      ans = 'Bring ' + (obs.length > 1 || obs[0].o.c > 1 ? 'them' : 'it') + ' to ' + esc(names(home.w));
     else if (!zones.length) ans = 'We don’t know where yet';   // (no place on any step: it said "0 zones")
     else if (bgs.length) ans = 'In ' + zones.map(esc).join(' and ');
-    else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
+    else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? cap(esc(zones[0])) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p>' +
       // (36 quests, the Hinterlands and Feralas Missions. Board, 23 Dec, twice: they stay listed, because only Questie's data says this; Blizzard's own file holds them with text, XP and rewards)
       (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + '<dl class="hq-dl">';
@@ -324,7 +329,7 @@
     } else {
       var wv = x.w, isItem = wv.k === 'i';
       var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
-      if (wv.two && wv.two.n) nm += ' or ' + (wv.two.h ? who({ n: wv.two.n, id: wv.two.id, h: 1 }) : esc(wv.two.n));   // (somebody else for each side)
+      if (wv.two && wv.two.n) nm += ' or ' + (function (n) { return wv.two.h ? who({ n: n, id: wv.two.id, h: 1 }) : esc(n); })(names(wv).slice(wv.n.length + 4));   // (somebody else for each side)
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">We don’t know who ' + (x.kind === 'give' ? 'gives' : 'takes') + ' it yet</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       else if (wv.qt) nm = '<span title="Named in the quest\'s own text">' + nm + '</span>';
