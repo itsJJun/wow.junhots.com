@@ -368,10 +368,10 @@ def class_chains(sla, names, lv, lines, extra=()):
     return {n: sorted(v) for n, v in chains.items()}, tree
 
 
-# In the game's files, but nobody can learn them (24 Dec): no trainer, talent, quest or book has them. The first seven came with Season of Discovery and
-# still stand there under the same number, with its level 1 for four of them; a player's post on Blizzard's forum of 14 Dec asks for Aspect of the
-# Viper to be added. The other three were in Classic's files the same way. One that gets a trainer price is listed again by itself.
-NOBODY = {'Aspect of the Viper', 'Heart of the Lion', 'Redirect', 'Shadowfiend', 'Enchanted Flare', 'Aspect of the Falcon', 'Portal of Summoning', 'Black Arrow', 'Felfire', 'Polymorph: Cow'}
+# In the game's files, but nothing says where to learn them (24 Dec): Aspect of the Viper, Heart of the Lion, Redirect, Shadowfiend, Enchanted Flare, Aspect of
+# the Falcon, Portal of Summoning (these seven came with Season of Discovery), Black Arrow, Felfire and Polymorph: Cow. Build 71619: SkillLineAbility has each of
+# them with AcquireMethod 0, the same as a trainer's spell, no TraitDefinition (talent) and no spell or item that teaches it. That is no proof that nobody can
+# learn them, so they stay listed (board, 24 Dec); spell_source.py marks them "?" and the page says that we have not found it yet
 
 
 def main():
@@ -425,7 +425,6 @@ def main():
                 kept = set(keep.values())
                 cranks = [x for x in cranks if x[1] in kept or x[1] not in {y for _, y in ranks}]
                 ranks = [x for x in ranks if x[1] in kept]
-            if name in NOBODY and not any(s in paid for _, s in ranks): continue
             if tier.get((cls, name), 0) > ranks[0][0] and ranks[0][1] not in paid: ranks[0] = (tier[cls, name], ranks[0][1])   # (the game's file says level 1 for five talents, such as Bane of Havoc, and 20 for Insect Swarm)
             cby = {s: l for l, s in cranks}
             for _, s in ranks:   # the same spell under Classic's other name: "Create Healthstone (Minor)", "Detect Lesser Invisibility" (they read "New rank")

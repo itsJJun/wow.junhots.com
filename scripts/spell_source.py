@@ -6,7 +6,8 @@
                                               | ["q", [[quest name, side, quest id, slug]]]} a quest; id 0: more than one of
                                                                                               that name (one per race or city)
 Talents: the site's own Talent planner data (Forever's game files). Books and quests: CMaNGOS classic-db (what the item or
-the quest's reward teaches), only those that are in Forever's item and quest lists. Spells none of these know stay out.
+the quest's reward teaches), only those that are in Forever's item and quest lists. Spells none of these know are ["?"]:
+the page says "We have not found where to learn this yet".
 Run after class_spells.py: python3 scripts/spell_source.py   (needs the project files; CI does not run it)
 """
 import collections, csv, glob, gzip, json, os, re
@@ -94,8 +95,8 @@ def main():
                 elif x in byb: v = byb[x]
                 elif k == 0 and (str(x) in tal or s[0] in names): v = ['t']
                 n[v[0] if v else 'not known'] += 1
-                if v: w[str(x)] = v
-                else: print('not known:', os.path.basename(f)[:-5], s[0], 'rank', k + 1, 'level', r[1], x)
+                w[str(x)] = v or ['?']
+                if not v: print('not known:', os.path.basename(f)[:-5], s[0], 'rank', k + 1, 'level', r[1], x)
         d['w'] = w
         json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     print(dict(n))

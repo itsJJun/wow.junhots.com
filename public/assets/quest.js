@@ -97,6 +97,16 @@
   }
   function doorOf(g) { return '<span class="hq-q">Door: ' + esc(g.ez || '') + ' <span class="hq-num">' + Math.round(g.ent[1]) + ', ' + Math.round(g.ent[2]) + '</span></span>'; }
   function whole(n) { return n.replace(/:.*/, '').replace(/^(Lower|Upper) (?=Blackrock)/, ''); }   // ("Stratholme: Undead" = Stratholme)
+  // the parts of its dungeon a quest needs, in the order of its steps ("Stratholme: Living and Undead": The Medallion of Faith). Its own part stays when nothing says otherwise
+  function partsOf(q) {
+    var l = [], own = whole(q.dn.n), add = function (n) { if (whole(n) === own && l.indexOf(n) < 0) l.push(n); };
+    [q.s].concat(q.o, [q.t]).forEach(function (w) { if (!w) return; if (w.dg) add(w.dg.n); else if (w.in || w.c !== undefined && inDun(w)) add(q.dn.n); });
+    if (l.indexOf(q.dn.n) > 0) { l.splice(l.indexOf(q.dn.n), 1); l.unshift(q.dn.n); }
+    return l.length ? l : [q.dn.n];
+  }
+  function and(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; }
+  function partNames(l) { return l.length < 2 ? l[0] : /Blackrock Spire$/.test(l[0]) ? and(l.map(function (n) { return n.split(' ')[0]; })) + ' Blackrock Spire' : l[0].split(': ')[0] + ': ' + and(l.map(function (n) { return n.split(': ')[1]; })); }
+  function dslug(n) { return n === Q.dn.n ? Q.dn.s : n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-'); }
   function buildSteps() {
     var q = Q, st = [], dn = q.dn, s = q.s, t = q.t;
     var same = t && s && t.id && t.id === s.id && t.k === s.k;
@@ -145,18 +155,18 @@
     var q = Q;
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
-    var dn = q.dn, tags = [];
+    var dn = q.dn, tags = [], DPARTS = dn ? partsOf(q) : null;
     var meLv = window.WSLV ? WSLV.me() : 0, rl = q.fr ? q.fr[0] : q.rl > 1 || q.lv < 6 ? q.rl : 0, why = q.fr ? esc(q.fr[3]) + ', a quest before this one, needs level ' + rl : '';
     // (a quest whose own level says less than what you need for it: "Level 1 · needs 12", "Level -1 · needs 20"; the Quests list says "from 12" too)
     if (rl && q.lv < rl) tags.push('<span' + (meLv && rl > meLv ? ' class="qc-red"' : '') + (why || meLv && rl > meLv ? ' title="' + (why || 'Above your level (' + meLv + ')') + '"' : '') + '>From level\u00a0' + rl + '</span>');
     else tags.push(lvs(q.lv, 'Level ' + q.lv) + (rl ? ' <i>· ' + (meLv && rl > meLv ? '<span class="qc-red" title="' + (why || 'Above your level (' + meLv + ')') + '">needs ' + rl + '</span>' : why ? '<span title="' + why + '">needs ' + rl + '</span>' : 'needs ' + rl) + '</i>' : ''));
-    if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>');
+    if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dslug(DPARTS[0])) + '">' + esc(partNames(DPARTS)) + '</a>');
     else if (q.ty) tags.push('<span class="hq-ttag">' + esc(q.ty) + '</span>');
     tags.push(q.f ? FAC[q.f] + ' only' : 'Horde and Alliance');
     if (q.c) tags.push(esc(q.c.join(', ')) + ' only');
     if (q.e && !dn) tags.push('<span class="hq-elite">Group quest</span>');
     var h = '<div class="hq">' +
-      '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + '</div>' +
+      '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dslug(DPARTS[0])) + '">' + esc(partNames(DPARTS)) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + '</div>' +
       '<header class="ws-ph hq-head hq-one"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + tags.map(function (t) { return t.length < 60 || t.charAt(0) === '<' ? '<span class="hq-t1">' + t + '</span>' : t; }).join(' <i>·</i> ') + '</p></div>' +
       '<span class="hq-acts"><button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button>' + findBox() + '</span></header>' +
@@ -182,7 +192,7 @@
     if (bgs.length) zones = [bgs.length > 1 ? bgs.length + ' battlegrounds' : bgs[0]].concat(zones.length > 2 ? [zones.length + ' zones'] : zones);   // (a mark is won in a battleground, handed in elsewhere)
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
-      ans = !obs.length ? 'Inside ' + q.dn.n : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
+      ans = !obs.length ? 'Inside ' + partNames(partsOf(q)) : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
     } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? 'Just a talk' : 'Not much known yet';
     else if (q.o[0].k === 't') { var en = st[st.length - 1].w; ans = st[0].same || !en ? 'One task, then come back' : 'One task, then on to ' + esc(st[st.length - 1].zone && st[st.length - 1].zone !== st[0].zone ? st[st.length - 1].zone : en.n || 'someone we don’t know yet'); }
     else if (home.w && home.w.n && obs.every(function (x) { return x.o.k === 'i' && (x.o.it === 1 || x.o.it === 2 || x.o.bu || x.o.mk) && !x.zone && !x.ins; }))   // ("All in Ironforge": the axes are made or bought elsewhere)
@@ -258,8 +268,8 @@
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
       else if (o.k === 'i' && srcs.length && srcs.some(function (s) { return s.o && s.n === o.n; })) {   // (it lies there itself: "Red Power Crystal from Red Power Crystal")
-        var up = 'pick ' + (o.c > 1 ? 'them' : 'it') + ' up', rest = srcs.filter(function (s) { return s.n !== o.n; });
-        sub = !rest.length ? up : srcs[0].n === o.n ? up + ', or from ' + rest.map(who).join(', ') : 'from ' + rest.map(who).join(', ') + ', or ' + up;
+        var up = 'Pick ' + (o.c > 1 ? 'them' : 'it') + ' up', rest = srcs.filter(function (s) { return s.n !== o.n; });
+        sub = !rest.length ? up : srcs[0].n === o.n ? up + ', or from ' + rest.map(who).join(', ') : 'from ' + rest.map(who).join(', ') + ', or ' + up.replace('P', 'p');
       }
       else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : srcs.every(function (s) { return s.g; }) ? 'given by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' ' + hv('and ' + (o.src.length - 3) + ' more', '<span class="hq-cl">' + o.src.slice(3, 23).map(function (s) { return esc(s.n) + (s.lv ? ' <small>' + esc(s.lv) + '</small>' : ''); }).join(', ') + (o.src.length > 23 ? ' and ' + (o.src.length - 23) + ' more' : '') + '</span>', 'hq-mo') : o.vn > srcs.length ? ' and <a href="/item/' + o.id + '">other vendors</a>' : '');
       else if (o.k === 'i' && o.how) sub = esc(o.how);

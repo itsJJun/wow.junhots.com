@@ -775,8 +775,9 @@
     else out += '<div class="hd-ctot"><span>' + (known || P === null ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '<span class="ws-load">…</span>' : coin(total)) + '</b></div>';
     var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, at = r.it && P && !r.ibop ? sellAt(P, r.it[0]) : null, sell = at && at.c, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
-    if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
-    else if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
+    // (nobody makes it to sell: no vendor price and no loss, designer 24 Dec)
+    if (r.ibop) return out + '<p class="hd-none">Binds when picked up, so you make it for yourself.</p></div>';
+    if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
     if (back) out += '<div class="hd-ctot"><span>Auction house' + made + ' <i title="The auction house keeps 5% of the sale">after the 5% cut</i></span><b>' + coin(back) + '</b></div>' +
       (sell < at.now ? '<p class="hd-none">Counted at its usual price, ' + coin(sell) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
     if (ven) out += '<div class="hd-ctot"><span>A vendor pays' + made + '</span><b>' + coin(ven) + '</b></div>';

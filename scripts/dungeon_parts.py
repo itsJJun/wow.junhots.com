@@ -9,8 +9,9 @@
 import collections, glob, gzip, json, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, 'scripts/data/dungeon-parts.json')
-# nobody's spot says it: she stands there once Baron Rivendare is dead; the two smiths come when you take the plans they guard (176325, 176327); he comes in the Beast's room
-HAND = {16031: 'Stratholme: Undead', 11120: 'Stratholme: Living', 11121: 'Stratholme: Undead', 16073: 'Upper Blackrock Spire'}
+# placed by hand, because no spot of Classic's says it: look at them again when the game tells more. They stand under "hand" in the file as well, with the reason
+HAND = {16031: ('Stratholme: Undead', 'Ysida Harmon: stands there once Baron Rivendare is dead'), 11120: ('Stratholme: Living', 'Crimson Hammersmith: comes when you take the plans he guards (176325)'),
+        11121: ('Stratholme: Undead', 'Black Guard Swordsmith: comes when you take the plans he guards (176327)'), 16073: ('Upper Blackrock Spire', "Spirit of Lord Valthalak: you call him in the Beast's room")}
 
 
 def part(m, x, y, z):
@@ -61,11 +62,12 @@ def main(src):
             p = part(m, x, y, z)
             for e in ([i] if i else more[g]) if p else []: n[int(e)][p] += 1
         out[k] = {str(i): dict(n[i].most_common()) for i in sorted(n)}
-    for i, p in HAND.items(): out['n'][str(i)] = {p: 1}
+    for i, (p, why) in HAND.items(): out['n'][str(i)] = {p: 1}
+    out['hand'] = {str(i): why for i, (p, why) in HAND.items()}
     wing = json.loads(re.search(r'var WING = (\{.*?\})', open(os.path.join(REPO, 'public/assets/db.js'), encoding='utf-8').read()).group(1))
     off = [(i, p) for p, l in wing.items() for i in l if p.split(':')[0] in ('Stratholme', 'Dire Maul', 'Scarlet Monastery') + ('Lower Blackrock Spire', 'Upper Blackrock Spire') and set(out['n'].get(str(i), {p: 1})) != {p}]
     if off: sys.exit('bosses in another part than on the Dungeons page: %s' % off)
-    open(OUT, 'w', encoding='utf-8').write('{\n' + ',\n'.join('"%s": {\n%s\n}' % (k, ',\n'.join('"%s": %s' % (i, json.dumps(v)) for i, v in out[k].items())) for k in 'no') + '\n}\n')
+    open(OUT, 'w', encoding='utf-8').write('{\n' + ',\n'.join('"%s": {\n%s\n}' % (k, ',\n'.join('"%s": %s' % (i, json.dumps(v)) for i, v in out[k].items())) for k in ('hand', 'n', 'o')) + '\n}\n')
     print(len(out['n']), 'monsters and people,', len(out['o']), 'things')
 
 

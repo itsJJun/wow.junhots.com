@@ -95,6 +95,7 @@ def by_level(T, sp):
             if not m: return None
             if not rows or rows[-1][1] != m.group(1):
                 short = re.sub(r'(\d+) increase to', r'\1 to', m.group(1).replace('increased ', '')); short = re.sub(r'(?<![\w+])(\d+)(?= (?!sec))', r'+\1', short)
+                short = re.sub(r',? and (?=\+)', ', ', short).replace(' to all ', ' all ')   # (one line on a phone: "+211 Armor, +9 all stats, +12 all resistances", designer 24 Dec)
                 rows.append([lv, m.group(1), short])
     finally: T.desc[sp] = was
     a, b = tt[0].split(' Requires a Campfire', 1) if ' Requires a Campfire' in tt[0] else (tt[0], None)

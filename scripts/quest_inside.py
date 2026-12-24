@@ -54,6 +54,8 @@ def main(write):
         for s in o.get('src') or []:
             for a, c in parts(s.get('o'), s.get('id')).items(): n[a] = n.get(a, 0) + c * (s.get('p') or 100)
         return n or parts(1, NAME.get(o['n']))
+    # dungeon quests whose step has no spot in our data: Blizzard's own list files each under its dungeon (type Dungeon, 80411 by its text), and they said "Outside the dungeon" (The Twin Bears: "inside Blackmaw Hold")
+    INNER = {92066, 92343, 92344, 93404, 95775, 95787, 96776, 95789, 95790, 95925, 95928, 97049, 4735, 96332, 96337, 96381, 2278, 2200, 3447, 3373, 3528, 5722, 96800, 80411, 79963}
     HERE = set(AREA.values()) | set(part.values()) | set(door)
     bad, dirty = [], set()
     for f, d in D.items():
@@ -63,6 +65,7 @@ def main(write):
             I = [inside(o) for o in r.get('o') or []]; own = r['dn']['n'] if r.get('dn') else None
             for k, o in enumerate(r.get('o') or []):
                 names, dg = I[k], None
+                if r['id'] in INNER and own and not names and not o.get('sp') and not any(o.get(x) for x in ('it', 'gv', 'bu', 'mk')): names = [own]
                 best = {}   # the part of each dungeon in parts: [first, others]
                 for a in {group(x) for x in P[k]}:
                     l = sorted((x for x in P[k] if group(x) == a), key=lambda x: -P[k][x]); l = [x for x in l if P[k][x] * 3 >= P[k][l[0]]]
@@ -89,6 +92,7 @@ def main(write):
                 if not w: continue
                 if str(w.get('z')).isdigit() and int(w['z']) in AREA: bad.append(r['n'] + ': ' + w['z']); w['z'] = AREA[int(w['z'])]; w['in'] = 1   # ("10022" is Dire Maul: North)
                 here = max(parts(w.get('k') == 'o', w.get('id') or NAME.get(w.get('n'))) or [None], key=lambda a: a or '')
+                if not w.get('z') and not w.get('um') and str(w.get('id')) in who and not w.get('in'): bad.append(r['n'] + ': ' + w['n']); w['in'] = 1; w['z'] = ''   # (Aeonas: no place at all)
                 if w.get('in') and here and w.get('z') != here: bad.append(r['n'] + ': ' + w['n'] + ' in ' + str(w.get('z'))); w['z'] = here
                 if w.get('in') and not here and str(w.get('id')) in who and w.get('z') != who[str(w['id'])]: bad.append(r['n'] + ': ' + w['n'] + ' in ' + str(w.get('z'))); w['z'] = who[str(w['id'])]
                 if w.get('z') in ALIAS: bad.append(r['n'] + ': ' + w['z']); w['z'] = ALIAS[w['z']]   # (one name for a dungeon on the whole site)

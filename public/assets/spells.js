@@ -98,11 +98,12 @@
   // no trainer sells it (23 Dec, scripts/spell_source.py): the row says talent, quest or book, the open spell links it
   var FROM = { t: ['Talent', 'You get it with a talent point, no trainer sells it'], q: ['Quest', 'A quest teaches it, no trainer sells it. Open the spell for the quest'], b: ['Book', 'A book teaches it, no trainer sells it. Open the spell for the book'] };
   function from(x) {
-    var w = FROM[((D.w || {})[x[0]] || [])[0]] || ['Unknown', 'No trainer price in our data yet, and no quest or book we know of teaches it'];
+    var w = FROM[((D.w || {})[x[0]] || [])[0]] || ['Unknown', 'We have not found where to learn this yet'];
     return '<span class="cs-free" title="' + w[1] + '">' + w[0] + '</span>';
   }
   function fromLine(x) {
     var w = (D.w || {})[x[0]], h = ''; if (!w || x[2] != null) return '';
+    if (w[0] === '?') h = 'We have not found where to learn this yet.';
     if (w[0] === 't') h = 'A talent. <a href="/talent-planner/">Talent planner</a>';
     if (w[0] === 'b') h = 'The book <a href="/item/' + w[1] + '/' + w[3] + '">' + esc(w[2]) + '</a>';
     if (w[0] === 'q') {   // one side's quests once yours is known; of several with one name (one per race) the list of them

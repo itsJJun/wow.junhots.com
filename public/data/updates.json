@@ -2,6 +2,12 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Dungeon quests: inside is inside, and one count everywhere",
+    "text": "25 dungeon quests, such as The Twin Bears in Blackmaw Hold, said \"Outside the dungeon\" because our data has no spot for their step. They say where it is now, with the door. The Dungeons page and a quest's own page name the same number: 15 carvings for Twisted Evils, 10 samples for The Flesh Does Not Lie, 8 Ironhide Ravasaurs for Panic at the Digsite."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Quests in Stratholme, Dire Maul, Blackrock Spire and Scarlet Monastery name the right part and door",
     "text": "Proof of Life sent you to the main gate of Stratholme, but Ysida Harmon stands behind the other one. Every person, monster and thing of a quest in these four dungeons now says which part it is in, and the door shown is the one to take. Where a quest needs both gates of Stratholme, such as The Medallion of Faith, each step says its own. Item pages do the same for 146 ordinary monsters."
   },
@@ -20,8 +26,8 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
-    "title": "Class spells: only what you can learn, and where",
-    "text": "Five talents, such as Bane of Havoc and Mana Tide Totem, stood there as free at level 1; they show the level their talent needs now. Ten spells nobody can learn are gone, such as Aspect of the Viper and Shadowfiend: they are only in the game's files, and the Hunter guide told you to use one. Thirteen spells name the quest that teaches them, such as Cat Form, Summon Imp and Teleport: Moonglade.",
+    "title": "Class spells: where you learn each one",
+    "text": "Five talents, such as Bane of Havoc and Mana Tide Totem, stood there as free at level 1; they show the level their talent needs now. Ten spells, such as Aspect of the Viper and Shadowfiend, stood there as free too, but we have not found where to learn them yet, and the page says so. The Hunter guide no longer tells you to use one. Thirteen spells name the quest that teaches them, such as Cat Form, Summon Imp and Teleport: Moonglade.",
     "link": "/class-spells/?c=hunter",
     "linkText": "Open Class spells"
   },
