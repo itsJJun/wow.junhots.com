@@ -148,6 +148,7 @@ local function info(x) local id = tonumber(x) or tonumber(tostring(x):match("ite
   if not d then return nil end
   return d[1], link(id), d[2], d[3], math.min(d[3], 60), "Item", "Item", d[6], d[4] == 4 and "INVTYPE_FEET" or d[4] == 2 and "INVTYPE_2HWEAPON" or "", 134400, d[7], d[4], d[5], 0, 0 end
 G.C_Item.GetItemInfo = info; if G.C_Item.IsItemDataCachedByID == nil then G.C_Item.IsItemDataCachedByID = function() return true end end
+G.C_Item.GetItemNameByID = function(id) local d = IT[id]; return d and d[1] or nil end
 G.C_Item.GetItemInfoInstant = function(x) local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)")); local d = IT[id]; if d then return id, "Item", "Item", "", 134400, d[4], d[5] end return id end
 G.C_Item.GetItemCount = function(id) local n = 0; for i = 1, 16 do local b = BAG[i]; if b and b[1] == id then n = n + b[2] end end return n end
 G.C_Container.GetContainerNumSlots = function(b) return b >= 0 and b <= 4 and 16 or 0 end
@@ -184,6 +185,18 @@ G.GetInboxHeaderInfo = function(i) if AT.mail then return nil, nil, "Horde Aucti
 G.IsInGroup = function() return AT.group and true or false end; G.GetNumGroupMembers = function() return AT.group and 5 or 0 end; G.GetNumSubgroupMembers = function() return AT.group and 4 or 0 end
 G.IsInInstance = function() if AT.inst then return true, "party" end return false, "none" end
 G.UnitAffectingCombat = function() return AT.fight and true or false end
+-- your health, of 1 (AT.low = little left). In a fight the game hides it: an addon may only hand it a curve and give what comes back to SetAlpha
+-- (jj Guide 0.3.168's healing item at 35%)
+G.C_CurveUtil = G.C_CurveUtil or {}
+G.C_CurveUtil.CreateCurve = function()
+  local p = {}
+  return { SetType = function() end, ClearPoints = function() p = {} end, AddPoint = function(_, x, y) p[#p + 1] = { x, y }; table.sort(p, function(a, b) return a[1] < b[1] end) end,
+    Evaluate = function(_, x) local a = p[1]; for _, b in ipairs(p) do if x <= b[1] then if b[1] == a[1] then return b[2] end; return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1]) end; a = b end; return a and a[2] or 0 end }
+end
+G.UnitHealthPercent = function(u, _, curve) local h = u == "player" and AT.low or 1; return curve and curve:Evaluate(h) or h end
+G.UnitHealthMax = function() return AT.most or 520 end; G.UnitHealth = function(u) return math.floor((u == "player" and AT.low or 1) * G.UnitHealthMax(u)) end
+IT[858] = { "Lesser Healing Potion", 1, 13, 0, 1, 5, 25 }
+GAME.Low = function(on) AT.low = on and 0.3 or nil; BAG[16] = on and { 858, 3 } or nil end   -- (a potion that helps, too)
 local MATE = { party1 = { "Grumlok", "WARRIOR", "Orc" }, party2 = { "Tahuna", "SHAMAN", "Tauren" }, party3 = { "Velsha", "PRIEST", "Troll" }, party4 = { "Mordrin", "ROGUE", "Undead" } }
 do local ue, un, uc, ur, ug, up, uf = G.UnitExists, G.UnitName, G.UnitClass, G.UnitRace, G.UnitGUID, G.UnitIsPlayer, G.UnitFactionGroup
   G.UnitExists = function(u) if MATE[u] then return AT.group and true or false end return ue(u) end

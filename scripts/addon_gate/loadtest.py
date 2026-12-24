@@ -431,6 +431,16 @@ for n, a in pairs(NUMBERS) do
     if f then return f(self, ...) end
   end
 end
+-- how often a picture may repeat: the game refuses a number too large ("TexCoord out of range": jj Map 0.2.88 zoomed in far laid its
+-- 8 px strokes over the whole continent, Jun's save 24 Dec). Its limit stands nowhere; ours is a 4K screen full of such strokes (480) and some.
+local REPEATS = 600
+function M:SetTexCoord(...)
+  numbers("SetTexCoord", 1, 8, ...)
+  for i = 1, math.min(8, select("#", ...)) do
+    local v = tonumber((select(i, ...)))
+    if v and not (v >= -REPEATS and v <= REPEATS) then error("Texture:SetTexCoord(): TexCoord out of range (" .. tostring(v) .. ")", 2) end
+  end
+end
 do
   local f = M.SetText
   function M:SetText(...)

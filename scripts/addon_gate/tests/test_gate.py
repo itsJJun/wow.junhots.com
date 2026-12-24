@@ -1194,6 +1194,10 @@ def stop_cases(root):
         ('tg_stop_wide_no_pin', 'ok', 'wide:-:0:nor the Guide\'s numbered pin is there'),
         ('tg_stop_wide_no_line', 'ok', 'wide:0:-:Travel draws nothing there'),
         ('tg_stop_wide_off_spot', 'ok', 'wide:60:0:nearest mark of JunhotsGuide is 60 px'),
+        # (24 Dec, jj Guide 0.3.167 at Kargath: the next step has no spot here, and the wide view was looked at after the first was done)
+        ('tg_stop_wide_last', 'ok', 'wide:0:0:'),
+        # (Jun's save 24 Dec, jj Map 0.2.88: zoomed in far, its strokes repeated too often for the game)
+        ('tg_stop_wide_deep', 'ok', 'wide:0:0:TexCoord out of range'),
         # (only without Travel: the pin must not need it)
         ('tg_stop_vendor_needs_travel', 'ok', 'vendor:pin:SetShown(JunhotsTravel ~= nil)'),
     ]
@@ -1214,10 +1218,17 @@ def stop_cases(root):
         wide = want.split(':', 3)[1:] if want and want.startswith('wide:') else None
         if wide:
             guide, tmap = STOP_VENDOR.replace('{then}', ''), tmap + STOP_WIDE
+            if name.endswith('_deep'):
+                tmap += ('local lines, z = wide:CreateTexture(), 100\nWorldMapFrame.ScrollContainer:HookScript("OnMouseWheel", function(_, d)\n'
+                         'z = z * (d > 0 and 1.5 or 1 / 1.5); pcall(function() lines:SetTexCoord(0, z, 0, z) end) end)\n')
             if wide[0] != '-':
                 guide += STOP_ON_WIDE.format(make=WIDE_PIN, off=wide[0])
             if wide[1] != '-':
                 travel += STOP_ON_WIDE.format(make=WIDE_LINE, off=wide[1])
+            if name.endswith('_last'):
+                guide = STOP_GUIDE.replace('{ q = 4021, wx = 200, wy = -4900 }', '{ q = 4021, wx = -14411, wy = 428 }') + STOP_ON_WIDE.format(
+                    make=WIDE_PIN, off=0).replace('CreateVector2D(-100, -4700)', 'CreateVector2D(Step().wx, Step().wy)')
+                travel = travel.replace('CreateVector2D(-100, -4700)', 'CreateVector2D(goal.x, goal.y)')
         make(sd, 'JunhotsGuide', {'Core.lua': guide})
         make(sd, 'JunhotsTravel', {'Core.lua': travel})
         make(sd, 'JunhotsMap', {'Core.lua': tmap})
@@ -1309,6 +1320,8 @@ def busy_cases(root):
                          + 'f:RegisterEvent("TRADE_SKILL_CLOSE"); f:SetScript("OnEvent", f.Hide)').replace('SetSize(200, 100)', 'SetSize(44, 48)'))
     big = lambda x: ('JunhotsKit = { size = 1, SetSize = function(v) JunhotsKit.size = v end }\n' + trainer(0).replace(
         '"TOPLEFT", ClassTrainerFrame, "TOPRIGHT", 0', f'"TOPRIGHT", ClassTrainerFrame, "TOPRIGHT", {x} / JunhotsKit.size').replace('f:SetPoint', 'f:SetScale(JunhotsKit.size); f:SetPoint', 1))
+    opens = lambda w, h: (f'SLASH_JUNHOTSBMA1 = "/bma"\nSlashCmdList.JUNHOTSBMA = function(m) if m ~= "settings" then return end\n'
+                          f'local f = CreateFrame("Frame", "JunhotsBmAWin", UIParent); f:SetSize({w}, {h}); f:SetClampedToScreen(true); f:SetPoint("CENTER")\n' + words('Hello') + 'end\n')
     over = 'over ClassTrainerFrame JunhotsBmAWin'
     sys.path.insert(0, os.path.dirname(HERE))
     from busy import judge as BJ
@@ -1335,7 +1348,20 @@ def busy_cases(root):
         ('bm_cut_ok', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('Short words', 't:SetWordWrap(false); t:SetWidth(90)')), '', '', None),
         ('bm_twice', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('Kolkar Leaders')),
          at('JunhotsBmB', 'PLAYER_LOGIN', free.replace('160', '370') + words('Kolkar Leaders')), '', '[twice JunhotsBmA JunhotsBmB]'),
+        # a window higher than a small screen, opened by its chat command (24 Dec: jj Travel's and jj Guide's settings); or only
+        # in German; or only at 130%
+        ('bm_tall', opens(400, 690), '', '', '[big JunhotsBmAWin]'),
+        ('bm_tall_known', opens(400, 690), '', 'big JunhotsBmAWin | JunhotsBmA | ?\n', None),
+        ('bm_tall_words', opens(400, '(GetLocale() == "deDE" and 690 or 300)'), '', '', '[big JunhotsBmAWin]'),
+        ('bm_tall_fits', opens(400, 640), '', '', None),
+        ('bm_tall_130', 'JunhotsKit = { size = 1, SetSize = function(v) JunhotsKit.size = v end }\n' + opens(400, 560).replace('f:SetPoint', 'f:SetScale(JunhotsKit.size); f:SetPoint'),
+         '', '', '1080p at 115% with windows at 130%: opened (520 x 728, 60 off the screen)'),
         ('bm_error', 'local e = CreateFrame("Frame"); e:RegisterEvent("MAIL_SHOW"); e:SetScript("OnEvent", function() if GetNumGuildMembersNo.x then end end)\n', '', '', 'busy moments: LUA MAIL_SHOW JunhotsBmA'),
+        # what the game paints only at 35% health or less (24 Dec, jj Guide 0.3.168: a curve turns the hidden health into its alpha)
+        ('bm_low_health', at('JunhotsBmA', 'PLAYER_REGEN_DISABLED', 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90); f:SetAlpha(0)\n' + words('Drink')
+                             + 'local c = C_CurveUtil.CreateCurve(); c:AddPoint(0, 1); c:AddPoint(0.35, 1); c:AddPoint(0.351, 0); c:AddPoint(1, 0)\n'
+                             'f:RegisterEvent("UNIT_HEALTH"); f:SetScript("OnEvent", function() f:SetAlpha(UnitHealthPercent("player", true, c)) end)').replace('SetSize(200, 100)', 'SetSize(100, 60)'),
+         '', '', '[off JunhotsBmAWin]; 1080p/1440p: 6b2 low health in the fight ('),
         # the mouse on everything at each moment (24 Dec): an error in a tip that only the open mailbox shows
         ('bm_hover', at('JunhotsBmA', 'MAIL_SHOW', 'f:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 6, 0)\n' + words('Hello') + 'f:SetScript("OnEnter", function() local a = true; GameTooltip:SetText("Hi", 1, 1, 1, a) end)\n'
                         + 'f:RegisterEvent("MAIL_CLOSED"); f:SetScript("OnEvent", f.Hide)').replace('SetSize(200, 100)', 'SetSize(100, 60)'),

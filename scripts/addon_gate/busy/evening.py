@@ -78,4 +78,5 @@ def run(s, play, look, walk):
     for e in ('GROUP_ROSTER_UPDATE', 'GROUP_JOINED', 'ZONE_CHANGED_NEW_AREA'): F(e)
     F('PLAYER_ENTERING_WORLD', False, False); play(5); look('8 dungeon')
     do('GAME.AT.fight = true; G.TargetFrame.__shown = true; G.PlayerCastingBarFrame.__shown = true'); near(boss, npc); F('PLAYER_REGEN_DISABLED'); F('ENCOUNTER_START', 1, boss, 1, 5); play(4); look('8b boss fight')
+    do('GAME.Low(true)'); F('BAG_UPDATE_DELAYED'); F('UNIT_HEALTH', 'player'); play(1); look('8b2 low health in the fight'); do('GAME.Low(false)'); F('BAG_UPDATE_DELAYED'); F('UNIT_HEALTH', 'player'); play(1)
     F('ENCOUNTER_END', 1, boss, 1, 5, 1); do('GAME.AT.fight = nil; GAME.npc = nil; G.TargetFrame.__shown = false; G.PlayerCastingBarFrame.__shown = false'); F('PLAYER_REGEN_ENABLED'); play(3); F('START_LOOT_ROLL', 1, 60000); play(1); look('8c after the fight')
