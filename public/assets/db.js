@@ -50,6 +50,8 @@
   var rurl = function (id, sl) { return '/recipe/' + id + '/' + (sl || ''); };
   // on two lines the count stays right behind the last word, and no line starts with "-" ("Formula: Enchant Bracer -" / "Greater Intellect")
   function dash(n) { return esc(n).replace(/ - /g, '\u00a0- '); }
+  // a title too long for one line breaks after its dash, never inside "2H Weapon" (24 Dec, designer: "Formula: Enchant 2H Weapon -" / "Mighty Spell Power")
+  function title(n) { var p = dash(n).split('\u00a0- '); return p.length < 2 ? p[0] : p.map(function (s, i) { return '<span class="hd-tw">' + s + (i < p.length - 1 ? '\u00a0-' : '') + '</span>'; }).join(' '); }
   function nameOf(n, extra) { return '<span>' + dash(n) + (/<em>/.test(extra || '') ? extra.replace(/^ /, '\u00a0') : '') + '</span>' + (/<em>/.test(extra || '') ? '' : extra || ''); }
   function ilink(c, extra) {   // c = [id, name, quality, icon]
     // (an item the game files don't name, e.g. "Item 23567" in Crystal Infused Bandage, has no page: no link to a 404, 12 Dec sweep)
@@ -660,7 +662,7 @@
     var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price. The verdict on it is the first card at the right on every page: designer 22 Dec)
     var h = '<div class="hq hd">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
-      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + dash(x.n) + '</h1>' +
+      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + title(x.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + iurl(x.id, x.sl)) + findBox() + '</span></header>' +
       '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + byLevel(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
       (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : x.nr || x.pr ? 'We don\'t know who sells it yet. It needs ' + asks(x) + '.'
@@ -877,7 +879,7 @@
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
     var h = '<div class="hq hd hd-rec"' + (ART[r.p] ? ' style="--art:url(/assets/prof-art/' + r.p + '.webp)"' : '') + '>' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '</div>' +
-      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + q + '">' + ic(made ? made[3] : r.ic, 'hd-cimg') + '</span><div><h1>' + dash(r.n) + '</h1>' +
+      '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + q + '">' + ic(made ? made[3] : r.ic, 'hd-cimg') + '</span><div><h1>' + title(r.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + rurl(r.id, r.sl)) + findBox() + '</span></header>' + learnLine(r) +
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +

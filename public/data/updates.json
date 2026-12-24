@@ -2,6 +2,12 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Profession leveling finds cheaper routes",
+    "text": "The plan could stop at a good route and miss a better one: Leatherworking on one auction house is 24g 41s now, it said 34g 30s. The other way round, Engineering counted parts it makes for skill points as free when no later step used them, so it looked up to 2g 75s cheaper than it was. Both are fixed for all professions."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "Trade hub recipes cost Merchant's Favor",
     "text": "318 recipes and schematics said a price in gold, but the sellers at Three Corners and outside the Crossroads take Merchant's Favor. Item and recipe pages now show how much, and the standing you need: 240 and Honored for Enchant 2H Weapon - Mighty Spell Power. Profession leveling no longer counts them as gold in its plan: they join it once you know them."
   },

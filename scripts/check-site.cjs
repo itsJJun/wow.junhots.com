@@ -2531,6 +2531,18 @@ print(json.dumps([
       // 6 Dec on the build machine: 5.5 s before, 1.3 s after; 3.5 s leaves room for a slow runner and still catches the old cost
       all < 3500 ? ok('profspeed', '/' + p, `every profession's route with patterns in ${all} ms (${per.join(', ')})`)
         : fail('profspeed', '/' + p, `route math took ${all} ms, over 3.5 s (${per.join(', ')}): something made the planner slow again`);
+      // (24 Dec) what a route makes for points and counts as free, it uses; and no plan gets cheaper by leaving out a pattern it buys
+      const bad = [], cost = b => b.pl.res.total + b.pl.unlocks.reduce((c, u) => c + u.cost, 0);
+      for (const seed of [3571, 611, 2887]) for (const prof of ['engineering', 'leatherworking', 'alchemy']) {
+        const pr = id => { const c = id * seed % 5000 + 100; return { c, src: 'ah', cv: Object.assign([[c * 0.6, 20], [c, 300], [c * 1.5, Infinity]], { mid: c }) }; };
+        const run = ban => ENGINE.best(DATA, prof, { price: pr, sell: true, de: false, deFactor: 1, patterns: true, profit: false, perCraft: 20, ownedRods: new Set(), known: new Set(), banned: new Set(ban), deFull: new Set() }, 1, 300);
+        const b = run([]), made = {}, used = {}; let waste = 0;
+        for (const st of b.pl.res.steps) if (!st.none) { if (st.free) made[st.x.bolt] = (made[st.x.bolt] || 0) + (st.x.r.cnt || 1) / st.p * (st.part || 1); st.x.r.r.forEach(([id, n]) => { used[id] = (used[id] || 0) + n / st.p; }); }
+        for (const id in made) waste += Math.max(0, made[id] - (used[id] || 0) - 0.6) * b.m.unit(id).c;
+        if (waste > cost(b) * 0.005) bad.push(`${prof}: ${(waste / 1e4).toFixed(2)}g of parts count as free, but no step uses them`);
+        for (const u of b.pl.unlocks.filter(u => !u.rod && u.rec.src === 'recipe').sort((a, c) => c.cost - a.cost).slice(0, 4)) { const z = cost(run([u.rec.id])); if (z < cost(b) * 0.988) bad.push(`${prof}: ${((1 - z / cost(b)) * 100).toFixed(1)}% cheaper without ${u.rec.n}`); }
+      }
+      bad.length ? fail('profspeed', '/' + p, 'the plan misses a cheaper one: ' + bad.slice(0, 5).join('; ')) : ok('profspeed', '/' + p, 'nine plans use all they make, and none is cheaper with a pattern less');
     }
   }
 
