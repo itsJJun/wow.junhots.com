@@ -1589,7 +1589,7 @@ const ENGINE = (function () {
     }
     // Parts a route makes for points ("free": it uses them later) only count as free as far as it really uses them. Two sets of steps can
     // take turns here, each making what only the other one uses (24 Dec: Engineering made 72 Heavy Blasting Powder for nobody, and the
-    // route looked 3g 97s cheaper than it is): then what counts as free only goes down, until the route uses all it makes.
+    // route looked 2g 60s cheaper than it is): then what counts as free only goes down, until the route uses all it makes.
     function solve1(from, to, unlocked) {
       const none = simulate(from, to, unlocked, {}); none.credits = {};
       let credits = {}, res = none, need = boltNeeds(res.steps), ok = false;
