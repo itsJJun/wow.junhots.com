@@ -1,28 +1,36 @@
-"""Which enchants people really wear on WoW: Forever, counted from Blizzard's own character pages (24 Dec).
+"""What people really wear on WoW: Forever, counted from Blizzard's own character pages: enchants, items per slot, talents (24 Dec).
 
 Blizzard's API (the price job's key, namespace profile-forever-<region>): /data/wow/guild/<slug>/roster lists a guild's members with class
-and level, /profile/wow/character/<slug> says when somebody last logged out, .../equipment what is worn, with the enchant on it.
-Guild names to start from: WoWCensus.io's list of the largest guilds (guilds.md), read once per run.
+and level, /profile/wow/character/<slug> says when somebody last logged out, .../equipment what is worn, with the enchant on it,
+.../specializations the talents, .../statistics the final stats.
+
+Who is looked at (board, 24 Dec): players of the largest guilds are further along than most, so half of the sample comes from guilds of under
+SMALL members. The largest are WoWCensus.io's list (guilds.md, read once per run). There is no list of the small ones: guild names are tried
+from words of the game (zones, spells, items: people name guilds after them). Every class and level band gets the same number of players
+(PER_CELL, half and half), and "n of 100 players" weighs them by how many of each the rosters hold and how many of those still play.
 
 Rules (board, 24 Dec):
 - The price job comes first: at most CALLS calls a run, PER_S a second (Blizzard allows 36,000 an hour for all of our jobs together), never at
-  its minutes, and the first "too many" (429) ends the run.
-- No character name is ever written: not to a file, not to the log. Only counts leave this script. (Blizzard's terms: nothing about a character
-  is kept longer than 30 days. Here it is gone when the run ends, and a weekly run counts afresh.)
-- Only who logged out within DAYS days counts.
+  its minutes (QUIET: the run waits them out), and the first "too many" (429) ends the run.
+- No character or guild name is ever written: not to a file, not to the log. Only counts leave this script. (Blizzard's terms: nothing about
+  a character is kept longer than 30 days. Here it is gone when the run ends, and a weekly run counts afresh.)
+- Only who logged out within DAYS days counts. A share is shown from 50 players on (the pages do that, "seen" says how many).
 
+  python3 scripts/worn_enchants.py --out out       count: out/worn.json (enchants per class and band), out/worn-gear.json (per class,
+                                                   talent tree and band: items, stats, sets), out/worn-talents.json (per class and level)
   python3 scripts/worn_enchants.py --probe 500     what the answers hold: field names and counts, no values that could name somebody
 """
-import argparse, collections, json, os, random, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, collections, concurrent.futures, datetime, json, os, random, re, statistics, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blizzard_prices as B
 
 GUILDS = 'https://wowcensus.io/forever/guilds.md'
-PER_S, CALLS, DAYS = 8, 9000, 14
+PER_S, CALLS, DAYS, PER_CELL, SMALL, TRIES = 6, 21500, 14, 84, 300, 700
 BANDS = [(10, 19), (20, 29), (30, 39), (40, 49), (50, 59), (60, 60)]
 CLASS = {1: 'WARRIOR', 2: 'PALADIN', 3: 'HUNTER', 4: 'ROGUE', 5: 'PRIEST', 7: 'SHAMAN', 8: 'MAGE', 9: 'WARLOCK', 11: 'DRUID'}
-n_calls, t_last, why = 0, 0.0, collections.Counter()
+QUIET = (38, 48)
+n_calls, t_last, why, LOCK, ENDED = 0, 0.0, collections.Counter(), threading.Lock(), []
 
 
 class Stop(Exception): pass
@@ -31,18 +39,22 @@ class Stop(Exception): pass
 def call(tok, region, path):
     """one answer, or None (no such page). The first "too many" ends the run: the price job uses the same key"""
     global n_calls, t_last
-    if n_calls >= CALLS: raise Stop('all %d calls used' % CALLS)
-    time.sleep(max(0, t_last + 1 / PER_S - time.time())); t_last = time.time(); n_calls += 1
+    while QUIET[0] <= time.gmtime().tm_min < QUIET[1]: time.sleep(5)   # the price job's minutes
+    with LOCK:   # one queue for all threads: PER_S a second in all
+        if ENDED: raise Stop(ENDED[0])
+        if n_calls >= CALLS: ENDED.append('all %d calls used' % CALLS); raise Stop(ENDED[0])
+        wait = max(0, t_last + 1 / PER_S - time.time()); t_last = time.time() + wait; n_calls += 1
+    time.sleep(wait)
     url = 'https://%s.api.blizzard.com%s?namespace=profile-forever-%s&locale=en_US' % (region, urllib.parse.quote(path), region)
     try:
         return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok}), timeout=30))
     except urllib.error.HTTPError as e:
         why[e.code] += 1
-        if e.code == 429: raise Stop('Blizzard says too many calls')
+        if e.code == 429: ENDED.insert(0, 'Blizzard says too many calls'); raise Stop(ENDED[0])
         return None
     except Exception as e:
         why[type(e).__name__] += 1
-        if why[type(e).__name__] > 50: raise Stop('too many failed calls')
+        if why[type(e).__name__] > 50: ENDED.insert(0, 'too many failed calls'); raise Stop(ENDED[0])
         return None
 
 
@@ -102,8 +114,171 @@ def probe(tok, want):
     for (sl, i, t, src), c in ench.most_common(80): print(c, sl, i, t, '|', src)
 
 
+def words():
+    """one-word names from the game's own zones, spells and items, to try as guild names"""
+    root, out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public'), set()
+    def walk(o, d=0):
+        if isinstance(o, str):
+            for w in re.findall(r"\b[A-Z][a-z]{4,11}\b", o): out.add(w.lower())
+        elif isinstance(o, dict):
+            for v in o.values(): walk(v, d + 1)
+        elif isinstance(o, list):
+            for v in o: walk(v, d + 1)
+    for f in ('item/data/index.json', 'quest/data/index.json'): walk(json.load(open(os.path.join(root, f), encoding='utf-8')))
+    out = sorted(out); random.shuffle(out); return out
+
+
+def band(lv): return next((i for i, (a, b) in enumerate(BANDS) if a <= lv <= b), None)
+
+
+def rosters(tok, pool):
+    """{half: {(class, band): [(region, slug)]}}: half 0 = guilds of SMALL members and more, 1 = smaller ones"""
+    todo = guilds() + [(random.choice(('us', 'eu')), w) for w in words()[:TRIES]]
+    who, size, seen = ({}, {}), collections.Counter(), set()
+    for (region, g), r in zip(todo, pool.map(lambda x: call(tok, x[0], '/data/wow/guild/%s/roster' % x[1]), todo)):
+        if not r: size['no such guild'] += 1; continue
+        M = r.get('members') or []; h = len(M) < SMALL; size['small' if len(M) < 50 else 'middle' if h else 'large'] += 1
+        for m in M:
+            c = m.get('character') or {}; k, b, s = CLASS.get((c.get('playable_class') or {}).get('id')), band(c.get('level') or 0), c.get('slug')
+            if k and b is not None and s and (region, s) not in seen: seen.add((region, s)); who[h].setdefault((k, b), []).append((region, s))
+    print('guilds', dict(size), 'members of level 10 and up', [sum(map(len, w.values())) for w in who]); return who
+
+
+STATS = {'ap': 'attack_power', 'rap': 'ranged_attack_power', 'sp': 'spell_power', 'heal': 'spell_healing', 'hit': 'melee_hit.value', 'rhit': 'ranged_hit.value', 'shit': 'spell_hit.value',
+         'crit': 'melee_crit.value', 'rcrit': 'ranged_crit.value', 'scrit': 'spell_crit.value', 'haste': 'melee_haste.value', 'rhaste': 'ranged_haste.value', 'shaste': 'spell_haste.value',
+         'mhspeed': 'main_hand_speed', 'ohspeed': 'off_hand_speed', 'mhdps': 'main_hand_dps', 'health': 'health', 'armor': 'armor.effective', 'str': 'strength.effective', 'agi': 'agility.effective',
+         'sta': 'stamina.effective', 'int': 'intellect.effective', 'spi': 'spirit.effective'}
+
+
+class Count:
+    """one half's counts of enchants; a cell is (class, level band)"""
+    def __init__(self): self.n, self.old, self.ench = [collections.Counter() for _ in range(3)]
+
+
+class Gear:
+    """what both halves wear and pick: g = (class, talent tree, band), l = (class, level)"""
+    def __init__(self):
+        self.lock, D, C = threading.Lock(), collections.defaultdict, collections.Counter
+        self.n, self.item, self.set, self.stat, self.trees, self.lv = C(), D(C), D(C), D(lambda: D(list)), {}, D(lambda: {'n': 0, 'tree': C(), 'split': C(), 'build': C(), 'pt': [D(C) for _ in range(4)]})
+
+    def add(self, half, cell, level, side, eq, sp, st):
+        E, I, T, pts = set(), set(), {}, []
+        for it in eq.get('equipped_items') or []:
+            slot = re.sub(r'_\d$', '', (it.get('slot') or {}).get('type') or '')
+            if (it.get('item') or {}).get('id') and slot not in ('SHIRT', 'TABARD'): I.add((slot, it['item']['id']))
+            for x in it.get('enchantments') or []:
+                if (x.get('enchantment_slot') or {}).get('type') == 'TEMPORARY' or not x.get('enchantment_id'): continue
+                E.add(((x.get('source_item') or {}).get('name') or '', slot, x['enchantment_id']))
+        for g in (sp or {}).get('specialization_groups') or []:
+            if g.get('is_active'):
+                S = g.get('specializations') or []; pts = [s.get('spent_points') or 0 for s in S]; names = [s.get('specialization_name') or (s.get('specialization') or {}).get('name') for s in S]
+                for s in S:
+                    for x in s.get('talents') or []:
+                        nm = (x.get('talent') or {}).get('name') or ((x.get('spell_tooltip') or {}).get('spell') or {}).get('name')
+                        if nm: T[nm] = x.get('talent_rank') or 1
+        tree = pts.index(max(pts)) if sum(pts) else -1   # -1: no talents, or none in the answer
+        with self.lock:
+            half.n[cell] += 1
+            for e in E: half.ench[e + cell] += 1
+            if tree >= 0: self.trees.setdefault(cell[0], names)
+            g = (cell[0], tree, cell[1]); self.n[g + (side,)] += 1
+            for i in I: self.item[g][i + (side,)] += 1
+            if cell[1] == 5:
+                for s in eq.get('equipped_item_sets') or []:
+                    k = sum(1 for x in s.get('items') or [] if x.get('is_equipped'))
+                    if k > 1: self.set[g][((s.get('item_set') or {}).get('id'), (s.get('item_set') or {}).get('name'), k)] += 1
+            for k, path in STATS.items():
+                v = st
+                for f in path.split('.'): v = (v or {}).get(f)
+                if isinstance(v, (int, float)): self.stat[g][k].append(v)
+            for L in ((cell[0], level), (cell[0], '%d-%d' % BANDS[cell[1]])) if level < 60 else ((cell[0], 60),):
+                o = self.lv[L]; o['n'] += 1
+                if tree < 0: continue
+                o['tree'][tree] += 1; o['split']['/'.join(map(str, pts))] += 1; o['build'][' '.join('%s:%d' % x for x in sorted(T.items()))] += 1
+                for i, k in T.items(): o['pt'][0][i][k] += 1; o['pt'][tree + 1][i][k] += 1
+
+    def gear(self):
+        out = []
+        for g in sorted({x[:3] for x in self.n}):
+            if sum(self.n[g + (s,)] for s in ('HORDE', 'ALLIANCE')) < 5: continue   # four people are nobody's business
+            top = {}
+            by = collections.Counter()
+            for (slot, i, side), c in self.item[g].items(): by[(slot, i)] += c
+            for (slot, i), c in by.most_common():
+                if len(top.setdefault(slot, [])) < 15: top[slot].append([i, self.item[g][(slot, i, 'HORDE')], self.item[g][(slot, i, 'ALLIANCE')]])
+            sets = {}
+            for (i, nm, k), c in sorted(self.set[g].items(), key=str): sets.setdefault('%s|%s' % (i, nm), {})[k] = c
+            q = lambda v: [round(statistics.median(v), 2), round(statistics.quantiles(v, n=4)[2] if len(v) > 1 else v[0], 2)]
+            n = [self.n[g + ('HORDE',)], self.n[g + ('ALLIANCE',)]]
+            out.append({'class': g[0], 'tree': g[1], 'treeName': self.trees.get(g[0], [None] * 3)[g[1]] if g[1] >= 0 else None, 'band': '%d-%d' % BANDS[g[2]] if g[2] < 5 else '60', 'players': sum(n), 'few': sum(n) < 20,
+                        'horde': n[0], 'alliance': n[1], 'items': top, 'stats': {k: q(v) for k, v in self.stat[g].items() if v}, **({'sets': sets} if sets else {})})
+        return out
+
+    def talents(self):
+        pt = lambda d: {i: {'players': sum(r.values()), 'ranks': {str(k): v for k, v in sorted(r.items())}} for i, r in sorted(d.items(), key=lambda x: -sum(x[1].values()))}
+        return [{'class': c.lower(), 'level': L, 'players': o['n'], 'treeNames': self.trees.get(c), 'points': pt(o['pt'][0]), 'trees': [o['tree'][i] for i in range(3)], 'splits': dict(o['split'].most_common()),
+                 'byTree': [pt(d) for d in o['pt'][1:]], 'builds': {b: k for b, k in o['build'].most_common() if k > 2}} for (c, L), o in sorted(self.lv.items(), key=str)]   # a build of one or two people is nobody's business
+
+
+def look(tok, C, G, cell, people, want):
+    """goes through the people of one cell until `want` of them, still playing, are counted"""
+    left = want * 3
+    for region, s in people:
+        if C.n[cell] >= want or not left: return
+        left -= 1
+        try:
+            p = call(tok, region, '/profile/wow/character/' + s)
+            if not p: continue
+            if time.time() - (p.get('last_login_timestamp') or 0) / 1000 > DAYS * 86400: C.old[cell] += 1; continue
+            k = CLASS.get((p.get('character_class') or {}).get('id')), band(p.get('level') or 0)
+            if None in k: continue
+            e, sp, st = [call(tok, region, '/profile/wow/character/%s/%s' % (s, x)) for x in ('equipment', 'specializations', 'statistics')]
+            if e: G.add(C, k, p['level'], (p.get('faction') or {}).get('type'), e, sp, st)
+        except Stop: return
+
+
+def cells(cnt, keep=1):
+    """{thing: [cell, count, cell, count ...]}, a cell is class * 6 + band"""
+    K, out = list(CLASS.values()), {}
+    for k, c in sorted(cnt.items(), key=str):
+        if c >= keep: out.setdefault(k[:-2], []).extend([K.index(k[-2]) * 6 + k[-1], c])
+    return out
+
+
+def count(tok, out):
+    t0 = time.time()
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        who, C, G = rosters(tok, pool), (Count(), Count()), Gear()
+        ALL = [(k, b) for k in CLASS.values() for b in range(6)]
+        for w in who:
+            for v in w.values(): random.shuffle(v)
+        list(pool.map(lambda c: look(tok, C[1], G, c, who[1].get(c, []), PER_CELL // 2), ALL))
+        list(pool.map(lambda c: look(tok, C[0], G, c, who[0].get(c, []), max(PER_CELL // 2, PER_CELL - C[1].n[c])), ALL))
+    print('counted', [sum(c.n.values()) for c in C], 'not seen for %d days' % DAYS, [sum(c.old.values()) for c in C], 'calls', n_calls, 'minutes', round((time.time() - t0) / 60, 1), 'errors', dict(why), ENDED)
+    if ENDED and not ENDED[0].startswith('all'): sys.exit('ended early, nothing kept: ' + ENDED[0])
+    # how many of each class and band there are and still play: both halves count the same
+    live = lambda h, c: C[h].n[c] / ((C[h].n[c] + C[h].old[c]) or 1)
+    raw = [{c: len(who[h].get(c, [])) * live(h, c) for c in ALL} for h in (0, 1)]
+    W = [sum(r[c] / (sum(r.values()) or 1) for r in raw) / 2 for c in ALL]
+    T = lambda f: sum((getattr(c, f) for c in C), collections.Counter())
+    n = T('n'); seen = [n[c] for c in ALL]
+    head = {'at': datetime.date.today().isoformat(), 'days': DAYS, 'n': sum(seen), 'classes': list(CLASS.values()), 'bands': BANDS, 'seen': seen, 'weight': [round(w * 1e4) for w in W]}
+    share = lambda cnt, N: {k: 100 * sum(W[v[i]] * v[i + 1] / N[ALL[v[i]]] for i in range(0, len(v), 2) if N[ALL[v[i]]]) for k, v in cells(cnt).items()}
+    S, A, B2 = share(T('ench'), n), share(C[0].ench, C[0].n), share(C[1].ench, C[1].n)
+    print('\nworn by n of 100 players: all | large guilds | small guilds')
+    for k, v in sorted(S.items(), key=lambda x: -x[1])[:70]: print('%5.1f %5.1f %5.1f' % (v, A.get(k, 0), B2.get(k, 0)), k[1], k[2], k[0])
+    print('without a formula name:', sorted({k[1:] for k in S if not k[0]}, key=str)[:60])
+    os.makedirs(out, exist_ok=True)
+    def write(name, **kw):
+        s = json.dumps({**head, **kw}, ensure_ascii=False, separators=(',', ':')); open(os.path.join(out, name), 'w', encoding='utf-8').write(s); print(name, len(s) // 1024, 'KB')
+    nest = lambda d: {'|'.join(map(str, k)): v for k, v in d.items()}
+    write('worn.json', e=nest(cells(T('ench'))))
+    write('worn-gear.json', rows=G.gear())
+    write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=G.talents())
+
+
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int); a = ap.parse_args(); sys.stdout.reconfigure(encoding='utf-8')
+    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int); ap.add_argument('--out', default='out'); a = ap.parse_args(); sys.stdout.reconfigure(encoding='utf-8')
     try:
-        probe(B.token(), a.probe or 500)
+        probe(B.token(), a.probe) if a.probe else count(B.token(), a.out)
     except Stop as e: print('stopped:', e)

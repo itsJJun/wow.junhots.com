@@ -13,11 +13,16 @@ concurrency:
 jobs:
   count:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Look at 500 characters
-        run: python3 scripts/worn_enchants.py --probe 500
+      - name: Count (about 4,500 players)
+        run: python3 scripts/worn_enchants.py --out out
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+      - uses: actions/upload-artifact@v4   # counts only
+        with:
+          name: worn
+          path: out/worn*.json
+          retention-days: 30
