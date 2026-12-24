@@ -884,7 +884,7 @@ const ENG = (() => {
           const share = L === 60 ? DEF.speedAt60 : DEF.speedLeveling;
           if (sp8) { picks.push({ slot: g, win: [sp8], w: gw * share, speed: true }); rest = 1 - share; }
         }
-        if (!cands.length) { picks.push({ slot: g, win: [], open, w: 0, dear: !cats.some(k => (bySlot[k] || []).some(e => e.cost <= cap)) }); continue; }   // the slot stays, and says so
+        if (!cands.length) { picks.push({ slot: g, win: [], open, w: 0, over: cats.some(k => (bySlot[k] || []).some(e => e.cost > cap && !(opts.skipHard && hard(e)) && score(e, w, L, speedRef, su === '2h' || su === 'staff') > 0)), dear: !cats.some(k => (bySlot[k] || []).some(e => e.cost <= cap)) }); continue; }   // the slot stays, and says so
         const best = Math.max(...cands.map(x => x[1]));
         picks.push({ slot: g, win: cands.filter(x => x[1] >= best * .9).sort((a, b) => b[1] - a[1]).map(x => x[0]), w: gw * rest, best, open });
       }
@@ -1275,7 +1275,7 @@ function renderBis() {
   for (const p of picks) { const m = merged[p.slot] = merged[p.slot] || [], id = p.win.slice(0, 2).map(e => e.id).join(); if (!m.some(q => q.win.slice(0, 2).map(e => e.id).join() === id)) m.push(p); }   // a staff and a one-hand weapon with the same pick: said once
   $('#bisOut').classList.toggle('four', Object.keys(merged).length % 3 === 1);   // 7 or 10 slots: four across, so none is left alone
   $('#bisOut').innerHTML = Object.entries(merged).map(([slot, ps]) => {
-    const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="${['holy', 'restoration', 'discipline'].includes(sp.id) ? 'Faster casting heals no more for the same mana' : 'In a long boss fight, faster casting only empties your mana sooner'}, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored</span>`).join('');
+    const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="${['holy', 'restoration', 'discipline'].includes(sp.id) ? 'Faster casting heals no more for the same mana' : 'In a long boss fight, faster casting only empties your mana sooner'}, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored${ps.some(q => q.over) ? ', the others cost more than this budget' : ''}</span>`).join('');
     const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => { const w = bare(e), at = w.lastIndexOf(' ') + 1;   // the skill number never stands alone on the next line
       return `<b${spi && e.stat === 'spi' ? ` title="${spi}"` : ''}>${w.slice(0, at)}</b><span class="ls-nw"><b>${w.slice(at)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span></span>${ENG.hard(e) ? '<span class="muted">, hard to get</span>' : ''}`; }).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
     return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || open || ('<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${wear(slot, ps.flatMap(p => p.win.slice(0, 2)))}${open && names ? '<br>' + open : ''}</div>`;
