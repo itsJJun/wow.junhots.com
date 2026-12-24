@@ -1,5 +1,45 @@
 [
   {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Quests that said \"Just a talk\" now say what to do",
+    "text": "193 quests showed no task at all: \"Slay 10 Lost Ones\" and \"Kill 25 players of the enemy faction\" read \"Just a talk\". The quest's own words are a step now. 35 newer quests say how many to collect. Quests that need something first say so: 10 Barbecued Buzzard Wings and 5 Junglevine Wine to lure Negolash. And a quest whose things you make or buy says \"Bring them to\" the person, not \"All in Ironforge\".",
+    "link": "/quest/93429/",
+    "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
+    "title": "Quest givers stand where they really are",
+    "text": "44 quests named the wrong place for the person who gives or takes them: Lokhtos Darkbargainer was \"in Molten Core\" instead of Blackrock Depths, and Bodley was in whatever zone the quest was about. A giver inside a dungeon now has the dungeon's door on the map too. Item pages no longer list the makers' test monsters, or the same monster twice.",
+    "link": "/quest/6645/",
+    "linkText": "Open a quest"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quest steps name the best source first",
+    "text": "143 quests sent you the long way: Un'Goro's yellow power crystals were \"from Mor'vek\", level 60, though they lie all over the crater, and Bolts of Runecloth were \"0% drop, about 20,000 kills\". Now what lies on the ground, a chest that gives it far more often, or a monster of the quest's level comes first.",
+    "link": "/quest/4284/",
+    "linkText": "Crystals of Power"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Pick it up, or ask for it",
+    "text": "\"Red Power Crystal from Red Power Crystal\" now says \"pick them up\" on 238 quests, and people who hand you an item are no longer listed like monsters: Jaina's Autograph is given by Lady Jaina Proudmoore.",
+    "link": "/quest/558/",
+    "linkText": "Jaina's Autograph"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "The number the quest asks for",
+    "text": "The Broken Sigil takes 11 fragments, not 5: Blizzard's own quest text says eleven pieces. Five new quests had no number at all. And 16 quests that said \"Source not in our data\" now say how you get the thing, such as fishing Gaffer Jacks out of the sea.",
+    "link": "/quest/640/",
+    "linkText": "The Broken Sigil"
+  },
+  {
     "date": "2026-12-23",
     "kind": "fix",
     "title": "Quests that send you into a dungeon say which one",

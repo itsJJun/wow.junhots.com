@@ -20,6 +20,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, 'scripts')); import recipe_source
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/places.json')
 # summoned or put there by a script (a quest, a lure, a boss that dies), so Classic's table has no spot for them: they are real
+DEV = re.compile(r'\bDNT\b|^TEST\b|\bTEST NPC\b')   # the makers' own test monsters ("[DNT] TEST NPC", "TEST WOLF (ALPHA FIRST)"): nobody meets them
 LEVELS = {5288: (47, 48)}   # checked by hand against wowclassicdb.com
 SCRIPTED = {181083, 177681, 181068, 181069, 180346, 179832, 180671, 103574, 35591}
 
@@ -104,7 +105,10 @@ def tidy(s, P):
             if r[7] == 0: r[7] = None
             if not r[4]: r[4] = P['n'].get(str(r[0]), '')
             if str(r[0]) in P['f']: r[4] = P['f'][str(r[0])]
-        there = {r[1] for r in s[k] if r[4]}; left = [r for r in s[k] if r[4] or r[1] not in there]
+        there = {r[1] for r in s[k] if r[4]}; left = []; seen = set()   # (one monster under two numbers, same level, place and chance: one row)
+        for r in s[k]:
+            same = json.dumps(r[1:])
+            if (r[4] or r[1] not in there) and not DEV.search(r[1]) and same not in seen: left.append(r); seen.add(same)
         if len(left) < len(s[k]): s[n] = max(len(left), s.get(n, len(s[k])) - len(s[k]) + len(left)); s[k] = left
     if s.get('o'):
         for r in s['o']:

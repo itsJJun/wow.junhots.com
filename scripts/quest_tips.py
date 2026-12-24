@@ -102,10 +102,10 @@ def step_tips(r):
                 tp.append({'k': 'bd', 'i': o['n'], 'n': hi_['n'], 'p': round(hi_['p']), 'w': lo_['n'], 'wp': round(lo_['p']), 'c': 1})
         lvs = []
         for x in o.get('src') or []:
-            if x.get('o') or x.get('v') or not x.get('lv'): continue
+            if x.get('o') or x.get('v') or x.get('g') or not x.get('lv'): continue
             m = re.match(r'(\d+)(?:-(\d+))?$', str(x['lv']))
             if m: lvs.append((int(m.group(1)), int(m.group(2) or m.group(1))))
-        if lvs and r.get('lv') and r['lv'] < 58 and min(a for a, b in lvs) >= r['lv'] + 3 and not r.get('dn'):
+        if lvs and (r.get('lv') or 0) > 0 and r['lv'] < 58 and not (r['lv'] < (r.get('rl') or 0)) and min(a for a, b in lvs) >= r['lv'] + 3 and not r.get('dn'):
             lo, hi = min(a for a, b in lvs), max(b for a, b in lvs)
             tp.append({'k': 'hi', 'i': o['n'], 'lv': '%d' % lo if lo == hi else '%d-%d' % (lo, hi), 'd': lo - r['lv']})
     return tp
