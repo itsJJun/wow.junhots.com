@@ -255,7 +255,7 @@
     (x.tt || []).forEach(function (l) {
       var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '', m = /^Requires Level (\d+)$/.exec(l[0] || '');
       if (m && me && +m[1] > me) cls = 'r';   // above your level: red, like the game (16 Dec)
-      h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + '">' + esc(l[0]) + '</div>' : '');
+      h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + (l[3] ? '" title="' + esc(l[3]) : '') + '">' + esc(l[0]) + '</div>' : '');
     });
     if (x.sell) h += '<div class="hd-tl hd-sell">Sell Price: ' + coin(x.sell, 1) + '</div>';
     return h + (extra || '') + '</div>';

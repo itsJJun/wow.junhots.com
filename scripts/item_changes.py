@@ -124,6 +124,7 @@ def apply(x, w):
             x.pop(k, None)
             if k == 'cm': x.pop('cmn', None)
     if 'tt' in w and str(x.get('id')) in NEEDS: item_needs.put(x, NEEDS[str(x['id'])])   # (its "Requires ... - Honored" line)
+    if 'tt' in w: import tip_stats; tip_stats.put(x)   # (every stat it has)
     return json.dumps(x) != was
 
 

@@ -477,4 +477,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
   html.ws-site :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) { padding-block: 12px; margin-block: -12px; }
   :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) ~ .hd-rt { white-space: nowrap; flex-shrink: 0; }
 }
-.hd-rows:not(:has(.hd-fds .hq-fd:not([class="hq-fd "]))) .hd-fds { display: none; }   /* no row says a side: no empty place for its dot */
+.hd-rows:not(:has(.hq-fd:not([class="hq-fd "]))) :is(.hd-fds, .hq-fd) { display: none; }   /* no row says a side: no empty place for its dot */

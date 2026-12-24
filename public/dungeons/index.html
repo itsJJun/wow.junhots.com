@@ -1561,7 +1561,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var lead = q.after && byId[q.after] && !inCh ? '<p>Starts with <b>' + esc(byId[q.after].n) + '</b> (' + esc(byId[q.after].p) + ').</p>' : '';
       return '<div class="qrow" data-q="' + q.id + '"><button type="button" class="qh" aria-expanded="false"><span class="qn"><i class="wf-i wf-i-quest" aria-hidden="true"></i>' + esc(q.n) + '<span class="qo1">' + esc(q.o) + '</span></span>' +
         '<span class="ql">' + (q.lv ? 'level ' + q.lv : '') + (q.rq ? '<span class="muted" title="You can pick it up from level ' + q.rq + '"> · from ' + q.rq + '</span>' : '') + '</span>' +
-        '<span class="qr">' + (rw || (q.m ? '<span class="muted">' + esc(q.m) + '</span>' : '')) + (q.pick && rw ? '<span class="muted"> pick one</span>' : '') + '</span>' +
+        '<span class="qr">' + (rw || (q.m ? '<span class="muted">' + esc(q.m) + '</span>' : '')) + (q.pick && rw ? '<span class="muted"> pick one' + (q.rl ? ', later' : '') + '</span>' : q.rl && rw ? '<span class="muted"> later</span>' : '') + '</span>' +
         '<span class="qtags">' + t.join('') + '</span><span class="bcar">▶</span></button>' +
         '<div class="qb"><p>' + esc(q.o) + '</p><p>From <b>' + giver(q.p) + '</b>' + (q.rq ? ', from level ' + q.rq : '') + '.</p>' + lead +
         (rwTxt ? '<p class="qrw">' + (q.rl ? 'Reward later in the chain, for ' + (q.rl[1] === q.n ? 'the last part' : '<a href="/quest/' + q.rl[0] + '/' + q.rl[2] + '">' + esc(q.rl[1]) + '</a>') : 'Reward') + (q.pick ? ' (pick one)' : '') + ': ' + rwTxt + (q.m ? ' · ' + esc(q.m) : '') + '.</p>' : q.m ? '<p class="qrw">Reward: ' + esc(q.m) + '.</p>' : '') +

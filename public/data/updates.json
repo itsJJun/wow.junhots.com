@@ -3,7 +3,7 @@
     "date": "2026-12-24",
     "kind": "fix",
     "title": "Item tooltips with every stat",
-    "text": "223 item pages left out something the item has: 157 weapons for casters and healers had no Spell Power or Healing line (Staff of Wild Beasts: +52 Spell Power), and 66 pieces, most from the new dungeons, had no slot, no armor or no \"Binds when picked up\".",
+    "text": "223 item pages left out something the item has: 167 weapons for casters and healers had no Spell Power or Healing line (Staff of Wild Beasts: +52 Spell Power), and 56 pieces, most from the new dungeons, had no slot, no armor or no \"Binds when picked up\". 69 newer items have a hover card now, and five Hyjal pieces show their stats since 22 December on it.",
     "link": "/item/260214/",
     "linkText": "Open an item"
   },
