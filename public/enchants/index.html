@@ -1155,7 +1155,7 @@ const S = { skill: (window.WFCHAR && WFCHAR.get().enchanting) || LS('skill', D.s
 const byId = {}; D.ench.forEach(e => { byId[e.id] = e; e.stat = ESTAT.of(e.full); });
 const money = c => { if (c == null) return '<span class="muted">?</span>'; c = Math.round(c); const g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, cc = c % 100;
   const p = (v, k) => `<span class="${k}">${v}</span><span class="u ${k}">${k}</span>`, w = x => `<span class="coin">${x}</span>`;
-  if (g >= 10) return w(p(g, 'g')); if (g) return w(p(g, 'g') + p(s, 's'));
+  if (g >= 10) return w(p(g, 'g')); if (g) return w(p(g, 'g') + (s ? p(s, 's') : ''));
   if (s) return w(p(s, 's') + (cc && s < 10 ? p(cc, 'c') : '')); return w(p(cc, 'c')); };
 // The game's own icons (site.css .wf-i, /assets/ui/): where each formula comes from
 const GI = k => `<i class="wf-i wf-i-${k}"></i>`;
@@ -1203,7 +1203,9 @@ function srcHtml(e, tag) {
 const repText = r => { const m = /^Durotar Supply and Logistics (.+)$/.exec(r), me = mySide(); return !m || me === 'H' ? r : (me ? '' : 'Durotar Supply and Logistics or ') + 'Azeroth Commerce Authority ' + m[1]; };
 function sellerTag(e, html) {
   const l = e.f.kind === 'trainer' ? [] : mine(people(e)); if (!l.length) return html;
-  return npcTag(l[0][0], html, 'Sells ' + e.f.item + (l.length > 1 ? '. Also sold by ' + l.slice(1, 4).map(n => n[1] + ' (' + n[2] + ')').join(', ') + (l.length > 4 ? ' and ' + (l.length - 4) + ' more' : '') : ''));
+  // the price at the auction house behind the vendor's is no part of the seller's name: no dotted line under it
+  const at = html.indexOf(' <span class="muted">· AH'), rest = at < 0 ? '' : html.slice(at); if (rest) html = html.slice(0, at);
+  return npcTag(l[0][0], html, 'Sells ' + e.f.item + (l.length > 1 ? '. Also sold by ' + l.slice(1, 4).map(n => n[1] + ' (' + n[2] + ')').join(', ') + (l.length > 4 ? ' and ' + (l.length - 4) + ' more' : '') : '')) + rest;
 }
 const pctTxt = r => r.pct < .05 ? '&lt;0.1%' : r.pct.toFixed(1) + '%';   // never "0.0% of requests"
 const srcPlain = e => e.f.kind === 'drop' && !e.f.ah ? e.f.where.replace(/: buy on the AH$/, '') : e.f.where + (e.f.rep ? ' · ' + e.f.rep : '');   // (none on the auction house today: the price column says so)

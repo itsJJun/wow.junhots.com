@@ -5710,8 +5710,11 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       })(),
       (async () => {
         const p = 'enchants/', pg = await open(p); await until(pg, () => pg.evaluate(() => typeof AHREC !== 'undefined' && !!AHREC), 15000); await pg.waitForTimeout(500);
-        const r = await pg.evaluate(P1 => ({ n: D.ench.filter(e => e.f.ah).length, bad: D.ench.filter(e => e.f.ah && e.f.ah !== P1).map(e => e.n), mats: D.ench.flatMap(e => e.mats).filter(m => m[3] && m[3] !== P1).map(m => m[1]) }), P1);
-        said(p, r.n > 40 && !r.bad.length && !r.mats.length, r, `${r.n} formulas and every material at today's price`); await pg.context().close();
+        const r = await pg.evaluate(P1 => ({ n: D.ench.filter(e => e.f.ah).length, bad: D.ench.filter(e => e.f.ah && e.f.ah !== P1).map(e => e.n), mats: D.ench.flatMap(e => e.mats).filter(m => m[3] && m[3] !== P1).map(m => m[1]),
+          // (24 Dec) "3g", never "3g 0s"; and the dotted line of a seller ends before "· AH 18s"
+          coin: [30000, 30500, 7700].map(c => { const s = document.createElement('i'); s.innerHTML = money(c); return s.textContent; }).join(), both: D.ench.filter(e => e.f.kind === 'vendor' && e.f.ah && sellerTag(e, fcost(e).html).includes('data-npc')).length,
+          line: D.ench.filter(e => { const s = document.createElement('i'); s.innerHTML = sellerTag(e, fcost(e).html); return [...s.querySelectorAll('[data-npc]')].some(x => /AH/.test(x.textContent)) || e.f.kind === 'vendor' && e.f.ah && !/AH/.test(s.textContent); }).map(e => e.n) }), P1);
+        said(p, r.n > 40 && !r.bad.length && !r.mats.length && r.coin === '3g,3g5s,77s' && r.both > 3 && !r.line.length, r, `${r.n} formulas and every material at today's price, ${r.both} with a seller and an auction price side by side`); await pg.context().close();
       })(),
       (async () => {
         const p = 'mat-timing/', pg = await open(p); await until(pg, () => pg.evaluate(() => /77/.test((document.querySelector('#grid .pr') || {}).innerText || '') && !!document.querySelector('#grid .tr24')), 15000);
