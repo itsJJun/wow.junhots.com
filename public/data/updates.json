@@ -2,6 +2,12 @@
   {
     "date": "2026-12-24",
     "kind": "fix",
+    "title": "Trade hub recipes cost Merchant's Favor",
+    "text": "318 recipes and schematics said a price in gold, but the sellers at Three Corners and outside the Crossroads take Merchant's Favor. Item and recipe pages now show how much, and the standing you need: 240 and Honored for Enchant 2H Weapon - Mighty Spell Power. Profession leveling no longer counts them as gold in its plan: they join it once you know them."
+  },
+  {
+    "date": "2026-12-24",
+    "kind": "fix",
     "title": "One drop chance for boss loot",
     "text": "Mantle of Doan said 47% on the Dungeons page and 25% on its own page. 423 boss drops now show the same chance on both, the one counted on Forever; 123 of them had none on their own page. A chance from Classic says so. Waylaid Crates now counts the same sellers as the item pages, and the words \"New\" and \"Changed\" have one color each on every page."
   },

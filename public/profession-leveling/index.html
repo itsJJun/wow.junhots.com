@@ -1206,7 +1206,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
       </select></label>
   </div>
   <div class="settings">
-    <label class="tog"><input type="checkbox" id="patterns"> <span>Buy <span id="patLab">patterns</span> (vendor or auction house)</span></label>
+    <label class="tog"><input type="checkbox" id="patterns"> <span>Buy <span id="patLab">patterns</span> (<span class="abt" title="What the trade hubs sell for Merchant's Favor joins the plan once you know it.">vendor or auction house</span>)</span></label>
     <span class="kn" id="knownRec" title="Marks patterns you already know, so the route doesn't buy them"></span>
     <span id="rodBox" class="settings" style="gap:10px 16px"></span>
   </div>
@@ -1774,7 +1774,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-1af6a243c70d68.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-4dd87ab889f745.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -2722,7 +2722,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       return a.c < r.buy ? P + ahTxt(a) + ", or for " + coin(r.buy) + " from " + ven + "." : P + "for " + coin(r.buy) + " from " + ven + ", or " + ahTxt(a) + "."; }
     if (h.sp) return "Learn from a " + W + " trainer for " + esc(h.sp) + "s.";
     if (h.np) return "Taught by " + h.np.map(n => npc(n[0]) + (n[1] ? " (" + esc(n[1]) + ")" : "")).join(" or ") + (h.nd ? ", " + esc(h.nd) : "") + ".";
-    if (h.v) return pat + " from " + vendList(h.v) + (h.vb ? " for " + coin(h.vb) : "") + rep + ".";
+    if (h.v) return pat + " from " + vendList(h.v) + (h.vb ? " for " + coin(h.vb) : h.cu ? (h.cu[0] ? " for " + h.cu[0] : ", who takes") + "\u00a0" + esc(h.cu[2]) + (h.cu[3] ? ", needs " + (h.cu[3] > 1 ? "Honored" : "Friendly") + " standing" : "") : "") + rep + ".";
     if (h.qr) return "Quest reward: " + (pat ? pat + " from " : "") + h.qr.map(esc).join(" or ") + rep + ".";
     if (h.dr) return pat + " drops from " + esc(h.dr) + rep + ".";
     if (h.dr === "") return pat + " is a world drop" + rep + ".";

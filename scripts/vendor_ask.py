@@ -9,14 +9,16 @@
 table's BuyPrice does not count, as with what a vendor pays (vendor_changes.py): the game works it out from item level, quality and slot.
 Proof, scripts/data/vendor-ask-seen.json: prices players saw in a vendor's window, on Wowhead's item pages: {id: [[copper seen, ...], name]}. He asks
 5, 10, 15 or 20% less with a standing, and every one is the rule's price with such a discount, to the copper; none fits the item table.
-scripts/data/vendor-coin.json: who takes no gold (Pix Xizzix: Tarnished Undermine Reals); x['cu'] = [how many, coin's item id, its name], no x['buy']."""
+scripts/data/vendor-coin.json: who takes no gold (Pix Xizzix: Tarnished Undermine Reals); x['cu'] = [how many, coin's item id, its name], no x['buy'].
+scripts/data/vendor-favor.json: the 14 sellers of the two trade hubs take Merchant's Favor for their recipes (food, spices and wood are for gold: others sell
+those too): x['cu'] = [how many (0 = not known), 0, "Merchant's Favor", standing 0 none | 1 Friendly | 2 Honored]. A recipe page's how.buy / how.cu are its item's."""
 import csv, gzip, hashlib, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import best_gear
 from recipe_skill import PUB, dump, read
 from vendor_buy import pages
-TABLE = os.path.join(HERE, 'data/vendor-ask.json'); COIN = os.path.join(HERE, 'data/vendor-coin.json'); SEEN = os.path.join(HERE, 'data/vendor-ask-seen.json')
+TABLE = os.path.join(HERE, 'data/vendor-ask.json'); COIN = os.path.join(HERE, 'data/vendor-coin.json'); SEEN = os.path.join(HERE, 'data/vendor-ask-seen.json'); FAVOR = os.path.join(HERE, 'data/vendor-favor.json')
 
 
 def table(folder):
@@ -32,7 +34,8 @@ def table(folder):
 
 
 def main(write):
-    T, C, bad = read(TABLE), read(COIN), []
+    T, C, F, bad = read(TABLE), read(COIN), read(FAVOR), []; P = {}
+    for n in F['who']: C[n] = {'coin': F['coin'], 'n': F['n'], 'favor': 1}
     for i, (l, n) in read(SEEN).items():   # the rule against what players saw at the vendor
         for v in l:
             if i not in T or not any(abs(T[i] * d - v) < 1 for d in (1, .95, .9, .85, .8)): bad.append('%s was seen for %sc, the rule says %s' % (n, v, T.get(i)))
@@ -43,10 +46,22 @@ def main(write):
             v = {r[1] for r in (x.get('src') or {}).get('v') or []}
             if v and all(n in C for n in v):   # no gold
                 c = C[min(v)]; cu = [c['n'][i], *c['coin']] if i in c.get('n', {}) else None
+                if c.get('favor'): a = c['n'].get(i, [0, 0]); cu = [a[0], *c['coin'], a[1]]
                 if x.get('buy') or x.get('cu') != cu:
                     bad.append('item page: %s says a price in gold, %s takes %s' % (x['n'], min(v), cu or 'tokens')); x.pop('buy', None); x.pop('cu', None)
                     if cu: x['cu'] = cu
             if i in T and x.get('buy') and x['buy'] != int(T[i]): bad.append('item page: %s says %sc, a vendor asks %sc' % (x['n'], x['buy'], int(T[i]))); x['buy'] = int(T[i])
+            if x['c'] == 9: P[i] = x.get('buy'), x.get('cu')
+        if write and len(bad) > n: open(f, 'w', encoding='utf-8').write(dump(d))
+    for f in pages('recipe/data/r[0-9][0-9].json'):
+        d, n = read(f), len(bad)
+        for x in d.values():
+            h = x.get('how') or {}; i = str((h.get('it') or [0])[0])
+            if not h.get('v') or i not in P or (h.get('buy'), h.get('cu')) == P[i]: continue
+            bad.append('recipe page: %s: %s, its recipe item: %s' % (x['n'], h.get('cu') or h.get('buy'), P[i][1] or P[i][0]))
+            for k, v in zip(('buy', 'cu'), P[i]):
+                h.pop(k, None)
+                if v: h[k] = v
         if write and len(bad) > n: open(f, 'w', encoding='utf-8').write(dump(d))
     page = os.path.join(PUB, 'gear-upgrades/index.html'); G, n = best_gear.gear_db(), len(bad)
     for g in G['items']:
