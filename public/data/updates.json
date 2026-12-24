@@ -2,6 +2,118 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Quests that send you into a dungeon say which one",
+    "text": "446 quests have a step inside a dungeon or raid that their page never named: Just Compensation said \"All in Orgrimmar\", but its belt and gauntlets drop in Stratholme. Now the step names the dungeon and shows its door on the map, with the nearest flight.",
+    "link": "/quest/8944/",
+    "linkText": "Just Compensation"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quest maps on a phone",
+    "text": "A step could hide under the map's zoom buttons, or be cut at its edge, on about 1 quest in 20. Now every step shows, and the line under a quest's name is never cut short. Steps at the same place share one mark, such as 2·3.",
+    "link": "/quest/8944/",
+    "linkText": "Just Compensation"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Kill totals count shared monsters once",
+    "text": "When two items of a quest drop from the same monsters you collect them together. The kill total added them up: Revenge of Gann said about 45 kills, it is about 15. Corrected on 121 quests.",
+    "link": "/quest/846/",
+    "linkText": "Revenge of Gann"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Clean item tooltips",
+    "text": "106 item tooltips showed the game's own marks, such as \"|cnEPIC_PURPLE_COLOR:\" in front of a name, or a second sell price in raw letters. Now they read like in the game.",
+    "link": "/item/227376/",
+    "linkText": "Eruption's Boots, Legs, and Shoulders Set"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quest texts speak to your character",
+    "text": "508 quest texts had a gap in them, such as \"you are a {class}\". Now your own class and race stand there, or \"hero\" and \"friend\" while the site doesn't know your character.",
+    "link": "/quest/54/",
+    "linkText": "Report to Goldshire"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Kill totals and dungeon wings",
+    "text": "The kill total of 52 quests left out the one boss, or was missing: Hippogryph Harassment said 14 kills, it is 15. And where a dungeon has wings, an item's page now says which one its boss is in: Baron Rivendare, Stratholme: Undead.",
+    "link": "/quest/92516/",
+    "linkText": "Hippogryph Harassment"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quest steps say what to do",
+    "text": "In 315 quests a step is no kill: you talk to someone, heal guards, tame a wolf or place a vial. Their pages counted them as kills or gave a level, and a few steps were even called \"Credit\". Now each one shows the quest's own words, such as \"Heal 5 Injured Deathguard with your Holy Light ability\".",
+    "link": "/quest/90902/",
+    "linkText": "Rediscovering the Light"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quest steps name monsters that fit the quest",
+    "text": "283 quests listed the monsters with the highest drop chance first, however far away or high they were: A New Plague, a level 9 quest in Tirisfal Glades, sent you to level 17 murlocs in Silverpine Forest. Now a step names monsters of the quest's own level and zone, names vendors for what vendors sell, and links to the item's page for what drops everywhere.",
+    "link": "/quest/368/",
+    "linkText": "A New Plague"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Who takes the quest",
+    "text": "55 quests, most of them for battlegrounds, said \"Not in our data\" where they should say who to hand them in to, though the quest's own words name that person. Now the page shows them, with their place on the map: More Resource Crates goes to Deathstalker Mortis at Hammerfall.",
+    "link": "/quest/8124/",
+    "linkText": "More Resource Crates"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Quests that start from an item",
+    "text": "18 quests, most of them new in Forever, said that nobody gives them. The game's own item list names the item that starts each one, so their pages now show it: Partially Digested Collar comes from the Prowlers in Shen'dralas. Every quest an item starts now marks all the spots of the monsters that drop it, and 149 Craftsman's Writs say where the writ comes from.",
+    "link": "/quest/93568/",
+    "linkText": "Partially Digested Collar",
+    "kind": "fix"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Quest steps and battleground marks say where they come from",
+    "text": "More than 140 quest steps said \"Source not in our data\". Now a Warsong Gulch Mark of Honor says it is from fighting in Warsong Gulch, and other steps show the quest's own words.",
+    "link": "/item/20558/",
+    "linkText": "Warsong Gulch Mark of Honor",
+    "kind": "fix"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Recipe pages say where the recipe drops",
+    "text": "243 recipes come from a plan or pattern that any monster of the right level can drop, and their pages didn't say so; 34 named no place at all. Now the page tells how many monsters drop it and at what level. Item pages also name the levels of nearly all of those monsters: one odd monster made Plans: Radiant Leggings \"level 10–63\", and 38 pages said \"level 41–9999\".",
+    "link": "/recipe/16725/radiant-leggings",
+    "linkText": "Radiant Leggings"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Patterns both sides sell",
+    "text": "Six patterns, such as Red Woolen Bag and Thorium Widget, named only Alliance vendors on Profession leveling and the Craft finder, so the Horde was told to buy them on the auction house. Now each side reads its own vendors.",
+    "link": "/profession-leveling/#tailoring",
+    "linkText": "Tailoring"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Hunter pets on your own side's land, and in dungeons",
+    "text": "The beasts to tame for an ability were sorted by level alone, so a level 11 Night Elf was sent to a boar in Durotar. With your character known, beasts on land you can walk come first. 30 beasts inside dungeons are in too: the best rank of Bite had no teacher, it is the Bloodaxe Worg in Lower Blackrock Spire.",
+    "link": "/hunter-pets/",
+    "linkText": "Hunter pets"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Hunter and Warlock scores corrected, item effects count",
     "text": "Our fight simulator counted a pet's damage twice, so every Hunter and Warlock item score was off, by up to 4%. Both classes are measured again. For all damage classes a proc or a chance on hit now counts in the score, as we measured it with and without the effect; Hand of Justice is no longer judged by its attack power alone. Healer and tank picks are still estimates. jj Gear 0.2.66 has the same scores.",
     "link": "/item/?v=best",
