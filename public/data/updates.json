@@ -19,7 +19,7 @@
     "date": "2026-12-24",
     "kind": "new",
     "title": "jj Gear 0.2.72: drop chances counted on Forever",
-    "text": "416 dungeon drops in jj Gear now show the chance players counted on Forever, the same as on the item pages: Mantle of Doan is 47%, not Classic's 25%. A chance that is still Classic's says so. Quests with a giver on each side name yours, on the Quests and the Dungeons page, and 66 more rares have their mark.",
+    "text": "416 dungeon drops in jj Gear now show the chance players counted on Forever, the same as on the item pages: Mantle of Doan is 47%, not Classic's 25%. A chance that is still Classic's says so. Raid drops count every roll of a boss, as the site does. Quests with a giver on each side name yours, on the Quests and the Dungeons page, and 66 more rares have their mark.",
     "link": "/dungeons/",
     "linkText": "Open Dungeons"
   },
