@@ -660,7 +660,7 @@ abbr.gl { text-decoration: underline dotted color-mix(in srgb, var(--muted) 70%,
 /* phones (review 16 Nov): small buttons and ticks get a finger-sized hit area without changing how they look much */
 @media (pointer: coarse) {
   button:not(.wf-toggle):not(.wf-fold), select, .btn, .chip { min-height: 32px; }
-  input[type="checkbox"]:not([data-dun]), input[type="radio"] { width: 20px; height: 20px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
   label:has(> input[type="checkbox"]) { min-height: 30px; display: inline-flex; align-items: center; gap: 6px; }
   button.mac, button.cp, button.star { min-width: 34px; }
 }
