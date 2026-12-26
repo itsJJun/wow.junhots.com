@@ -1108,7 +1108,7 @@
       if (isI) {
         h += '<span class="hq-lvr"><span>Needs level</span><input type="number" min="1" max="60" inputmode="numeric" data-lo data-say="level {v} up" value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest level"><i>to</i><input type="number" min="1" max="60" inputmode="numeric" data-hi data-say="up to {v}" value="' + (F.hi || '') + '" placeholder="60" aria-label="Highest level"></span>' +
           (F.c === 2 || F.c === 4 ? '<label class="hq-sel"><span>Slot</span><select data-inv data-say><option value="0">Any</option>' + Object.keys(SLOTN).filter(function (k) { return F.c === 2 ? [13, 17, 21, 22, 15, 25].indexOf(+k) >= 0 : [13, 17, 21, 15, 25, 26].indexOf(+k) < 0; }).map(function (k) { return '<option value="' + k + '"' + (+k === F.inv ? ' selected' : '') + '>' + SLOTN[k] + '</option>'; }).join('') + '</select></label>' : '') +
-          '<label class="hq-sel"><span>Dungeon</span><select data-dg data-say><option value="">Any</option>' + INDEX.dg.map(function (n) { return '<option value="' + esc(n) + '"' + (n === F.dg ? ' selected' : '') + ' title="' + esc(n) + '">' + esc(dgShort(n)) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="hq-sel"><span>Dungeon or raid</span><select data-dg data-say><option value="">Any</option>' + INDEX.dg.map(function (n) { return '<option value="' + esc(n) + '"' + (n === F.dg ? ' selected' : '') + ' title="' + esc(n) + '">' + esc(dgShort(n)) + '</option>'; }).join('') + '</select></label>' +
           '<button type="button" class="hd-stf' + (F.st ? ' has' : '') + (stOpen ? ' open' : '') + '" data-stt data-say="{v}" aria-expanded="' + stOpen + '" aria-controls="hdStRow">' + (F.st ? 'Has ' + STATF.filter(function (n, i) { return F.st & (1 << i); }).join(', ') : 'Stats') + '</button>' +
           '</div>' + (stOpen ? '<div class="hq-frow hd-strow" id="hdStRow" role="group" aria-label="Has every stat picked"><span class="hd-srcl">Has every stat picked</span>' +
             STATF.map(function (n, i) { return '<button type="button" class="hq-chip' + (F.st & (1 << i) ? ' on' : '') + '" data-st="' + (1 << i) + '" aria-pressed="' + !!(F.st & (1 << i)) + '">' + n + '</button>'; }).join('') + '<button type="button" class="hq-reset" data-stt>Done</button></div>' : '') +
@@ -1454,7 +1454,8 @@
     }
     // "Most worn" (Jun, 26 Dec), level 60 only: what players of the same talent tree wear, from the weekly count (scripts/worn_enchants.py wear();
     // the page's own copy until there is one). Under 10 of them, or no tree of its own (Bear tank): the whole class. Only items with a page,
-    // worn by 3 and more, and by somebody of your side; the number counts both sides
+    // worn by 3 and more, and by somebody of your side. The number counts both sides, or only yours for an item only your side can have
+    // ("18 of 34", scripts/worn_enchants.py one_side()); the biggest share first
     var MW = null, MWP = null;
     function mostData() {
       if (MW || MWP) return;
@@ -1466,7 +1467,8 @@
       if (B.lv !== 60) return null;
       if (!MW) { mostData(); return null; }
       var L = MW.c[B.cl], first = specName(B.sp).split(' ')[0], T = L.filter(function (t) { return t[0] && t[0].split(' ')[0] === first; })[0] || L[0], by = {}, cell = new Map();
-      var ok = function (slot) { return (T[2][slot] || []).filter(function (x) { return IBY[x[0]] && x[B.fa === 'H' ? 1 : 2] > 0; }).map(function (x) { return [IBY[x[0]], x[1] + x[2]]; }); };
+      var all = T[1][0] + T[1][1], mine = T[1][B.fa === 'H' ? 0 : 1];
+      var ok = function (slot) { return (T[2][slot] || []).filter(function (x) { return IBY[x[0]] && x[B.fa === 'H' ? 1 : 2] > 0 && (!x[3] || x[3] === B.fa); }).map(function (x) { return [IBY[x[0]], x[1] + x[2], x[3] ? mine : all]; }).sort(function (a, b) { return b[1] / b[2] - a[1] / a[2]; }); };
       rows.forEach(function (r) { var s = MSLOT[r.g[0]]; (by[s] = by[s] || []).push(r); });
       var mh = ok('MAIN_HAND')[0], two = mh && mh[0].inv === 17;
       Object.keys(by).forEach(function (s) {   // two rings, two trinkets: each beside the row with the same item, if there is one
@@ -1474,12 +1476,13 @@
         rs.forEach(function (r) { var k = left.findIndex(function (x) { return r.c && x[0].id === r.c.x.id; }); if (k >= 0) cell.set(r, left.splice(k, 1)[0]); });
         rs.forEach(function (r) { if (!cell.has(r)) cell.set(r, left.shift() || null); });
       });
-      return { n: T[1], who: 'by ' + T[1] + ' ' + (T[0] ? T[0] + ' ' : '') + CNAME[CLS[B.cl]] + 's at level 60, counted ' + new Date(MW.at + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      return { n: all, who: 'by ' + all + ' ' + (T[0] ? T[0] + ' ' : '') + CNAME[CLS[B.cl]] + 's at level 60, counted ' + new Date(MW.at + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         td: function (r) {
           var x = cell.get(r), same = x && r.c && x[0].id === r.c.x.id;
           if (r.name === 'Off hand' && two) return '<td class="mw mw-no"><i>none: two-handed weapon</i></td>';
-          if (!x) return '<td class="mw mw-no"><i>all different</i></td>';
-          return '<td class="mw"><span class="mw-c"><i class="mw-p">' + x[1] + ' of ' + T[1] + ' wear' + (same ? ' it too' : '') + '</i>' + (same ? '<i class="mw-s">the same</i>' : '<a class="q' + x[0].q + 't" href="' + iurl(x[0].id, x[0].sl) + '">' + ic(x[0].ic, 'hd-ic xs', x[0].q) + '<span>' + dash(x[0].n) + '</span></a>') + '<b>' + x[1] + '</b></span></td>';
+          if (!x) return '<td class="mw mw-no"><i>no clear favorite</i></td>';
+          var part = x[2] !== all, side = B.fa === 'H' ? 'Horde' : 'Alliance';
+          return '<td class="mw"' + (part ? ' title="' + x[1] + ' of the ' + x[2] + ' ' + side + ' players: only the ' + side + ' can have it"' : '') + '><span class="mw-c"><i class="mw-p">' + x[1] + ' of ' + x[2] + (part ? ' ' + side : '') + ' wear' + (same ? ' it too' : '') + '</i>' + (same ? '<i class="mw-s">the same</i>' : '<a class="q' + x[0].q + 't" href="' + iurl(x[0].id, x[0].sl) + '">' + ic(x[0].ic, 'hd-ic xs', x[0].q) + '<span>' + dash(x[0].n) + '</span></a>') + '<b>' + x[1] + (part ? '<i> of ' + x[2] + '</i>' : '') + '</b></span></td>';
         } };
     }
     function draw() {

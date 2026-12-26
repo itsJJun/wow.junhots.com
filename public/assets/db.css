@@ -348,7 +348,7 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
   .hd-best .hd-bt tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
 }
 /* "Most worn", the last column at level 60; where the rows are cards, a line under the item (designer, 26 Dec: design-lead/most-worn/SPEC.md) */
-.mw i, .mw-n { font-style: normal; font-size: 13px; color: var(--hquiet); } .mw-c { display: flex; align-items: flex-start; gap: 8px; } .mw-c > b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hink); } th .mw-c > b { font: inherit; color: inherit; }
+.mw i, .mw-n { font-style: normal; font-size: 13px; color: var(--hquiet); } .mw-c { display: flex; align-items: flex-start; gap: 8px; } .mw-c > b { margin-left: auto; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hink); } th .mw-c > b { font: inherit; color: inherit; } .mw-c > b i { font-weight: 400; }
 .mw a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 500; text-decoration: none; } .mw a span { text-wrap: balance; } .mw a:hover span { text-decoration: underline; text-underline-offset: 3px; }
 @container hd-list (min-width: 961px) {
   .hd-best .hq-cnt:has(.mw-n) { display: flex; align-items: baseline; gap: 0 6px; } .mw-n { margin-left: auto; padding-right: 8px; } .mw .mw-p { display: none; }

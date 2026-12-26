@@ -478,7 +478,7 @@ def main():
                 t.append(['(%s damage per second)' % num(round((mn + mx) / 2.0 / sp_, 1)), 'w'])
             else: t.append(['(%s damage per second)' % num(round(x['w'][0], 1)), 'w', 'Speed %.2f' % x['w'][1]])
         if p.get('armor'): t.append([p['armor']['display']['display_string'], 'w'])
-        elif x.get('st', {}).get('armor'): t.append(['%d Armor' % x['st']['armor'], 'w'])
+        elif x.get('st', {}).get('armor'): t.append(['{:,} Armor'.format(int(x['st']['armor'])), 'w'])
         if p.get('stats'):
             for sline in p['stats']:
                 d = sline.get('display') or {}; col = d.get('color') or {}

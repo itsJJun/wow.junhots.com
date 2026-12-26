@@ -99,6 +99,11 @@ def check():
         finally: urllib.request.urlopen = real
         return got, at[0], (ENDED or [''])[0]
     def want(name, ok, r): print('ok  ' if ok else 'BAD ', name, dict(r[0]), 'calls', r[1], r[2]); ok or bad.append(name)
+    bop = lambda **src: {'n': 'x', 'tt': [['Binds when picked up', 'w']], 'src': src}; q = lambda k: [1, 'q', 'q', 60, 'c', k, 0]
+    for name, x, k in (('a quest of the Horde', bop(q=[q('H')]), 'H'), ('a quest of each side', bop(q=[q('H'), q('A')]), ''), ('a quest and a monster', bop(q=[q('H')], d=[[1]]), ''), ('may be sold on', dict(bop(q=[q('A')]), tt=[]), ''),
+                       ('a PvP rank', {'n': 'x', 'pr': [7, 'Knight-Lieutenant']}, 'A'), ('a rank both sides have', {'n': 'x', 'pr': [3, 'Sergeant']}, '')): want('one side: ' + name, one_side(x) == k, ({}, 0, one_side(x)))
+    r = [{'class': 'MAGE', 'band': '60', 'treeName': 'Fire', 'players': 100, 'horde': 40, 'alliance': 60, 'items': {'NECK': [[1, 20, 25], [2, 24, 0], [3, 0, 30], [4, 10, 1], [5, 2, 0]]}}]
+    w = wear(r, {2: 'H', 3: 'A', 4: 'H'})['MAGE']; want('the biggest share first, one side of its own players', w == [[t, [40, 60], {'NECK': [[2, 24, 0, 'H'], [3, 0, 30, 'A'], [1, 20, 25], [4, 10, 1]]}] for t in ('', 'Fire')], ({}, 0, w))
     r = run(lambda n: 'line' if n % 150 == 0 else None, 9000); want('one in 150 fails: nobody is lost', r[0] == {'answer': 9000} and not r[2], r)
     r = run(lambda n: 'line' if 800 < n <= 830 else None, 3000); want('a short gap: waited out', r[0] == {'answer': 3000} and not r[2], r)
     r = run(lambda n: 503 if n == 5 else 404 if n % 2 else None, 100); want('a missing page is not asked twice', r[0]['none'] == 50 and r[1] == 101 and not r[2], r)
@@ -354,19 +359,45 @@ def most(rows):
     return out
 
 
-def wear(rows):
-    """the "Most worn" column of Best gear by level (public/assets/db.js), level 60 only: {class: [[tree or "", players, {slot: [[item, Horde, Alliance]]}]]},
-    "" = the whole class, items with 3 wearers and more, the 10 most worn of a slot"""
-    out, by = {}, collections.defaultdict(list)
+RANKS = {'H': 'Scout|Grunt|Senior Sergeant|First Sergeant|Stone Guard|Blood Guard|Legionnaire|Centurion|Champion|Lieutenant General|General|Warlord|High Warlord',
+         'A': 'Private|Corporal|Master Sergeant|Sergeant Major|Knight|Knight-Lieutenant|Knight-Captain|Knight-Champion|Lieutenant Commander|Commander|Marshal|Field Marshal|Grand Marshal'}
+
+
+def one_side(x):
+    """'H' or 'A' for an item only that side can get, from the item page itself: the PvP rank it asks for, "Insignia of the Horde", or bound to you and to be had
+    nowhere but from quests and sellers of that side"""
+    s = x.get('src') or {}
+    if x.get('pr'): return next((k for k, l in RANKS.items() if x['pr'][1] in l.split('|')), '')
+    if not s and x['n'].endswith((' of the Horde', ' of the Alliance')): return x['n'].split()[-1][0]
+    if set(s) - {'q', 'v', 'vn', 'gq'} or not any(t[0] == 'Binds when picked up' for t in x.get('tt', [])): return ''
+    who = {r[5] for r in s.get('q', []) + s.get('v', [])}
+    return who.pop() if who in ({'H'}, {'A'}) else ''
+
+
+def sides():
+    """{item: 'H' or 'A'} of every item page"""
+    import glob
+    return {int(i): k for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public/item/data/i[0-9][0-9].json')) for i, x in json.load(open(f, encoding='utf-8')).items() for k in [one_side(x)] if k}
+
+
+def wear(rows, side=None):
+    """the "Most worn" column of Best gear by level (public/assets/db.js), level 60 only: {class: [[tree or "", [Horde players, Alliance players], {slot: [[item, Horde,
+    Alliance, "H" or "A" if only they can have it]]}]]}, "" = the whole class; items with 3 wearers and more, the 12 a slot with the biggest share of those who can wear it"""
+    out, by, side = {}, collections.defaultdict(list), sides() if side is None else side
     for r in rows:
+        for l in r['items'].values():
+            for i, h, a in l:
+                if (a if side.get(i) == 'H' else h if side.get(i) == 'A' else 0): side = {k: v for k, v in side.items() if k != i}   # (the other side wears it: the page's sources are not all of them)
         if r['band'] == '60': by[r['class']].append(r)
     for c, rs in by.items():
         for tree, some in [('', rs)] + [(r['treeName'], [r]) for r in rs if r['treeName'] and r['players'] >= 10]:
-            S = {}
+            S, n = {}, [sum(r[k] for r in some) for k in ('horde', 'alliance')]
             for r in some:
                 for slot, l in r['items'].items():
                     for i, h, a in l: x = S.setdefault(slot, {}).setdefault(i, [i, 0, 0]); x[1] += h; x[2] += a
-            out.setdefault(c, []).append([tree, sum(r['players'] for r in some), {k: v for k, v in ((k, sorted((x for x in d.values() if x[1] + x[2] > 2), key=lambda x: (-x[1] - x[2], x[0]))[:10]) for k, d in sorted(S.items())) if v}])
+            share = lambda x: (x[1] + x[2]) / (n['HA'.index(x[3])] if x[3:] else sum(n))
+            T = {k: sorted((x + [side[x[0]]] if x[0] in side else x for x in d.values() if x[1] + x[2] > 2), key=lambda x: (-share(x), x[0]))[:12] for k, d in sorted(S.items())}
+            out.setdefault(c, []).append([tree, n, {k: v for k, v in T.items() if v}])
     return out
 
 
