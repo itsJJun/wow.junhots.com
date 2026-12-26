@@ -943,7 +943,9 @@ def export_mobs():
             for p in pl: yield int(c), kx[0] * p[1] + kx[1], ky[0] * p[0] + ky[1]
     def order(q, ids, item):
         side = str((qa.get(str(q)) or [0, 0, 0, ''])[3] or '').replace('B', 'AH')
-        lv, at = (qa.get(str(q)) or [0, 0])[1] or 0, doat.get(q) or ()
+        row = qa.get(str(q)) or [0, 0]
+        own = row[16][2] if len(row) > 16 and isinstance(row[16], list) and len(row[16]) > 2 else None   # (on no route: the quest's own spot, 0.3.172)
+        lv, at = row[1] or 0, doat.get(q) or ({tuple(own[:3])} if own else ())
         most = max(ids.values(), default=0) or 0
         def key(kv):   # (a drop chance nobody knows, or a tenth of the best one: not the one to send you to)
             near = (kv[1] or 0) * 10 >= most and any(c == d[0] and math.hypot(x - d[1], y - d[2]) <= 250 for c, x, y in spots(kv[0]) for d in at) if at else False
@@ -1177,6 +1179,27 @@ def export_l60(lines, ZN):
     def classes(q):
         c = [x['name'] for x in ((stat.get(q) or {}).get('requirements') or {}).get('classes', [])]
         return c or (P.get(q) or {}).get('c') or []
+    # Forever's own classes: Alliance shamans and Horde paladins have only Forever's four hand-ins (97411 and up), and the
+    # data has no quest after them. The way between them is every class's: their side's warrior chain, with their own four;
+    # what they ask for from the same class's quest on the other side where their own page has no objectives yet
+    # (0.3.172; the same steps as jj Gear 0.2.76's SetData.lua)
+    warrior = {'A': ['8912', '8937', '8959', '9006'], 'H': ['8920', '8944', '9022', '9013']}
+    for F, C, own, other in (('H', 'Paladin', 97411, ['8908', '8933', '8954', '9002']), ('A', 'Shaman', 97447, ['8918', '8942', '8957', '9011'])):
+        for i, (w, o) in enumerate(zip(warrior[F], other)):
+            q = str(own + i)
+            if w not in qa or o not in qa: continue
+            x = list(qa[w]); mine = qa.get(q)
+            if mine: x[0:4] = mine[0:4]
+            qa[q] = x
+            pw, po, pg = P.get(w) or {}, P.get(o) or {}, dict(P.get(q) or {})
+            objs = [ob for ob in pg.get('o') or [] if ob.get('n')]
+            # (the first asks for the side's own blood or venom, as every class's there: its page has it)
+            pg.update(n=pw.get('n'), s=pw.get('s'), t=pw.get('t'), c=[C], o=objs or po.get('o') or [], rg=pg.get('rg') or po.get('rg'))
+            P[q] = pg
+            stat[q] = {'requirements': {'classes': [{'name': C}]}}
+            for y in qa.values():
+                for l in (y[10], y[11]):
+                    if l and any(str(p) == w for p in l) and own + i not in l: l.append(own + i)
     def forme(q, F, C):
         x = qa.get(q)
         if not x: return False
