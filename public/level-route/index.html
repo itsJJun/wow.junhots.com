@@ -3392,11 +3392,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var early = function (s) { return s.t === 'turnin' && s.q && ticks['q' + s.q + ':turnin'] === 3; };
   // where you left off stays when the trip back is skipped, and when newer game files show nothing newly done past it (24 Dec: Troll Warlock 14,
   // Skip passed Raptor Thieves right before The Forgotten Pools; follow check, Tauren Shaman 54, older lines done ahead passed
-  // Allegiance to the Old Gods). Saved after each redraw with your game files: k = the open lines of that stop, n = how many lines past them are done
+  // Allegiance to the Old Gods). Saved after each redraw with your game files: k = the open lines of that stop, n = how many lines past them are done.
+  // At a new level the route's own window says where you are (CI 26 Dec, play check, Orc Rogue 38: kept at 38's place at 39, the trip back grew a load later)
   var LEFTN = 0;
   function leftGet() {
     var o = null; try { o = R && snap && JSON.parse(ls.get('lr.left.' + R.id) || 'null'); } catch (e) {}
-    return o && o.nm === snap.name && o.n0 === R.n0 && o.d <= doneQ.size && o.k.every(function (x) { var s = R.steps[x[0]]; return s && s.q === x[1] && s.t === x[2]; }) ? o : null;   // (another character, or a newer route: not yours)
+    return o && o.nm === snap.name && o.n0 === R.n0 && o.lv === snap.level && o.d <= doneQ.size && o.k.every(function (x) { var s = R.steps[x[0]]; return s && s.q === x[1] && s.t === x[2]; }) ? o : null;   // (another character, or a newer route: not yours)
   }
   function leftPast(i0) { var n = 0; for (var i = i0 + 1; i < R.n0; i++) { var s = R.steps[i]; if (s.q && s.t !== 'note' && !early(s) && (doneQ.has(s.q) || s.t === 'accept' && logQ.has(s.q) || ticks[i + ':' + s.t] === 1)) n++; } return n; }
   function leftAt(h, lastDone, win) {
@@ -3409,7 +3410,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var st = pick && skipStop ? skipStop : hereStop, sk = ls.get('lr.skip') || '', o = LEFTN && leftGet(), k = []; if (!R || !snap) return;
     if (o) { o.on = 1; o.skip = sk; }
     else { if (st) st.rows.forEach(function (r) { if (r.k === 'step' && r.i < R.n0 && r.s.q && !isDone(r)) k.push([r.i, r.s.q, r.s.t]); });
-      o = k.length ? { nm: snap.name, n0: R.n0, d: doneQ.size, k: k, n: leftPast(k[k.length - 1][0]), skip: sk, on: 0 } : null; }
+      o = k.length ? { nm: snap.name, n0: R.n0, lv: snap.level, d: doneQ.size, k: k, n: leftPast(k[k.length - 1][0]), skip: sk, on: 0 } : null; }
     ls.set('lr.left.' + R.id, o ? JSON.stringify(o) : '');
   }
   function holdHere() {

@@ -647,10 +647,10 @@
   },
   "page:leftGet": {
    "addon": "Core.lua Held (0.3.160): the Guide keeps where you left off itself. Checked 26 Dec at 504 places on all 56 routes: here, gone back, gone past.",
-   "fp": "75f2266f12a8",
+   "fp": "c36cc7acac20",
    "status": "live",
    "test": "left_off_test",
-   "why": "26 Dec: the saved place where you left off (lr.left), when it is of this character and this route."
+   "why": "26 Dec: the saved place where you left off (lr.left), when it is of this character and this route., at the same level"
   },
   "page:leftPast": {
    "addon": "Core.lua Held (0.3.160): the Guide keeps where you left off itself. Checked 26 Dec at 504 places on all 56 routes: here, gone back, gone past.",
@@ -661,7 +661,7 @@
   },
   "page:leftSave": {
    "addon": "Core.lua Held (0.3.160): the Guide keeps where you left off itself. Checked 26 Dec at 504 places on all 56 routes: here, gone back, gone past.",
-   "fp": "56576a8f6db0",
+   "fp": "be4bb0823cb3",
    "status": "live",
    "test": "left_off_test",
    "why": "26 Dec: saves the open lines of the stop where you left off after each redraw with your game files."
