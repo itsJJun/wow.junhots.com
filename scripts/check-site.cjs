@@ -3255,6 +3255,8 @@ print(json.dumps([
     }
     // the words "New" and "Changed" have one color each on every page, site.css --ws-new and --ws-chg (24 Dec: purple on Rares, green on recipes, "Changed" blue on Hunter pets)
     for (const [f, re] of [['rares.css', /\.rr-new \{[^}]*var\(--ws-new\)/], ['db.css', /\.hd-new \{[^}]*var\(--ws-new\)/], ['spells.css', /--chg: var\(--ws-chg\); --new: var\(--ws-new\)/], ['gather.css', /\.gm-sk\.new \{ color: var\(--ws-new\)/], ['who.css', /--nw: var\(--ws-new\)/], ['hunter-pets.css', /\.hp-chg \{[^}]*var\(--ws-chg\)/]]) if (!re.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'))) bad.push(f + ': "New" or "Changed" has a color of its own');
+    // a rare our list takes for friendly to both sides is a hunt all the same when it drops gear of its own (26 Dec: 11 were left out)
+    for (const [id, nm] of [[5831, 'Swiftmane'], [5827, 'Brontus'], [8213, 'Ironback'], [1920, 'Dalaran Spellscribe']]) if (!R.r.some(r => r[0] === id && r[8].length)) bad.push(nm + ' is missing');
     // a rare's loot is what the item pages say (24 Dec: 70 rares "No loot of its own", Mazzranache drops the Sleek Feathered Tunic)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'rares.py'), '--loot', '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop()); }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
@@ -3959,6 +3961,15 @@ print(json.dumps([
     got && r.chip && /(Friendly|Honored|Revered|Exalted) with \w/.test(r.row)
       ? ok('vendors', '/item/?v=best', 'Combat Rogue 44 Horde: a Vendors chip and a vendor pick with its reputation (' + r.row.replace(/^.*?Vendor/, 'Vendor').slice(0, 70) + ')')
       : fail('vendors', '/item/?v=best', JSON.stringify(r));
+    await pg.context().close();
+  }
+  // what Pix Xizzix sells costs Tarnished Undermine Reals, never "0c" or "price ?"; Alterac Valley's sellers are in the lists (26 Dec)
+  for (const [u, sel] of [['item/?v=best&cl=rogue&sp=combat&lv=60&fa=H', '#hqList tbody tr'], ['gear-upgrades/', '#toplist .trow']]) {
+    const pg = await newPage(); const up = u === 'gear-upgrades/'; if (up) await pg.context().addInitScript(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'ROGUE', race: 2, spec: 'combat', level: 60, got: {} })));
+    await pg.goto(BASE + u, { waitUntil: 'load' }); if (up) { await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000); await pg.click('#srcChips [data-cat="vendor"]'); }
+    const rows = () => pg.evaluate(s => [...document.querySelectorAll(s)].map(t => t.textContent.replace(/\s+/g, ' ')).filter(t => /Pix Xizzix|Jekyll Flandring/.test(t)), sel);
+    await until(pg, async () => (await rows()).length > 1, 15000); const r = await rows(), pix = r.filter(t => /Pix Xizzix/.test(t));
+    pix.length && pix.every(t => /(50|75|100|125) (Undermine )?Reals/.test(t)) && r.length > pix.length ? ok('vendors', '/' + u.split('?')[0], `Combat Rogue 60: ${pix.length} pieces for Undermine Reals with their price, ${r.length - pix.length} from Alterac Valley`) : fail('vendors', '/' + u.split('?')[0], 'Undermine Reals: ' + JSON.stringify(r.slice(0, 4)));
     await pg.context().close();
   }
 

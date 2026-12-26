@@ -53,6 +53,8 @@ jobs:
       # Forever has its own 144 Dungeon Set 2 pieces and hand-in quests; Classic's stood on our pages until 26 Dec
       - name: Dungeon Set 2 is Forever's own (quests, item pages, sets, gear file)
         run: python3 scripts/set2.py --check
+      - name: Everything many players wear is in the gear lists
+        run: python3 scripts/worn_known.py
   # The website and jj Gear give the same best gear (board 22 Dec): the jj Gear download carries this checkout's data,
   # every class, spec and side has a list, and the site's Best gear by level names the same item, score and source as
   # jj Gear's Best gear window in every slot (all specs and sides, levels 10-60 step 5, four filter sets).
