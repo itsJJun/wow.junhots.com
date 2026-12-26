@@ -102,6 +102,8 @@ def why(i):
 L.append('O = {' + ','.join('[%d]=%s' % (i, lua(why(i))) for i in sorted(WO) if str(i) not in G['i']) + '},')
 # what a vendor asks in copper, before a discount (JunhotsGearAPI.GetToWear, for jj Guide's plan at 60; 0.2.66)
 L.append('buy = {' + ','.join('[%d]=%d' % (i, BUY[i]) for i, (_, rows) in sorted(S.items()) if i in BUY and any(r[0] == 'v' for r in rows)) + '},')
+# (so many Tarnished Undermine Reals in place of gold: Pix Xizzix, 0.2.77)
+L.append('coin = {' + ','.join('[%d]=%d' % (int(i), s[8]) for i, e in sorted([*G['i'].items(), *((str(k), [0, 0, 0, 0, v]) for k, v in WO.items())], key=lambda x: int(x[0])) for s in e[4] if s[0] == 'v' and len(s) > 8) + '},')
 L.append('fac = %s,' % lua({f: D.get('fac', {}).get(str(f), '') for f in sorted(facs)}))
 L.append('}')
 open(out, 'w').write('\n'.join(L) + '\n')

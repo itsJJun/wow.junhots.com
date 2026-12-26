@@ -2,7 +2,7 @@
 """Put changed item rows (Blizzard's hotfixes, a new build) into the gear file the Gear upgrades page loads.
 
   python3 scripts/gear_rows.py rows.json      # {"rows": [{i, n, q, v, c, s, l, r, src, st, w, ...}]}: the gear file's own row shape
-                                              # "drop": [ids] takes items out (season items Forever has not)
+                                              # "drop": [ids] takes items out (season items Forever has not); "fac": {id: name}
 A row replaces the item of that id; a new id goes in by its place. Then: python3 scripts/best_gear.py, scripts/jjgear/build_gear.py and
 build_best.py, scripts/check_guide_gear.py --fix (README "Item rows")."""
 import gzip, hashlib, json, os, re, sys
@@ -14,6 +14,7 @@ def main(src):
     db = json.loads(gzip.decompress(open(os.path.join(REPO, 'public/data', m.group(1)), 'rb').read()))
     at = {x['i']: n for n, x in enumerate(db['items'])}; new = old = 0
     todo = json.load(open(src)); drop = set(todo.get('drop') or [])
+    db['fac'].update(todo.get('fac') or {})   # (a vendor's faction the file did not know: {id: name})
     for r in todo.get('rows') or []:
         if r['i'] in at: db['items'][at[r['i']]] = r; old += 1
         else: db['items'].append(r); new += 1

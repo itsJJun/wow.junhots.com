@@ -1450,7 +1450,7 @@
       if (s[0] === 'q') return '<span class="hd-bk q">Quest</span><a class="hd-ql" href="/quest/' + s[6] + '/' + slugify(s[4]) + '">' + esc(s[4]) + '</a>' + (G.p[s[5]] ? '<i>' + pn(s[5]) + '</i>' : '');
       if (s[0] === 'd') return '<span class="hd-bk d">Boss</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + '</i>';
       if (s[0] === 't') return '<span class="hd-bk d">Drop</span><span>Any monster</span><i>' + pn(s[5]) + '</i>';
-      if (s[0] === 'v') return '<span class="hd-bk v">Vendor</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + (s[6] ? ' · ' + (REP[s[6][1]] || '') + ' with ' + esc(s[6][0]) : '') + '</i>';
+      if (s[0] === 'v') return '<span class="hd-bk v">Vendor</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + (s[6] ? ' · ' + (REP[s[6][1]] || '') + ' with ' + esc(s[6][0]) : '') + (s[8] ? ' · <span title="Tarnished Undermine Reals: a dungeon boss of level 55 or more drops one a day">' + s[8] + ' Undermine Reals</span>' : '') + '</i>';
       if (s[0] === 'c') return '<span class="hd-bk c">Craft</span><span>' + esc(s[4]) + ' ' + s[5] + '</span>' + (s[6] ? '<i>you must make it</i>' : '<i>or buy it</i>');
       if (s[0] === 'r') return '<span class="hd-bk b">Rare</span><a class="hd-ql" href="/rares/?z=' + encodeURIComponent(s[7]) + '&amp;r=' + s[6] + '">' + esc(s[4]) + '</a><i>' + pn(s[5]) + '</i>';
       return '<span class="hd-bk b">World</span><span>Rare drop</span><i>auction house</i>';
