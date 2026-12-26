@@ -1523,7 +1523,7 @@
         S: function (w, hand) { return score(W, me, w.st, w.dps, w.sp, w.inv, hand, w.id); } });   // (levels behind you: what was best then)
       WSBEST.beside(rows, { dual: !!(kinds && kinds[13]) || !!(wornSc[17] && wornSc[17].w.c === 2), worn: function (id) { return showYou && own(id) === 'w'; }, set: setw, sets: SETS && WSGEAR.sets(SETS), kinds: kinds, wornSc: wornSc,
         cmp: cx && B.lv >= (myLv() || 0) ? function (c) { return WSGEAR.compare(Object.assign(vItem(Object.assign({}, c.x, { st: c.e[0], w: [c.e[1], c.e[2]], cm: c.e[3] }), VW), { rs: null }), cx); } : null });   // (a profession you have still grows: weighed as if you could wear it, as the picks are)
-      var hasPr = !!PRI, mw = mostWear(rows);
+      var hasPr = !!PRI; var mw = mostWear(rows);
       if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
       // (a set's row where the other choices' icons have no room, tablet and phone: the best piece on its own by name, .hd-balt says it elsewhere)
       var orHtml = function (r) {
