@@ -329,6 +329,26 @@ f:SetScript("OnEvent", function()
 end)'''}, None),
     'forbidden_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")'},
                         'COMBAT_LOG_EVENT_UNFILTERED'),
+    # 25 Dec (Jun's play): jj Market 0.9.202 BankAway.lua:18 gave GetItemMaxStackSize an item number: "Put away" stopped with an error at the bank;
+    # the names in Sell.lua and SoldLine.lua do not exist, and their guards hid it
+    'api_number': ({'Core.lua': 'local function maxStack(id)\n  if C_Item and C_Item.GetItemMaxStackSize then local n = C_Item.GetItemMaxStackSize(id); if n then return n end end\nend\nApi_numberMax = maxStack'},
+                   'Core.lua:2: gives C_Item.GetItemMaxStackSize an item number, link or name'),
+    'api_number_use': ({'Core.lua': 'function Api_number_useMax(m) return select(2, pcall(C_Item.GetItemMaxStackSize, m.itemID)) end'}, 'use C_Item.GetItemMaxStackSizeByID'),
+    'api_number_run': ({'Core.lua': 'local ask, what = C_Item.GetItemMaxStackSize, 2589\nask(what)'}, "bad argument #1 to 'GetItemMaxStackSize'"),
+    'api_gone': ({'Core.lua': 'function Api_goneMax(id) return C_Item and C_Item.GetItemMaxStackByID and C_Item.GetItemMaxStackByID(id) end'},
+                 'asks for C_Item.GetItemMaxStackByID, which WoW Forever\'s client does not have'),
+    'api_gone_alias': ({'Core.lua': 'local Q, T = C_QuestLog, C_TradeSkillUI\nfunction Api_gone_aliasName(q) return Q and Q.GetQuestInfo and Q.GetQuestInfo(q) end'}, 'asks for C_QuestLog.GetQuestInfo'),
+    'api_gone_third_file': ({'Core.lua': 'local a = 1', 'Mid.lua': 'local b = 2', 'Zed.lua': 'function Api_gone_third_fileMax(id) return C_Item.GetItemMaxStackCount(id) end'},
+                            'Zed.lua:1: asks for C_Item.GetItemMaxStackCount'),
+    'bank_error': ({'_toc_head': '## SavedVariables: BankErrorDB', 'Core.lua': 'BankErrorDB = BankErrorDB or {}\nlocal f, open = CreateFrame("Frame"), false\nf:RegisterEvent("BANKFRAME_OPENED"); f:RegisterEvent("BANKFRAME_CLOSED")\n'
+                    'f:SetScript("OnEvent", function(_, e) open = e == "BANKFRAME_OPENED"; if open then C_Timer.After(0.7, function()\n'
+                    '  local it = open and C_Container.GetContainerItemInfo(-1, 1); if it then local n = it.stackCount + it.noSuchThing end end) end end)\n'},
+                   'played with things in the bags, bank, mailbox and auction house: bank_error/Core.lua:5:'),
+    'api_ok': ({'Core.lua': '-- C_Item.GetItemMaxStackByID in a comment\n-- gate-allow-api: C_Item.OnlyInAnotherClient asked for on purpose\n'
+                            'local CI, at = C_Item, ItemLocation and ItemLocation.CreateEmpty and ItemLocation:CreateEmpty()\n'
+                            'function Api_okMax(id) return CI.GetItemMaxStackSizeByID and CI.GetItemMaxStackSizeByID(id), at and CI.GetItemMaxStackSize(at) end\n'
+                            'function Api_okRunes() return C_Engraving and C_Engraving.IsEngravingEnabled(), C_Item.OnlyInAnotherClient end\n'
+                            'local function mine() local CI = { Mine = function() end }; return CI.Mine() end\nfunction Api_okOther(CI) mine(); return CI.Whatever end'}, None),
     'gone_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("LEARNED_SPELL_IN_TAB")\nf:RegisterEvent("SPELLS_CHANGED")'},
                    'LEARNED_SPELL_IN_TAB, which WoW Forever\'s client does not have'),
     'gone_event_pcall': ({'Core.lua': 'local f = CreateFrame("Frame")\nfor _, e in ipairs({ "SKILL_LINES_CHANGED",\n  "LEARNED_SPELL_IN_TAB" }) do pcall(f.RegisterEvent, f, e) end'},
