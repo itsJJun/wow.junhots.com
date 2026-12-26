@@ -368,11 +368,14 @@ def a_kill_five_levels():
     A quest that starts from an item a monster drops: its fight is at the pickup (The Runed Scroll, a level 26 monster at level 18)."""
     DL = json.load(open(os.path.join(ROOT, 'scripts/data/quest-drop-level.json')))['q']
     QA, K = json.load(open(os.path.join(D, 'quests-all.json')))['q'], json.load(open(os.path.join(ROOT, 'scripts/data/quest-kills.json')))['k']
+    # (24 Dec: the list gives a quest with no monsters a stand-in of 8: a talk, a scene or a walk has nothing to kill. A Tale of Sorrow is a story you listen to)
+    T = json.load(open(os.path.join(ROOT, 'scripts/route-clock/tasks.json')))['q']
+    fight = lambda q: T[q][1] == 'kills' if q in T else (QA.get(q) or [None] * 21)[20] is not None or [k[2] for k in K[q]] != [8]
     bad = []
     for rid, r in routes(False):
         first = {}
         for i, s in enumerate(r['steps']):
-            if s.get('t') in ('do', 'turnin') and s.get('q') and str(s['q']) in K and not (s['t'] == 'turnin' and str(s['q']) in DL):
+            if s.get('t') in ('do', 'turnin') and s.get('q') and str(s['q']) in K and fight(str(s['q'])) and not (s['t'] == 'turnin' and str(s['q']) in DL):
                 first.setdefault(s['q'], (i, s))
             if s.get('t') == 'accept' and not s.get('in') and str(s.get('q')) in DL and DL[str(s['q'])] - 5 > int(s.get('lv') or 1):
                 bad.append('%s line %d: %s (%s) starts from a level %d monster at level %s' % (rid, i + 1, (QA.get(str(s['q'])) or ['?'])[0], s['q'], DL[str(s['q'])], s.get('lv')))
@@ -420,11 +423,28 @@ def a_drop_needs():
     return bad
 
 
+def a_left_minutes():
+    """A left-out quest with an impossible reason (board thread, 24 Dec): "about 20 seconds for 8,300 xp, the route reaches 60 about 2734 min
+    later". The trial had put a level 58 quest at level 56 and counted hours of kills. Later can't be much more than the quest's own time, the
+    trips to it (45 min for each quest that comes with it) and nothing else."""
+    bad = []
+    for rid, r in routes(False):
+        for q, why in (r.get('left') or {}).items():
+            m = re.match(r'slower: about (\d+) (seconds|min) for ([^;]*); the route reaches 60 about (\d+) min later', why)
+            if not m:
+                continue
+            own, late = int(m[1]) if m[2] == 'min' else 1, int(m[4])
+            n = 1 + (m[3].count(',') + 1 if '(with ' in m[3] else 0)
+            if late > 60 and late > own + 45 * n:
+                bad.append('%s: %s "%s"' % (rid, q, why))
+    return bad
+
+
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right,
           'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup, 'inside-part': a_inside_part,
           'dungeon-visit-first': a_dungeon_visit_first, 'far-under-level': a_far_under_level,
-          'goal-has-line': a_goal_has_line, 'kill-five-levels': a_kill_five_levels, 'run-level': a_run_level, 'offer-gone': a_offer_gone, 'drop-needs': a_drop_needs}
+          'goal-has-line': a_goal_has_line, 'kill-five-levels': a_kill_five_levels, 'run-level': a_run_level, 'offer-gone': a_offer_gone, 'drop-needs': a_drop_needs, 'left-minutes': a_left_minutes}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:

@@ -255,6 +255,8 @@ def left_short(why):
     # the weigh pass's reasons (6 Dec: every quest on the route or a reason), in a few words
     m = re.match(r'slower: .*; the route reaches 60 (?:about (\d+) min (later with it|sooner without it)|no sooner with it)$', why)
     if m: return '%s min faster without it' % m.group(1) if m.group(1) else 'no faster with it'
+    # (24 Dec: a quest that would bring 60 before the route's last dungeon, class or gear quests, which then come after it)
+    if re.match(r'slower: .*; with it you are 60 before the last dungeon, class or gear quests of the route$', why): return 'you would be 60 before the last dungeon quests'
     # (6 Dec, route PR 288: "not worth the time: about 108 min for 34582 xp at level 37 (the route earns that in 71 min)":
     # the time it costs over the route's own pace, as before)
     m = re.match(r'not worth the time: about (\d+) min for \d+ xp at level \d+ \(the route earns that in (\d+) min\)$', why)
