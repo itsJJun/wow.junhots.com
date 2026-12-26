@@ -3428,7 +3428,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!R || HELD || !hereStop || !QA) return; var k = 'lr.hold.' + R.id;
     if (alsoHere(hereStop).length) ls.set(k, JSON.stringify({ k: stKeys(hereStop), tk: Object.keys(ticks) })); else if (ls.get(k)) ls.set(k, '');
   }
-  var NPANS = null, NPNEW = null;   // (is a trip to the stops around you worth it: the answers, see catchUp0)
+  var NPANS = null, NPNEW = null, NPN = 0;   // (is a trip to the stops around you worth it: the answers, one for each time a redraw asks, see catchUp0)
   function catchUpDone() {
     cuHT = null;
     if (!pick || !skipStop) return;
@@ -3440,7 +3440,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var NFNEW = null;   // (the trip's order asked in this redraw, or this load of game files: its key)
   function catchUp0(L, win) {
     var pick0 = pick; pick = null; skipStop = null; skipped = []; PMN.c = {}; PMN.hs = {};   // (pick0: the trip back shown before this draw)
-    NEARF = null;   // (a draw with no trip back, or one that never gets to the nearby order, must not keep the last draw's choice: CI 4 Dec)
+    NPN++; NEARF = null;   // (a draw with no trip back, or one that never gets to the nearby order, must not keep the last draw's choice: CI 4 Dec)
     if (!L || !hereStop) return;   // (at 60 too: only quests in your log weigh then, so a hand-in ahead never lacks its objective; CI 6 Dec, Orc Shaman 60, A Taste of Flame)
     var g = greyAt(L), skip = (ls.get('lr.skip') || '').split('|').map(moreName), best = null, cands = [];
     var PACE = paceAhead(L);
@@ -3462,7 +3462,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // where your game files say you are: stops in that zone (or within 800 yards)
     var wh = snap && snap.where, whOk = !!(wh && wh.cont != null && wh.wx != null);
     var npL = []; if (whOk) logQ.forEach(function (v, q) { npL.push(q + (v.ready ? 'r' : '')); });
-    var npK = whOk ? [R.id, wh.cont, Math.round(wh.wx), Math.round(wh.wy), snap.t || 0, L, snap.done ? snap.done.length : 0, npL.sort().join(','), ls.get('lr.skip') || '', ls.get('lr.logoff') || '', dunSig() || 1].join(':') : '';
+    var npK = whOk ? [R.id, wh.cont, Math.round(wh.wx), Math.round(wh.wy), snap.t || 0, snap.level || 0, snap.done ? snap.done.length : 0, npL.sort().join(','), ls.get('lr.skip') || '', ls.get('lr.logoff') || '', dunSig() || 1].join(':') : '';
     var nearYou = function (st) { var s = whOk && stW(st); return !!s && s.w[0] === wh.cont && (zn(s.z) === wh.zone || Math.hypot(s.w[1] - wh.wx, s.w[2] - wh.wy) < 800); };
     // quests in your log with lines left at a stop you did only some of, on the trip back shown when the new game files came (kept with the
     // other answers, so a reload shows the same); -> their stops in this part
@@ -3534,9 +3534,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var hx = 0, hs = 0, hq = {};
         here0.forEach(function (st) { st.rows.forEach(function (r) { if (r.k !== 'step' || isDone(r)) return; hs += rowSecs(r); stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q && open(s.q) && !other(s, c) && !hq[s.q]) { hq[s.q] = 1; hx += xpAt(s, L); } }); }); });
         // (asked once per game files, place and switches: a tick moves the pace ahead a little, so it opened a trip of 26 stops from one
-        // hand-in. 24 Dec order check, Troll Shaman 14, Call of Fire ticked with Durotar's first part skipped)
-        var npA = NPANS && NPANS.k === npK ? NPANS.a[c.idx + ':' + c.name] : null, npY = npA != null ? npA === 1 : hx > 0 && hx / Math.max(60, hs) >= PACE;
-        if (!NPNEW || NPNEW.k !== npK) NPNEW = { k: npK, a: NPANS && NPANS.k === npK ? Object.assign({}, NPANS.a) : {} }; NPNEW.a[c.idx + ':' + c.name] = npY ? 1 : 0;
+        // hand-in. 24 Dec order check, Troll Shaman 14, Call of Fire ticked with Durotar's first part skipped. The level is your game file's: the one a
+        // tick gives asked again, and the untick with it. CI 26 Dec, Human Warrior 54)
+        var npO = NPANS && NPANS.k === npK && NPANS.a[c.idx + ':' + c.name], npA = npO ? npO[Math.min(NPN, npO.length) - 1] : null, npY = npA != null ? npA === 1 : hx > 0 && hx / Math.max(60, hs) >= PACE;
+        if (!NPNEW || NPNEW.k !== npK) NPNEW = { k: npK, a: NPANS && NPANS.k === npK ? Object.assign({}, NPANS.a) : {} };
+        if (!npO) { var npW = NPNEW.a[c.idx + ':' + c.name] = NPNEW.a[c.idx + ':' + c.name] || []; while (npW.length < NPN) npW.push(npY ? 1 : 0); }
         if (npY) { v.sts = here0; v.st = here0[0]; v.rank = 2; v.near = 1; }
       }
       if (!cur && pmOn() && !v.near) {   // the answer given before for this part stays (where you stand always counts)
@@ -4009,6 +4011,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
 
   function render() {
     if (!R) return;
+    NPN = 0; NPNEW = null;
     upMine = myUps();
     if (R.n0) R.steps.length = R.n0;
     LOGRUN = false;
