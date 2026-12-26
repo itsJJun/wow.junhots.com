@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-26",
+    "kind": "fix",
+    "title": "jj Gear: long names whole on the Dungeons page",
+    "text": "jj Gear 0.2.80 shows a long item, boss or quest name whole, on two lines, in every list of the dungeon window. Raid pieces the game hasn't answered for yet say \"still loading\", and Onyxia's Lair names its zone.",
+    "link": "/downloads/JunhotsGear.zip",
+    "linkText": "Download jj Gear"
+  },
+  {
+    "date": "2026-12-26",
     "kind": "new",
     "title": "jj Gear: The Barrow Deeps and Hyjal Summit",
     "text": "jj Gear 0.2.79 has the two new raids on its Dungeons page: 22 bosses in the game's order, what each drops, and what beats your gear first. A piece is listed on a boss only when two public raid guides agree. How often it drops is not known yet, so no number is shown.",
