@@ -153,9 +153,12 @@ def addon_dir_from(path, tmp):
         with zipfile.ZipFile(path) as z:
             z.extractall(tmp)
         tops = [d for d in os.listdir(tmp) if os.path.isdir(os.path.join(tmp, d))]
-        if len(tops) != 1:
+        # (a zip may bring folders the game reads on demand beside its addon: jj Travel's walking maps)
+        import lod
+        main, demand = lod.split([os.path.join(tmp, d) for d in tops])
+        if len(main) != 1:
             sys.exit(f'{path}: expected one addon folder in the zip, found {tops}')
-        return os.path.join(tmp, tops[0])
+        return main[0]
     return os.path.normpath(path)
 
 
@@ -664,6 +667,21 @@ def _toc_version(text):
     return m.group(1) if m else ''
 
 
+def check_on_demand(d, fp, rep, others):
+    """The folders the game reads on demand that belong to this addon: the same static checks, and the addon's own version."""
+    import lod
+    for n, p in lod.split([d])[1].items():
+        f = FP.scan_addon(p)
+        r = Report(n)
+        check_static(p, f, r, others)
+        rep.errors += [f'{n}: {x}' for x in r.errors]
+        rep.warns += [f'{n}: {x}' for x in r.warns]
+        rep.overlaps += [f'{n}: {x}' for x in r.overlaps]
+        if f['version'] != fp['version']:
+            rep.err(f'{n} is version {f["version"]}, {fp["addon"]} is {fp["version"]}: they ship together')
+        rep.note(f'{n}: read on demand, {len(f["globals"])} globals')
+
+
 def check_stale(arg, d, fp, rep):
     """A source folder older than a build of the same addon next to it (5 Dec: junhots-map/src stayed 0.2.4 while
     work/ held 0.2.8 with the new kit; gating src failed on fixes that had already shipped)."""
@@ -735,6 +753,7 @@ def main():
         else:
             rep.note(f'compared with {len(others)} other addons: ' + ', '.join(sorted(others)))
         check_static(d, fp, rep, others)
+        check_on_demand(d, fp, rep, others)
         check_stale(a.addon, d, fp, rep)
         if not a.no_load:
             import loadtest

@@ -77,7 +77,7 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
-import json, os, re, struct, subprocess, sys, tempfile, zipfile
+import json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -873,6 +873,46 @@ def bindheader_cases(root):
     return bad
 
 
+def on_demand_cases(root):
+    """26 Dec (jj Travel 1.12.81): folders the game reads only when an addon asks, and whose a timer is."""
+    main = ('local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:SetScript("OnEvent", function()\n'
+            'GateLodPart = {}; local ok, why = C_AddOns.LoadAddOn("GateLod_Part"); GateLodSaid = tostring(ok) .. ":" .. tostring(why) end)\n')
+    head = '## LoadOnDemand: 1\n## Dependencies: GateLod\n## Version: %s'
+    bad = 0
+    sys.path.insert(0, os.path.dirname(HERE))
+    import together as TG
+    for name, part, ver, want in (('demand_ok', 'GateLodPart.x = 1\n', '1', None), ('demand_error', 'GateLodPart.x.y = 1\n', '1', 'GateLod_Part/Part.lua:1'),
+                                  ('demand_version', 'GateLodPart.x = 1\n', '2', 'they ship together'),
+                                  ('demand_slow', 'local t = debugprofilestop() while debugprofilestop() - t < 320 do end\n', '1', 'make the folder smaller'), ('demand_static', 'ReloadUI()\n', '1', 'ReloadUI')):
+        at = os.path.join(root, name)
+        d = make(at, 'GateLod', {'Core.lua': main})
+        make(at, 'GateLod_Part', {'Part.lua': part, '_toc_head': head % ver})
+        z = os.path.join(root, name + '.zip')
+        with zipfile.ZipFile(z, 'w') as f:
+            for r, _, fs in os.walk(at):
+                for x in fs:
+                    f.write(os.path.join(r, x), os.path.relpath(os.path.join(r, x), at))
+        p = subprocess.run([sys.executable, GATE, z], capture_output=True, text=True)
+        ok = (p.returncode == 0 and 'read GateLod_Part on demand' in p.stdout) if want is None else (p.returncode == 1 and want in p.stdout)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else '\n' + p.stdout + p.stderr)); bad += not ok
+        if want is None:
+            lua, game, names = TG.boot([d])
+            ok = names == ['GateLod'] and game.G['GateLodSaid'] == 'true:nil' and game.G['GateLodPart']['x'] == 1
+            shutil.rmtree(os.path.join(at, 'GateLod_Part'))
+            lua, game, names = TG.boot([d])
+            ok = ok and game.G['GateLodSaid'] == 'false:MISSING'
+            print(('ok  ' if ok else 'FAIL') + ' demand_missing'); bad += not ok
+    at = os.path.join(root, 'timer_owner')
+    a = make(at, 'GateTimerA', {'A.lua': 'GateTimerAsk = function(f) C_Timer.After(1, function() f() end) end\n'})
+    b = make(at, 'GateTimerB', {'B.lua': 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function()\n'
+                                         'GateTimerAsk(function() C_Timer.After(1, function() GateTimerDone = true end) end) end)\n'})
+    lua, game, _ = TG.boot([a, b])
+    who = [str(r.addon) for r in game.runs.values() if r.what == 'timer']
+    ok = bool(game.G['GateTimerDone']) and who == ['GateTimerA', 'GateTimerB']
+    print(('ok  ' if ok else 'FAIL') + f' timer_owner {who if not ok else ""}'); bad += not ok
+    return bad
+
+
 def mutrun_cases(root):
     """19 Dec (board, Gear 0.2.46-0.2.48): the mutation runner was given a test name that did not exist; python's
     "can't open file" exit counted as a catch, so every mutation of three releases read CAUGHT with no test run.
@@ -1509,6 +1549,7 @@ def main():
         bad += fight_cases(root)
         bad += extract_cases()
         bad += mutrun_cases(root)
+        bad += on_demand_cases(root)
         bad += bindheader_cases(root)
         bad += together_cases(root)
         bad += stop_cases(root)
@@ -1518,7 +1559,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 1 + len(FIGHTS)
+    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 2 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
