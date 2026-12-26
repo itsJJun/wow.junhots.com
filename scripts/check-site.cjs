@@ -4936,7 +4936,7 @@ print(json.dumps([
       n > 3000 && !bad.length ? ok('search', 'item pages', n + ' durabilities, each whole; armor from 1,000 with its comma') : fail('search', 'item pages', n + ' ' + bad.length + ': ' + bad.slice(0, 4).join(' | ')); }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'new_items.py'), '--check'], { encoding: 'utf8' }), T = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/new-items.json'), 'utf8')), pg = await newPage(), bad = [];
       const ids = [Object.keys(T.items).find(i => T.src[i] && T.src[i][1]), Object.keys(T.items).find(i => T.src[i] && !T.src[i][1]), Object.keys(T.items).find(i => !T.src[i] && T.items[i].c === 2)];
-      for (const i of ids) { await pg.goto(BASE + 'item/' + i, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(n => document.querySelector('h1') && document.querySelector('h1').textContent === n && !document.querySelector('.hq-loading'), T.items[i].n), 15000);
+      for (const i of ids) { await pg.goto(BASE + 'item/' + i, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(n => document.querySelector('h1') && document.querySelector('h1').textContent === n && !!document.querySelector('.hd') && !document.querySelector('.hq-loading'), T.items[i].n), 15000);   // (live, the Worker's page has the name before the page is drawn)
         const t = await pg.evaluate(() => (document.querySelector('.hd') || document.body).innerText.replace(/\s+/g, ' ')), src = T.src[i]; if (!t.includes(T.items[i].n) || !T.items[i].tt.every(l => t.includes(l[0].replace(/\s+/g, ' '))) || src && !t.includes(src[0]) || src && src[1] && !t.includes(src[1]) || src && !src[1] && !/don't know which boss/.test(t)) bad.push(i + ' ' + t.slice(0, 300)); }
       g.status === 0 && !bad.length ? ok('search', '/item/', g.stdout.trim() + ', ' + Object.keys(T.items).length + ' items from what players wear') : fail('search', '/item/', (g.stdout + g.stderr).slice(-300) + bad.join(' | ')); await pg.context().close(); }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'season_items.py'), '--check'], { encoding: 'utf8' }), I = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/index.json'), 'utf8')).i;
@@ -6682,6 +6682,9 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     no === 1 ? ok('sweep26', '/gear-upgrades/', '"No gear loaded" once') : fail('sweep26', '/gear-upgrades/', '"No gear loaded" ' + no + ' times');
     await at('rares/', 1440); await until(pg, () => pg.evaluate(() => !!document.querySelector('.rr-cl rect')), 15000); const rr = await pg.evaluate(() => { const r = document.querySelector('.rr-cl rect'); return [+r.getAttribute('rx'), +r.getAttribute('height')]; });
     rr[0] < rr[1] * .2 ? ok('sweep26', '/rares/', 'square marks for rares close together') : fail('sweep26', '/rares/', rr.join(' of '));
+    for (const w of [830, 960, 1100, 1240, 1300]) { await at('tailoring-finder/', w); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#picks .pick').length === 3), 20000);   // the live check, 26 Dec: "about 1 sold every 2 days" broke in one card of three
+      const p = await pg.evaluate(() => { const P = [...document.querySelectorAll('#picks .pick')]; P[0].querySelector('.cs > span').textContent = 'about 1 sold every 2 days'; dispatchEvent(new Event('resize')); return P.map(e => Math.round(e.offsetHeight)); });
+      Math.max(...p) - Math.min(...p) <= 2 ? ok('sweep26', '/tailoring-finder/ @' + w, 'the best three have one height') : fail('sweep26', '/tailoring-finder/ @' + w, 'the best three: ' + p.join('/') + ' px high'); }
     await pg.context().close();
   }
 
