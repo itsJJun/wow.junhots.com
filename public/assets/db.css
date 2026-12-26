@@ -172,7 +172,7 @@
 .hd-qc { font-weight: 600 !important; }
 .hd-srcl { font-size: 13px; color: var(--hquiet); }
 .hd-la { display: inline-flex !important; align-items: center; gap: 9px; } .hq-tbl:not(:has(.hd-bt)) td.nm > .hd-la { vertical-align: middle; }   /* a name level with the numbers of its row */
-.hd-la.q0t, .hd-bsd a.q0t, .hd-bor a.q0t { color: #9d9d9d !important; } .hd-la.q1t, .hd-bsd a.q1t, .hd-bor a.q1t { color: #fff !important; } .hd-la.q2t, .hd-bsd a.q2t, .hd-bor a.q2t { color: #1eff00 !important; } .hd-la.q3t, .hd-bsd a.q3t, .hd-bor a.q3t { color: #4d9dff !important; } .hd-la.q4t, .hd-bsd a.q4t, .hd-bor a.q4t { color: #c27cf2 !important; } .hd-la.q5t, .hd-bsd a.q5t, .hd-bor a.q5t { color: #ff8000 !important; }
+.hd-la.q0t, :is(.hd-bsd, .mw) a.q0t, .hd-bor a.q0t { color: #9d9d9d !important; } .hd-la.q1t, :is(.hd-bsd, .mw) a.q1t, .hd-bor a.q1t { color: #fff !important; } .hd-la.q2t, :is(.hd-bsd, .mw) a.q2t, .hd-bor a.q2t { color: #1eff00 !important; } .hd-la.q3t, :is(.hd-bsd, .mw) a.q3t, .hd-bor a.q3t { color: #4d9dff !important; } .hd-la.q4t, :is(.hd-bsd, .mw) a.q4t, .hd-bor a.q4t { color: #c27cf2 !important; } .hd-la.q5t, :is(.hd-bsd, .mw) a.q5t, .hd-bor a.q5t { color: #ff8000 !important; }
 .hd-la:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .hq-tbl td.ty { color: var(--hquiet); font-size: 13px; white-space: nowrap; } .hq-tbl td.ty .hd-pi { margin-right: 7px; }
 .hq-tbl td.pr { color: var(--hink); }

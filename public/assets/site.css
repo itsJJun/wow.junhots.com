@@ -1132,9 +1132,9 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
 
 /* ==== Light theme: nothing pale on paper (22 Dec, designer's look at the page frame). Colours made for the dark look get their
    darker sister here, the game's dividers become one thin line; check-site.cjs "paleink" reads every page. ==== */
-html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q0t { color: #6d6d6d !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q1t { color: var(--ink) !important; }
-html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q2t { color: #138a00 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q3t { color: #1f5fbf !important; }
-html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q4t { color: #7b2fb0 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q5t { color: #b35a00 !important; }
+html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a, .mw a).q0t { color: #6d6d6d !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a, .mw a).q1t { color: var(--ink) !important; }
+html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a, .mw a).q2t { color: #138a00 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a, .mw a).q3t { color: #1f5fbf !important; }
+html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a, .mw a).q4t { color: #7b2fb0 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a, .mw a).q5t { color: #b35a00 !important; }
 html.ws-site[data-theme="light"] .hd-bk.q { color: #8a6400; } html.ws-site[data-theme="light"] .hd-bk.d { color: #7040b8; }
 html.ws-site[data-theme="light"] .hd-bk.c { color: #1f6f8b; } html.ws-site[data-theme="light"] .hd-bk.b { color: #a85200; }
 html.ws-site[data-theme="light"] .hd-bk.v { color: #3c7a1c; }
