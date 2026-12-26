@@ -118,6 +118,20 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
     end
     -- (better alone, and its row says so: no better one goes unsaid)
     local function said(e, new) return e.alone and ns.Compare(ns.Item(e.alone[1])).new >= new - 1e-6 end
+    -- (a piece the others of its set make better: the rows as they stand, bonus and all, do no less than with this one in its
+    -- place. Legguards of Heroism, the sixth of its set, beside Legguards of Glory: 26 Dec)
+    local function held(e, id)
+      if e.id == 0 or not ns.SetOf(e.id) then return false end
+      local function all(other)
+        local h, t = {}, 0
+        for i, k in ipairs(slots) do
+          local v = out[i] == e and other or out[i].id
+          if v ~= 0 and k ~= "mainhand" and k ~= "offhand" then h[v] = true; t = t + ns.Score(ns.Item(v), Lv) end
+        end
+        return t + ns.SetWorth(h, Lv)
+      end
+      return all() >= all(id)
+    end
     local at, bad = {}, {}
     local kinds = not ns.Setup(Lv) and ns.PairKinds(Lv)
     for i, k in ipairs(slots) do at[k] = i end
@@ -147,8 +161,11 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
         local base = own and 0 or y and not y.empty and y.pct or nil
         local better = hb
         if hb == nil then better = base and ns.IsUpPct((c and c.pct or 0) - base) end
+        -- (one to count on: better than the row's own item by the page's 1%, as ns.SetAlone asks. Sorcerer's Bindings did 0.8% more than
+        -- the wrist beside it, but 1.2 points more of the wrist you wear: 26 Dec)
+        if hb == nil and better and sure and y and not y.empty and c then better = c.new * 0.99 > y.new end
         if hb and k == "mainhand" and out[at.offhand] and (out[at.offhand].roll or out[at.offhand].more) then e = { id = e.id, roll = e.roll, more = e.more or out[at.offhand].more } end   -- (said in the other hand's row)
-        if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not e.whole and not said(e, c.new) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
+        if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not e.whole and not said(e, c.new) and not held(e, id) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
       end
     end
     -- (the two hands together: every one-hander with every off hand, best rolls too, the bonus of a set they complete)

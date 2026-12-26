@@ -91,11 +91,16 @@ def main():
         A2U.setdefault(z[7], z[0]); UNAME[z[0]] = z[6]; UCONT[z[0]] = z[1]; ULV[z[0]] = (z[8], z[9])
     for a, zz in npcs['z'].items():
         if zz[1]: A2U.setdefault(int(a), zz[1]); UNAME.setdefault(zz[1], zz[0])
+    # (neutral ones that drop gear of their own are a hunt: Swiftmane, Brontus and nine more were left out until 26 Dec)
+    own = set()
+    for n in range(100):
+        for x in json.load(open(os.path.join(PUB, 'item/data/i%02d.json' % n), encoding='utf-8')).values():
+            if x.get('cn') in ('Armor', 'Weapon') and x.get('q', 0) >= 2: own |= {d[0] for d in (x.get('src') or {}).get('d', []) if x['src'].get('dn') == 1}
     out, zones, skipped = [], {}, []
     for k, v in NPC.items():
         if not isinstance(v, dict) or v.get('6') not in (2, 4) or not v.get('1'): continue
         # not a hunt: friendly to both sides (Wandering Swordsman), unnamed placeholders, or no level (not spawned yet)
-        if v.get('13') == 'AH' or v['1'] == 'Unknown' or not v.get('4') or int(v['4']) > 63: continue   # 9999 = the data's "not set"
+        if v.get('13') == 'AH' and int(k) not in own or v['1'] == 'Unknown' or not v.get('4') or int(v['4']) > 63: continue   # 9999 = the data's "not set"
         sp = v.get('7')
         if isinstance(sp, list) and v.get('9'):   # spawns given as a list: they're all in the NPC's own zone ('9')
             sp = {str(v['9']): [p for grp in sp for p in (grp if grp and isinstance(grp[0], list) else [grp])]}

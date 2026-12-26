@@ -99,6 +99,7 @@ CID = {'WARRIOR': 1, 'PALADIN': 2, 'HUNTER': 3, 'ROGUE': 4, 'PRIEST': 5, 'SHAMAN
 INV = {1: [1], 2: [2], 3: [3], 16: [15], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 13: [16], 21: [16], 17: [16],
        22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18]}
 LIMITS = json.load(open(os.path.join(HERE, 'data', 'limits.json')))
+DW = {'ROGUE': 10, 'WARRIOR': 20, 'HUNTER': 20}   # (nobody holds two weapons before Dual Wield: gear-score.js DUAL_WIELD_LEVEL)
 def worn_cases(W, quick):
     # one random outfit a case (always the same ones): what the class can wear at that level, about one slot in five empty; good
     # pieces often enough that yours win a slot now and then; one in three with the pieces of an item set on (its bonus counts),
@@ -128,6 +129,7 @@ def worn_cases(W, quick):
                 for L, turn in [(L, n) for L in ((30,) if quick else (18, 34, 58)) for n in range(int(os.environ.get('OUTFITS', 1)))]:
                     rnd, slots, two = random.Random('%s %s %d %d' % (c, s, side, L) + (' %d' % turn if turn else '')), collections.defaultdict(list), False
                     for i in can:
+                        if items[i]['inv'] == 22 and L < DW.get(c, 99): continue   # (the game puts no weapon in the off hand of a class that can't hold two: a warlock with one, 26 Dec)
                         if L - 15 <= (items[i].get('rl') or 0) <= L or (items[i].get('il') or 0) in range(L, L + 12) and (items[i].get('rl') or 0) <= L:
                             for g in INV[items[i]['inv']]: slots[g].append(i)
                     worn = {}
@@ -227,6 +229,10 @@ def compare_beside(site, addon):
         for g in sorted(set(A) | set(B)):
             a, b = sorted(A[g]), sorted(B[g]); n += 1
             for x in b: seen[x[0]] += 1; seen['pair'] += x[4] != 0
+            if g in ('finger', 'trinket'):   # one ring is no tip for two fingers (board, 26 Dec: Emperor's Seal on both rows)
+                for who, l in (('site', a), ('jj Gear', b)):
+                    ids = [x[1] for x in l if x[0] in ('roll', 'more')]; seen['two'] += len(ids) > 1
+                    if len(ids) != len(set(ids)): bad.append((k, g, 'one item in both rows', who, l))
             if [x[:3] + x[4:] for x in a] != [x[:3] + x[4:] for x in b] or any(abs(x[3] - y[3]) > 0.01 for x, y in zip(a, b)): bad.append((k, g, 'site', a, 'jj Gear', b))
     return bad, n, seen
 
@@ -289,8 +295,8 @@ def check_picks(W, tmp):
     none = [k for k, rows in got.items() if not ':worn' in k and k.split(':')[0] in ('ROGUE', 'WARRIOR') and int(k.split(':')[3]) >= 20 and k.split(':')[4] == str(DEFAULT_SRC)
             and not any(NAME[r['name']] == 'ranged' and r['id'] for r in rows)]
     if none: fails.append('picks: no ranged weapon for %d rogue and warrior lists, e.g. %s' % (len(none), none[:3]))
-    # nobody gets a weapon for the off hand before Dual Wield (rogues 10, warriors and hunters 20: gear-score.js DUAL_WIELD_LEVEL)
-    dw, inv = {'ROGUE': 10, 'WARRIOR': 20, 'HUNTER': 20}, {int(i): x[7] for i, x in json.load(open(os.path.join(PUB, 'item/data/index.json')))['i'].items()}
+    # nobody gets a weapon for the off hand before Dual Wield
+    dw, inv = DW, {int(i): x[7] for i, x in json.load(open(os.path.join(PUB, 'item/data/index.json')))['i'].items()}
     early = [(k, r['id']) for k, rows in got.items() if not ':worn' in k and int(k.split(':')[3]) < dw.get(k.split(':')[0], 99)
              for r in rows if r['name'] == 'Off hand' and inv.get(r['id']) in (13, 22)]
     if early: fails.append('picks: a weapon in the off hand before Dual Wield in %d lists, e.g. %s' % (len(early), early[:3]))
@@ -308,7 +314,7 @@ def check_picks(W, tmp):
     print('your own gear: %d outfits, %d slots, %d of them yours (%s): %d differ' % (len(own), n, sum(kept.values()), ', '.join('%s %d' % x for x in sorted(kept.items()) if x[1]), len(diff)))
     for d in diff[:12]: print('  ', *d)
     if diff: fails.append('your own gear: %d slots differ between the site and jj Gear' % len(diff))
-    if not all(kept[g] for g in (('chest',) if quick else ('finger', 'hands2', 'chest'))): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
+    if not (sum(kept.values()) if quick else all(kept[g] for g in ('finger', 'hands2', 'chest'))): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
     diff, n, seen = compare_beside(beside, ag)
     print('beside the rows: %d slots with a roll (%d) or better from a source switched off (%d), two together in %d, a set\'s piece better alone in %d, a whole set of yours beaten together in %d: %d differ' % (n, seen['roll'], seen['more'], seen['pair'], seen['alone'], seen['all'], len(diff)))
     for d in diff[:12]: print('  ', *d)
@@ -321,6 +327,7 @@ def check_picks(W, tmp):
     if not seen['pair']: fails.append('beside the rows: no one-hander and off hand beats a row together in any case: this step no longer tests them')
     if not seen['alone']: fails.append("beside the rows: no set's piece better alone in any case: this step no longer tests them")
     if not seen['all'] and not quick: fails.append('beside the rows: no worn set beaten by all the picks together in any case: this step no longer tests them')
+    if not seen['two']: fails.append('beside the rows: no two ring or trinket tips together in any case: this step no longer tests them')
     if not (seen['roll'] and seen['more']): fails.append('beside the rows: no roll or no switched-off source in any case: this step no longer tests them')
     stats, ex = compare(got, ag, places)
     bad = stats['different item'] + stats['different score'] + stats['different source'] + stats['no list in jj Gear']
