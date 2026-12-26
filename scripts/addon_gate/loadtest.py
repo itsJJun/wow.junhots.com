@@ -20,6 +20,7 @@ import json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import apinames as APN  # noqa: E402
 import fingerprint as FP  # noqa: E402
 
 DEFAULT_BUDGET_MS = 250   # per single script run (one event handler, one timer, one OnUpdate)
@@ -742,6 +743,10 @@ G.C_Item = {
   RequestLoadItemDataByID = function() end, DoesItemExistByID = function() return true end, IsItemDataCachedByID = function() return true end,
   GetItemSpell = function() return nil end, GetItemCooldown = function() return 0, 0, 0 end, GetDetailedItemLevelInfo = function() return 1 end,
 }
+-- calls that want an ItemLocation: a number, link or name there is an error, as in the game (jj Market 0.9.202, Jun's play 25 Dec: BankAway.lua:18)
+for n in ("@LOCATION_CALLS@"):gmatch("%w+") do
+  G.C_Item[n] = function(at) if type(at) == "number" or type(at) == "string" then error("bad argument #1 to '" .. n .. "' (Usage: C_Item." .. n .. "(itemLocation))", 2) end end
+end
 G.C_Container = {
   GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end, GetContainerItemInfo = function() return nil end,
   GetContainerItemLink = function() return nil end, GetContainerItemID = function() return nil end,
@@ -898,7 +903,7 @@ function GAME.Env(addon)
   })
 end
 return GAME
-'''
+'''.replace('@LOCATION_CALLS@', ' '.join(n for n, at in APN.load().get('C_Item', {}).items() if at))
 
 
 def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=None, mem_only=False):

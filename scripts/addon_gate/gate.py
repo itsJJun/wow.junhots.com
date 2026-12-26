@@ -27,6 +27,7 @@ faulthandler.enable()   # (22 Dec: one run in some 190 died with a bare "Segment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import apinames as APN  # noqa: E402
 import fingerprint as FP  # noqa: E402
 
 OURS = re.compile(r'^(Junhots|!Junhots|GearSnapshot)')
@@ -439,6 +440,7 @@ def check_static(d, fp, rep, others):
     # 3. Forever rules + taint
     known = load_json(KNOWN_FILE, {})
     game_events, gone_events = load_events(), load_events(GONE_FILE)
+    game_api, api_ok = APN.load(), {x for s in srcs.values() for x in APN.ALLOW.findall(s)}
     for rel, s in sorted(srcs.items()):
         if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:
             continue  # third-party libraries embedded as-is (their authors' code)
@@ -446,6 +448,9 @@ def check_static(d, fp, rep, others):
             continue  # data tables
         code = FP.strip_comments(s)
         lines, raw = code.split('\n'), s.split('\n')
+        for n, full, kind, use in APN.problems(code, game_api, api_ok):   # (jj Market 0.9.202, Jun's play 25 Dec)
+            if not suppressed(raw, n):
+                rep.err(f'{rel}:{n}: ' + APN.said(full, kind, use))
         for n, ln in enumerate(lines, 1):
             if suppressed(raw, n):
                 continue

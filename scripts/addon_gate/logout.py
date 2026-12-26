@@ -430,12 +430,13 @@ def run(addon_dir, svs=(), player=None, with_dirs=(), kinds=KINDS):
     def fill():
         lua, game, ns, sn = boot(list(svs), 0)
         game.Login(ns, False); game.Timers(6); game.Play(); game.Logout()
-        return game.SaveText(sn)
+        return game.SaveText(sn), [LT.first_line(game.errors[i].err) for i in range(1, len(game.errors) + 1)]
     seed = os.path.join(HERE, 'saves', os.path.basename(os.path.normpath(addon_dir)) + '.lua')   # (a player of some weeks)
     svs = ([seed] if os.path.exists(seed) else []) + list(svs)
     text = pool.map([('fill', fill)])['fill']
     if isinstance(text, Exception):
         raise text
+    text, played = text
     sv1 = os.path.join(tmp, 'saved.lua')
     open(sv1, 'w', encoding='utf-8', errors='surrogateescape').write(text)
 
@@ -561,7 +562,7 @@ def run(addon_dir, svs=(), player=None, with_dirs=(), kinds=KINDS):
     stale = [(how, k, ps, hl[(how, k)]) for how, k, ps, _ in stale]
     import shutil
     shutil.rmtree(tmp, ignore_errors=True)
-    return {'n': len(saved), 'rows': rows, 'stale': stale, 'bad': bad, 'before': before, 'errs': {str(k): (r[-1] if ok(r) else [str(r)]) for k, r in list(early.items()) + list(late.items())}}
+    return {'played': played, 'n': len(saved), 'rows': rows, 'stale': stale, 'bad': bad, 'before': before, 'errs': {str(k): (r[-1] if ok(r) else [str(r)]) for k, r in list(early.items()) + list(late.items())}}
 
 
 def run_all(addon_dir, svs=(), player=None, with_dirs=()):
@@ -572,7 +573,7 @@ def run_all(addon_dir, svs=(), player=None, with_dirs=()):
     if r and os.path.exists(two):
         x = run(addon_dir, (), two, with_dirs)
         r['n'] = max(r['n'], x['n'])
-        r['rows'] += x['rows']; r['stale'] += x['stale']; r['bad'] += x['bad']
+        r['played'] += x['played']; r['rows'] += x['rows']; r['stale'] += x['stale']; r['bad'] += x['bad']
         for k, e in x['errs'].items():
             r['errs'][k] = r['errs'].get(k, []) + e
     return r
@@ -611,6 +612,9 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
         return
     if not r:
         return
+    # (jj Market 0.9.202, Jun's play 25 Dec: its window at the bank stopped with an error. This play had a full bank and heard such errors, and nobody was told)
+    for e in list(dict.fromkeys(r['played']))[:5]:
+        rep.err(f'played with things in the bags, bank, mailbox and auction house: {e[:300]}')
     for key, e in r['bad'][:3]:
         rep.err(f'saved data at logout: the case {key} could not run ({e[:200]})')
     src = '\n'.join(open(os.path.join(b, f), encoding='utf-8', errors='replace').read()
@@ -716,6 +720,7 @@ if __name__ == '__main__':
         print(f'  {scene:12} {w:8} {p[:80]} x{len(d["n"])}  {",".join(sorted(d["k"]))[:90]}  e.g. {str(d["ex"][0])[-60:]}: {str(d["ex"][1])[:50]} -> {str(d["ex"][2])[:50]}')
     for how, k, ps, h in r['stale']:
         print(f'  STALE {how} {k}: {len(ps)} e.g. {ps[:3]}  after next login still: {h if isinstance(h, Exception) else len(h)}')
+    for e in dict.fromkeys(r['played']): print('  ERROR while playing', e[:300])
     if a.verbose:
         for k, e in r['errs'].items():
             if e: print('   err', k, sorted(set(e))[:4])
