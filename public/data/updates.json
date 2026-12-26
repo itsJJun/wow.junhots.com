@@ -2,6 +2,22 @@
   {
     "date": "2026-12-26",
     "kind": "new",
+    "title": "jj Gear: The Barrow Deeps and Hyjal Summit",
+    "text": "jj Gear 0.2.79 has the two new raids on its Dungeons page: 22 bosses in the game's order, what each drops, and what beats your gear first. A piece is listed on a boss only when two public raid guides agree. How often it drops is not known yet, so no number is shown.",
+    "link": "/downloads/JunhotsGear.zip",
+    "linkText": "Download jj Gear"
+  },
+  {
+    "date": "2026-12-26",
+    "kind": "new",
+    "title": "jj Gear: one window for a whole dungeon",
+    "text": "Since 0.2.78 the Dungeons page has bosses, quests, drops and the map side by side: who gives a quest, where to hand it in, what a boss does and drops, and which of it is better than yours. The floor plan in the middle comes from jj Map.",
+    "link": "/downloads/JunhotsGear.zip",
+    "linkText": "Download jj Gear"
+  },
+  {
+    "date": "2026-12-26",
+    "kind": "new",
     "title": "Gear for Undermine Reals and from Alterac Valley",
     "text": "Best gear by level and Gear upgrades know the 35 pieces Pix Xizzix in Booty Bay sells for Tarnished Undermine Reals, with their price, and the 33 pieces the Frostwolf and Stormpike sellers in Alterac Mountains have, with the standing each asks. So do 20 more pieces from dungeons, rares and Arathi Basin that people wear and no list named. jj Gear 0.2.77 has the same.",
     "link": "/item/?v=best",
