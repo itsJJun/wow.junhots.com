@@ -6893,8 +6893,10 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
         }
         await bw.setViewportSize({ width: 1440, height: 900 });
         for (const r of l) {
-          const top = all.filter(x => x.slot === r.slot).map(x => x.id).includes(r.id);
-          if (r.you === 'Best of these') { from++; if (top && !/ with luck, from a source you switched off$/.test(r.tip)) bad.push([spec, 'it is the best', r]); }
+          const same = all.filter(x => x.slot === r.slot), top = same.map(x => x.id).includes(r.id);
+          // (your one trinket where the other row stays empty without dungeons: it is right to name the dungeon's better one, the empty row can't)
+          const lone = l.filter(x => x.slot === r.slot).length < same.length && same.some(x => x.id !== r.id && r.tip.includes(x.name + ' is better, from a source you switched off'));
+          if (r.you === 'Best of these') { from++; if (top && !lone && !/ with luck, from a source you switched off$/.test(r.tip)) bad.push([spec, 'it is the best', r]); }
           if (r.you === 'The best') { best++; if (!top || r.beside) bad.push([spec, 'not the best', r]); }
           if (/with luck/.test(r.beside)) roll++;
         }
