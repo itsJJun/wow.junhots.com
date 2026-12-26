@@ -1,0 +1,43 @@
+/* Talent planner: "What other Warlocks play" (talent-most.js). Its three columns stand on the trees' own edges; the room is kept while it loads */
+.mp { --mpg: #f4dc9a; min-height: 118px; }
+html[data-theme="light"] .mp { --mpg: #8a5a10; }
+.mp[hidden] { display: none; } .mp.wf-folded { min-height: 0 !important; }
+.mp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.mp-h h2 { font: 400 19px/1.25 Marcellus, serif; margin: 0; }
+.mp-h > span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mp-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 4px; }
+.mp .mp-c { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 8px 10px; min-height: 44px; padding: 9px 12px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.mp .mp-c:disabled { cursor: default; opacity: 1; }
+.mp .mp-c:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.mp-c b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mp-n { font-size: 15px; font-weight: 600; }
+.mp-o { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mp-o u { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--gold); }
+.mp-b { grid-column: 1 / -1; display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.mp-b i { display: block; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.mp .mp-c.on { background: color-mix(in srgb, var(--gold) 18%, transparent); }
+.mp-c.on b, .mp-c.on .mp-n { color: var(--mpg); }
+.mp-c.on .mp-b i { background: var(--mpg); }
+.mp-d { margin: 4px 0 0; padding: 0 12px; min-height: 20px; font-size: 13px; line-height: 20px; color: var(--muted); }
+.mp-d span { color: var(--ink); margin-left: 12px; white-space: nowrap; }
+.mpk { display: block; width: 0; height: 0; border: 6px solid transparent; pointer-events: none; }
+.mpk.u { border-bottom: 9px solid #fff3d6; border-top: 0; }
+.mpk.d { border-top: 9px solid #fff3d6; border-bottom: 0; }
+.grid > .mpk { position: relative; align-self: start; justify-self: start; margin: -1px 0 0 -2px; z-index: 2; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000); }
+.mp-d .mpk { display: inline-block; margin-right: 6px; }
+html[data-theme="light"] .mp-d .mpk.u { border-bottom-color: #5a4a33; }
+html[data-theme="light"] .mp-d .mpk.d { border-top-color: #5a4a33; }
+.mp-t { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink); font-weight: 600; }
+#topSec .tl-sv.up { margin: 0 0 0 auto; padding: 0; border: 0; }
+@media (max-width: 860px) {
+  .mp { min-height: 250px; }
+  .mp-h { display: block; }
+  .mp-h > span { display: block; margin-top: 2px; }
+  .mp-g { grid-template-columns: 1fr; gap: 0; }
+  .mp .mp-c { padding: 10px; border-radius: 0; }
+  .mp-c b { min-width: 42px; }
+  .mp-c + .mp-c { border-top: 1px solid var(--line); }
+  .mp-d { padding: 0 10px; min-height: 0; }
+  .mp-d:not(:empty) { padding: 6px 10px 0; }
+  .mp-d span { display: block; margin: 4px 0 0; }
+}

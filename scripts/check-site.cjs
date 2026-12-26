@@ -6610,6 +6610,44 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   } }));
   if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone and an 820 px tablet with 40 px taps');
 
+  // ---- tmost: Talent planner, "What other Warlocks play" (26 Dec): every build a button opens spends exactly its points and is then "exactly this build"
+  //      or "what most take", never with arrows; arrows only with all points spent; the shares make 100; an empty or broken answer keeps the page's own count ----
+  console.log('tmost: what other players of your class play');
+  {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 900 });
+    await pg.route('**/api/worn/most', r => r.fulfill({ status: 200, contentType: 'application/json', body: '' }));
+    await pg.goto(BASE + 'talent-planner/#warlock-0-60-0', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#most .mp-c')), 8000);
+    const all = await pg.evaluate(async () => { const bad = [], tick = () => new Promise(r => setTimeout(r, 0)), Q = s => document.querySelector(s), line = () => Q('.mp-d').textContent; let n = 0, exact = 0;
+      for (const c of DATA.classes) for (const l of [10, 14, 24, 35, 47, 60]) {
+        location.hash = '#' + c.id.toLowerCase() + '-0-' + l + '-0'; await tick(); await tick(); const at = c.name + ' ' + l + ' ';
+        if (document.getElementById('most').hidden) { bad.push(at + 'nothing shown'); continue; }
+        const pc = [...document.querySelectorAll('.mp-c b')].reduce((a, b) => a + parseInt(b.textContent), 0); if (pc !== 100) bad.push(at + pc + '%'); if (line()) bad.push(at + 'a line without points');
+        for (let i = 0; i < 3; i++) { const b = Q('.mp-c[data-i="' + i + '"]'); if (b.disabled) { if (!/too few/.test(b.textContent)) bad.push(at + i + ' off'); continue; }
+          const say = b.querySelector('u').textContent; b.click(); await tick(); await tick(); n++; const p = wsTal(), got = [...document.querySelectorAll('.tree h3 > span')].map(x => +x.textContent), s = got.reduce((a, x) => a + x, 0);
+          if (got.join('/') !== say || s !== p.total || got[i] !== Math.max(...got)) bad.push(at + say + ' opened ' + got.join('/') + ' of ' + p.total);
+          if (!/play exactly this build\.$|take, talent by talent\.$/.test(line()) || Q('.grid .mpk') || !Q('.mp-c[data-i="' + i + '"].on')) bad.push(at + say + ': ' + line()); exact += /exactly/.test(line()); } }
+      return { bad, n, exact }; });
+    !all.bad.length && all.n > 100 && all.exact > 5 ? ok('tmost', '/talent-planner/', all.n + ' builds of 9 classes at 6 levels open whole, ' + all.exact + ' of them played exactly like that; shares make 100') : fail('tmost', '/talent-planner/', JSON.stringify(all).slice(0, 600));
+    // the build of 24 Dec's count, then one point moved: arrows both ways, the same numbers in the line, gone again while a point is missing
+    const one = await pg.evaluate(async () => { const tick = () => new Promise(r => setTimeout(r, 0)), o = {}, L = () => document.querySelector('.mp-d').textContent, marks = k => document.querySelectorAll('.grid .mpk.' + k).length;
+      location.hash = '#warlock-0-60-0'; await tick(); await tick(); document.querySelector('.mp-c[data-i="0"]').click(); await tick(); await tick(); const c = wsTal().c, R = wsTal().R;
+      const full = c.tabs[2].nodes.find(n => R[n.id] === n.max && n.r === 1), other = c.tabs[2].nodes.find(n => !R[n.id] && n.r === 1), el = n => document.querySelector('.t[data-n="' + n.id + '"]');
+      for (let i = 0; i < full.max; i++) el(full).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await tick(); o.missing = [L(), marks('u') + marks('d')];
+      for (let i = 0; i < other.max; i++) el(other).click(); const more = c.tabs[1].nodes.find(n => R[n.id] && R[n.id] < n.max) || c.tabs[2].nodes.find(n => n !== full && n !== other && n.r === 1);
+      while (wsTal().total > [...document.querySelectorAll('.tree h3 > span')].reduce((a, x) => a + +x.textContent, 0)) { const before = JSON.stringify(wsTal().R); el(more).click(); if (JSON.stringify(wsTal().R) === before) break; }
+      await tick(); o.line = L(); o.u = marks('u'); o.d = marks('d'); o.name = el(full).nextElementSibling.className; return o; });
+    const say = /they take/.exec(one.line) && [...one.line.matchAll(/(\d+) (talents? they take|you take)/g)].map(m => +m[1]);
+    one.missing[0] === '' && one.missing[1] === 0 && /^Compared with /.test(one.line) && one.u >= 1 && one.d >= 1 && say && say.join() === [one.u, one.d].join() && one.name === 'mpk u' ? ok('tmost', '/talent-planner/', 'one talent swapped: ' + one.line) : fail('tmost', '/talent-planner/ (arrows)', JSON.stringify(one));
+    await pg.hover('#trees .tree:nth-child(1) .t.max'); await pg.waitForTimeout(150); const tp = await pg.evaluate(() => (document.querySelector('#tip .mp-t') || {}).textContent || '');
+    /^(\d+ of \d+|\d+% of) Affliction Warlocks take it/.test(tp) ? ok('tmost', '/talent-planner/', 'the tooltip: ' + tp) : fail('tmost', '/talent-planner/ (tooltip)', tp);
+    const ed = await pg.evaluate(() => { const l = s => [...document.querySelectorAll(s)].map(e => Math.round(e.getBoundingClientRect().left)); return { c: l('.mp-c'), t: l('#trees > .tree') }; });
+    ed.c.length === 3 && ed.c.every((x, i) => Math.abs(x - ed.t[i]) <= 1) ? ok('tmost', '/talent-planner/', 'the three shares stand on the trees\' edges') : fail('tmost', '/talent-planner/ (edges)', JSON.stringify(ed));
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(200);
+    const ph = await pg.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1, low: [...document.querySelectorAll('.mp-c')].filter(e => e.offsetHeight < 43.5).length }));
+    !ph.wide && !ph.low ? ok('tmost', '/talent-planner/ (phone)', 'under each other, 44 px taps') : fail('tmost', '/talent-planner/ (phone)', JSON.stringify(ph));
+    pg.errs.length && fail('tmost', '/talent-planner/', pg.errs.join(' | ')); await pg.context().close();
+  }
+
   // ---- tlook: Talent planner polish (12 Dec, wowf.io look check): class icons on the class chips, tree titles in the heading font, 40px taps on a phone ----
   console.log('tlook: talent planner look');
   {

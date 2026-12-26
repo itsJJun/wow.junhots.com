@@ -19,7 +19,8 @@ Rules (board, 24 Dec):
 - Only who logged out within DAYS days counts. A share is shown from 50 players on (the pages do that, "seen" says how many).
 
   python3 scripts/worn_enchants.py --out out       (--send: and to the site, /api/admin/worn) count: out/worn.json (enchants per class and band), out/worn-gear.json (per class,
-                                                   talent tree and band: items, stats, sets), out/worn-talents.json (per class and level)
+                                                   talent tree and band: items, stats, sets), out/worn-talents.json (per class and level),
+                                                   out/worn-most.json (the Talent planner's part of it)
   python3 scripts/worn_enchants.py --check         the rules for failed calls, tried on made-up answers (no key, no network; in check-site.cjs)
   python3 scripts/worn_enchants.py --probe 500     what the answers hold: field names and counts, no values that could name somebody
 """
@@ -336,6 +337,22 @@ def send(kind, text):
     BAD.append(kind)
 
 
+def most(rows):
+    """what the Talent planner shows (public/assets/talent-most.js), small enough for a page: per class the talent names once, then per level or band
+    of 50 players and more how many took what. {class: {t: [names], r: {"60": {n, k: per tree, s: splits, p: points, b: points by tree, x: whole builds}}}}"""
+    out = {}
+    for r in rows:
+        if r['players'] < 50: continue
+        c = out.setdefault(r['class'], {'t': [], 'r': {}}); T = c['t']
+        def no(n):
+            if n not in T: T.append(n)
+            return T.index(n)
+        pt = lambda d: [x for n, v in d.items() for x in (no(n), [v['ranks'].get(str(k), 0) for k in range(1, max(map(int, v['ranks'])) + 1)])]
+        c['r'][str(r['level'])] = {'n': r['players'], 'k': r['trees'], 's': {k: v for k, v in r['splits'].items() if v > 2}, 'p': pt(r['points']), 'b': [pt(d) if k > 9 else [] for d, k in zip(r['byTree'], r['trees'])],
+                                   'x': [[v, [y for m in re.finditer(r'(.+?):(\d+)(?: |$)', b) for y in (no(m[1]), int(m[2]))]] for b, v in r['builds'].items()]}
+    return out
+
+
 BAD = []
 
 
@@ -371,10 +388,10 @@ def count(tok, out, post=False):
     nest = lambda d: {'|'.join(map(str, k)): v for k, v in d.items()}
     write('worn.json', e=nest(cells(T('ench'))))
     write('worn-gear.json', rows=G.gear())
-    write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=G.talents())
+    tal = G.talents(); write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=tal); write('worn-most.json', c=most(tal))
     s = json.dumps(G.fact, ensure_ascii=False, separators=(',', ':')); open(os.path.join(out, 'worn-items.json'), 'w', encoding='utf-8').write(s); print('worn-items.json', len(G.fact), 'of', len(G.ask), 'things asked for')
     if post:
-        for k, (_, s) in zip(('e', 'gear', 'talents'), DONE): send(k, s)
+        for k, (_, s) in zip(('e', 'gear', 'talents', 'most'), DONE): send(k, s)
         if BAD: sys.exit('not sent: ' + ', '.join(BAD))
 
 

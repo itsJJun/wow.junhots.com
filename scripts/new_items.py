@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Item pages for things players wear that no game file we have knows (24 Dec: 268 of them, most from Hyjal Summit and the Barrow Deeps, open since 9 Dec).
+"""Item pages for things no game file we have describes: what players wear without a page (24 Dec: 268), and all loot of Hyjal Summit and the Barrow Deeps.
 
-  python3 scripts/new_items.py            puts scripts/data/new-items.json on the item pages and in the Items list
+  python3 scripts/new_items.py            puts scripts/data/new-items.json on the item pages and in the Items list (db_pages.py calls it too)
   python3 scripts/new_items.py --check    changes nothing, lists what is missing and exits 1 (site-checks)
-  python3 scripts/new_items.py --table <items-raw.json> [<details.json>]
-                                          makes the list from Blizzard's own answers (.github/workflows/item-answers.yml); details.json = the stats
-                                          under the names our scores use (the Gear thread). An id that has a page already is left out.
+  python3 scripts/new_items.py --table <items-worn.json> <db2 folder> [<details.json> <raid-loot.json>]
+                                          adds to the list from what Blizzard says about an item on whoever wears it (item_answers.py, worn_enchants.py).
+                                          db2 = Item, ItemModifiedAppearance, ItemAppearance.csv of the newest build (wago.tools): icon and kind.
+                                          details = the stats under the names our scores use, raid-loot = the boss (both from the Gear thread)
+  python3 scripts/new_items.py --same     how the lines made here stand to the pages' own, on the items both know
 
-The lines are Blizzard's own words, in the order the item pages have them (db_pages.py tooltip()): on the 7,188 items both know, --same says how many
-come out the same. Where a thing drops: "src" in the list, by hand or from the Gear thread's raid-loot.json, two sources each (board: no guesses)."""
+The lines are Blizzard's own words, in the order the item pages have them (db_pages.py tooltip()).
+Where a thing drops: raid and boss only when two sources name them, the raid alone when two name the raid but not the boss (board: no guesses)."""
 import collections, csv, glob, json, os, re, sys, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from recipe_skill import PUB, dump, put, read
@@ -65,6 +67,50 @@ def record(i, a, sub, cls):
     x['tt'] = lines(p, x, name); return x
 
 
+def table(worn, db2, details=None, loot=None):
+    rows = lambda n: csv.DictReader(open(os.path.join(db2, n + '.csv'), encoding='utf-8'))
+    A, D, L = read(worn), read(details) if details else {}, read(loot) if loot else {}
+    ITEM = {r['ID']: r for r in rows('Item')}; LOOK, ICON = {}, {r['ID']: r['DefaultIconFileDataID'] for r in rows('ItemAppearance')}
+    for r in rows('ItemModifiedAppearance'):
+        if r['ItemID'] not in LOOK or r['ItemAppearanceModifierID'] == '0': LOOK[r['ItemID']] = r['ItemAppearanceID']
+    FILE = {r['ID']: r['FileName'].rsplit('.', 1)[0].lower().replace(' ', '-') for r in csv.DictReader(open(os.path.join(SRC, 'own-items/ManifestInterfaceData.csv'), encoding='utf-8', errors='replace'))}
+    ix = read(os.path.join(PUB, 'item/data/index.json')); old = read(LIST) if os.path.exists(LIST) else {'items': {}, 'src': {}}
+    for i, a in A.items():
+        if i in ix['i'] and i not in old['items']: continue
+        x = record(i, a, ix['sub'], ix['cls']); r = ITEM.get(i)
+        if r: x['c'], x['s'], x['inv'] = int(r['ClassID']), int(r['SubclassID']), int(r['InventoryType']); f = r['IconFileDataID']; x['ic'] = FILE.get(f if f != '0' else ICON.get(LOOK.get(i), '0'), '')
+        d = D.get(i) or {}
+        if d.get('st'): x['st'] = d['st']
+        if d.get('w'): x['w'] = d['w']
+        old['items'][i] = x
+    old['src'] = {i: [r['name'], v['boss'][0] if len(v['boss']) == 1 else ''] for r in L.values() for i, v in r['items'].items() if len(v['src']) > 1} or old['src']
+    json.dump({k: dict(sorted(v.items(), key=lambda y: int(y[0]))) for k, v in old.items()}, open(LIST, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print(len(old['items']), 'items,', len(old['src']), 'with a raid; without an icon:', [i for i, x in old['items'].items() if not x['ic']])
+
+
+def main(write=False):
+    from db_pages import STATBITS
+    T, ip = read(LIST), os.path.join(PUB, 'item/data/index.json'); ix, bad, S = read(ip), [], {}
+    dg = {n: k for k, n in enumerate(ix['dg'])}
+    for i in sorted(set(T['items']) | set(T['src']), key=int):
+        p = os.path.join(PUB, 'item/data/i%02d.json' % (int(i) % 100)); d = S.setdefault(p, read(p)); was = d.get(i)
+        x = json.loads(json.dumps(was or T['items'].get(i))) if was or i in T['items'] else None
+        if not x: continue   # raid loot nobody was seen wearing yet
+        if i in T['src']:
+            raid, boss = T['src'][i]; b = x.setdefault('src', {}).setdefault('b', [])
+            if [raid, boss] not in [r[:2] for r in b]: b.append([raid, boss])
+        for r in (x.get('src') or {}).get('b') or []: dg.setdefault(r[0], len(dg))
+        row = ix['i'].get(i); n = list(row) if row else [x['n'], x['q'], x['ic'], x['il'], x['rl'], x['c'], x['s'], x['inv'], 0 if x.get('bd') in (1, 4) else 128, x['sl'],
+                                                         sum(1 << k for k, keys in enumerate(STATBITS) if any((x.get('st') or {}).get(y) for y in keys)), 0]
+        if (x.get('src') or {}).get('b'): n[8] |= 33; n[11] = sorted(set(n[11] or []) | {dg[r[0]] for r in x['src']['b']})
+        if x != was or n != row: bad.append(i); d[i] = x; ix['i'][i] = n
+    if write and bad:
+        ix['dg'] = sorted(dg, key=dg.get); ix['i'] = dict(sorted(ix['i'].items(), key=lambda y: int(y[0])))
+        for p, d in S.items(): open(p, 'w', encoding='utf-8').write(dump(d))
+        open(ip, 'w', encoding='utf-8').write(dump(ix))
+    print('new_items:', len(bad), 'written' if write else 'missing or different', bad[:8]); return bad
+
+
 def same():
     """how the lines made here stand to the pages' own, on the items both know"""
     import gzip
@@ -82,3 +128,5 @@ def same():
 
 if __name__ == '__main__':
     if '--same' in sys.argv: same()
+    elif '--table' in sys.argv: table(*sys.argv[sys.argv.index('--table') + 1:])
+    else: sys.exit(1 if main('--check' not in sys.argv) and '--check' in sys.argv else 0)

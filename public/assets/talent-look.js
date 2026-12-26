@@ -87,7 +87,9 @@
   var keep = function () { try { localStorage.setItem(KEY, JSON.stringify(builds.slice(0, 24))); } catch (e) {} };
   var sv = document.createElement('div'); sv.className = 'tl-sv';
   top.appendChild(sv);
+  var wide = matchMedia('(min-width: 1200px)');
   function saved() {
+    var up = wide.matches && !builds.length, to = up ? bars[1] : top; sv.classList.toggle('up', up); if (sv.parentNode !== to) to.appendChild(sv);   // nothing saved yet: beside the level, so the trees stay high
     sv.innerHTML = '<form class="tl-svf"><input type="text" maxlength="40" placeholder="Name this build" aria-label="Name this build"><button type="submit" class="btn">Save build</button></form>' +
       (builds.length ? '<div class="tl-svl">' + builds.map(function (b, i) {
         var on = b.h === location.hash, k = klass(b.c);
@@ -122,5 +124,6 @@
 
   new MutationObserver(function () { deco(); saved(); }).observe(trees, { childList: true });
   addEventListener('hashchange', function () { setTimeout(saved, 0); });
+  wide.addEventListener('change', saved);
   deco(); saved();
 })();

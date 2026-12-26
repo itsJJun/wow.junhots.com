@@ -661,6 +661,7 @@
   // a dungeon as a place links its page, by the name that page has (a wing we do not know, "Scarlet Monastery", stays plain)
   var DUNG = "|Hall of Thanes|Ragefire Chasm|Ruins of Lordaeron|The Deadmines|Wailing Caverns|Shadowfang Keep|Blackfathom Deeps|The Stockade|Excavation Site: Wetlands|City of Dalaran|Gnomeregan|Razorfen Kraul|The Drowned City|Razorfen Downs|Krol'dok Stronghold|Uldaman|Zul'Farrak|Maraudon|Alcaz Prison|Sunken Temple|Blackrock Depths|Blackmaw Hold|Scholomance|Shaper's Terrace|", DUNAS = { "The Temple of Atal'Hakkar": 'Sunken Temple', 'The Hall of Thanes': 'Hall of Thanes' };
   function dunLink(n) { return '<a href="/dungeons/#' + n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-') + '">' + esc(n) + '</a>'; }
+  var RAIDS = ['Hyjal Summit', 'The Barrow Deeps'];   // scripts/new_items.py; they get a link once the Dungeons page has them
   // the bosses of the dungeons that come in parts: which part each one is in (check-site.cjs compares it with the Dungeons page)
   var WING = {"Scarlet Monastery: Graveyard":[3983,4543,6488,6489,6490],"Scarlet Monastery: Library":[3974,6487],"Scarlet Monastery: Armory":[3975],"Scarlet Monastery: Cathedral":[3976,3977,4542],"Lower Blackrock Spire":[9196,9217,9218,9219,9236,9237,9568,9596,9718,9736,10220,10263,10268,10376,10584,10596,16080],"Upper Blackrock Spire":[9816,10264,10339,10363,10429,10430,10509,10899,16042],"Dire Maul: East":[11490,11492,13280,14327,14354,16097],"Dire Maul: West":[11467,11486,11487,11488,11489,11496,14506],"Dire Maul: North":[11501,14321,14322,14323,14324,14325,14326],"Stratholme: Living":[10393,10516,10558,10808,10811,10813,10997,11032,11058,11143,16101,16102],"Stratholme: Undead":[10435,10436,10437,10438,10439,10440,10809]}, INWING = {};
   // the ordinary monsters of the same dungeons (scripts/dungeon_parts.py)
@@ -683,10 +684,11 @@
   }
   function bossBox(l) {
     var any = l.some(function (b) { return b[3] && b[3][7] != null; }), all = l.some(function (b) { return b[1] !== 'Trash Drops'; });
-    return box(all ? 'Dungeon boss' : 'Dungeon', all && l.length > 1 ? l.length : '', rowsOf(l, function (b) {
+    var raid = l.every(function (b) { return RAIDS.indexOf(b[0]) >= 0; });
+    return box(raid ? 'Raid boss' : all ? 'Dungeon boss' : 'Dungeon', all && l.length > 1 ? l.length : '', rowsOf(l, function (b) {
       var r = b[3];
-      return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (b[1] === 'Trash Drops' ? (all ? 'Other monsters' : 'Any monster') : b[2] ? '<span class="hd-np" data-npc="' + b[2] + '" tabindex="0">' + esc(b[1]) + '</span>' : esc(b[1])) + (r ? lvl(r[2], 0) : '') +
-        '<span class="hd-rt">' + dunLink(b[0]) + '</span>' + (any ? pct(r ? r[7] : null, r && r[8] !== 2) : '');
+      return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (b[1] === 'Trash Drops' ? (all ? 'Other monsters' : 'Any monster') : b[2] ? '<span class="hd-np" data-npc="' + b[2] + '" tabindex="0">' + esc(b[1]) + '</span>' : b[1] ? esc(b[1]) : 'We don\'t know which boss yet') + (r ? lvl(r[2], 0) : '') +
+        '<span class="hd-rt">' + (RAIDS.indexOf(b[0]) < 0 || DUNG.indexOf('|' + b[0] + '|') >= 0 ? dunLink(b[0]) : esc(b[0])) + '</span>' + (any ? pct(r ? r[7] : null, r && r[8] !== 2) : '');
     }), '', 'hd-boss');
   }
   function sources(x) {

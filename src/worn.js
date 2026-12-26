@@ -1,9 +1,9 @@
 // What players really wear, counted once a week by the GitHub job .github/workflows/worn-enchants.yml (scripts/worn_enchants.py): numbers
-// only, never a name. KV: worn:<kind> (kind = e enchants, gear, talents) = the newest good count, worn:<kind>:<date> = one a week for a year.
-//   GET  /api/worn            enchants (the Enchants page)          GET /api/worn/gear, /api/worn/talents
+// only, never a name. KV: worn:<kind> (kind = e enchants, gear, talents, most = what the Talent planner shows) = the newest good count, worn:<kind>:<date> = one a week for a year.
+//   GET  /api/worn            enchants (the Enchants page)          GET /api/worn/gear, /api/worn/talents, /api/worn/most
 //   POST /api/admin/worn?k=e  (the job, Bearer ADMIN_PASSWORD)
 // The last good count stays when a run fails or comes back much smaller (board, 24 Dec): under 60% of the players of the one we have is refused.
-const KINDS = ['e', 'gear', 'talents'], MAX = 8 * 1024 * 1024;
+const KINDS = ['e', 'gear', 'talents', 'most'], MAX = 8 * 1024 * 1024;
 const DAY = /^20\d\d-\d\d-\d\d$/;
 
 export async function storeWorn(request, env, url) {
@@ -12,7 +12,7 @@ export async function storeWorn(request, env, url) {
   const text = await request.text();
   if (!text || text.length > MAX) return { status: 400, body: { error: 'Bad size.' } };
   let j; try { j = JSON.parse(text); } catch (e) { return { status: 400, body: { error: 'Not JSON.' } }; }
-  if (!DAY.test(j.at || '') || !(j.n > 0) || (k === 'e' ? !j.e || Object.keys(j.e).length < 20 : !Array.isArray(j.rows) || !j.rows.length)) return { status: 400, body: { error: 'Not a count.' } };
+  if (!DAY.test(j.at || '') || !(j.n > 0) || (k === 'e' ? !j.e || Object.keys(j.e).length < 20 : k === 'most' ? !j.c || Object.keys(j.c).length < 9 : !Array.isArray(j.rows) || !j.rows.length)) return { status: 400, body: { error: 'Not a count.' } };
   const old = await env.WOW.getWithMetadata('worn:' + k, 'stream'), was = old.metadata;
   if (old.value) await old.value.cancel();
   if (was && was.at > j.at) return { status: 409, body: { error: 'Older than the count of ' + was.at + '.' } };

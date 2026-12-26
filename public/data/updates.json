@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-26",
+    "kind": "new",
+    "title": "Talent planner: what other players of your class play",
+    "text": "Above the trees you see how many play each tree at your level, counted from Blizzard's own character pages, about 4,500 players in all. A click opens the build most of them take. With all your points spent, small arrows show where you differ, and pointing at a talent says how many take it.",
+    "link": "/talent-planner/",
+    "linkText": "Open the Talent planner"
+  },
+  {
     "date": "2026-12-24",
     "kind": "new",
     "title": "Home shows the game's holidays",
