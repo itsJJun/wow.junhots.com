@@ -104,6 +104,10 @@ def check():
     r = run(lambda n: 'line' if n > 2000 else None, 5000); want('a dead line ends the run', r[2].startswith('no connection') and r[1] < 2200, r)
     r = run(lambda n: 'line' if n % 20 == 0 else None, 9000); want('one in 20 fails: too many', r[2].startswith('too many failed') and r[1] < 2100, r)
     r = run(lambda n: 429 if n == 300 else None, 3000); want('the first "too many" ends the run', r[2].startswith('Blizzard says') and r[1] < 320, r)
+    G, it = Gear(), {'item': {'id': 7}, 'name': 'Ring', 'enchantments': [{'enchantment_id': 1}], 'set': {'item_set': {'name': 'Set'}, 'items': [{'is_equipped': True}]}}; G.ask = {7}
+    for v in (3, 9, 5): G.add(Count(), ('MAGE', 5), 60, 'HORDE', {'equipped_items': [{**it, 'durability': {'value': v}}, {'item': {'id': 8}}]}, None, None)
+    ok = G.fact == {7: {'item': {'id': 7}, 'name': 'Ring', 'durability': {'value': 9}, 'set': {'item_set': {'name': 'Set'}}}}
+    print('ok  ' if ok else 'BAD ', 'an item is kept without its enchant and without what else is worn', '' if ok else G.fact); ok or bad.append('item facts')
     sys.exit('worn_enchants: ' + ', '.join(bad) if bad else 0)
 
 
@@ -205,9 +209,22 @@ class Count:
     def __init__(self): self.n, self.old, self.ench = [collections.Counter() for _ in range(3)]
 
 
+# Blizzard's own words about the things in scripts/data/items-ask.json, as they stand on somebody who wears them: its item pages answer from an old
+# build and miss the newest. Only the item: never the enchant on it, nor who wears it (26 Dec)
+ASK = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'items-ask.json')
+FACTS = ('item', 'name', 'quality', 'media', 'level', 'item_class', 'item_subclass', 'inventory_type', 'binding', 'unique_equipped', 'limit_category', 'weapon', 'armor', 'stats', 'spells', 'requirements', 'durability', 'sell_price', 'description')
+
+
+def facts(it):
+    out = {k: it[k] for k in FACTS if k in it}
+    if it.get('set'): out['set'] = {k: it['set'][k] for k in ('item_set', 'effects') if k in it['set']}
+    return out
+
+
 class Gear:
     """what both halves wear and pick: g = (class, talent tree, band), l = (class, level)"""
     def __init__(self):
+        self.ask, self.fact = set(json.load(open(ASK))) if os.path.exists(ASK) else set(), {}
         self.lock, D, C = threading.Lock(), collections.defaultdict, collections.Counter
         self.n, self.item, self.set, self.stat, self.odd, self.lv = C(), D(C), D(C), D(lambda: D(list)), C(), D(lambda: {'n': 0, 'tree': C(), 'split': C(), 'build': C(), 'pt': [D(C) for _ in range(4)]})
 
@@ -238,6 +255,9 @@ class Gear:
             self.odd.update(odd)
             g = (cell[0], tree, cell[1]); self.n[g + (side,)] += 1
             for i in I: self.item[g][i + (side,)] += 1
+            for it in eq.get('equipped_items') or []:
+                i, new = (it.get('item') or {}).get('id'), lambda x: (x.get('durability') or {}).get('value') or 0   # the least worn-down one
+                if i in self.ask and (i not in self.fact or new(it) > new(self.fact[i])): self.fact[i] = facts(it)
             if cell[1] == 5:
                 for s in eq.get('equipped_item_sets') or []:
                     k = sum(1 for x in s.get('items') or [] if x.get('is_equipped'))
@@ -352,6 +372,7 @@ def count(tok, out, post=False):
     write('worn.json', e=nest(cells(T('ench'))))
     write('worn-gear.json', rows=G.gear())
     write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=G.talents())
+    s = json.dumps(G.fact, ensure_ascii=False, separators=(',', ':')); open(os.path.join(out, 'worn-items.json'), 'w', encoding='utf-8').write(s); print('worn-items.json', len(G.fact), 'of', len(G.ask), 'things asked for')
     if post:
         for k, (_, s) in zip(('e', 'gear', 'talents'), DONE): send(k, s)
         if BAD: sys.exit('not sent: ' + ', '.join(BAD))
