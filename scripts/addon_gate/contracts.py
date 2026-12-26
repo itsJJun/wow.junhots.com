@@ -17,6 +17,7 @@ import argparse, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fingerprint as FP  # noqa: E402
+import lod as LOD  # noqa: E402
 
 LIBS = re.compile(r'(^|/)libs?/', re.I)
 # a comment or a string, so a name in a chat line or a note is not a use
@@ -25,11 +26,11 @@ _NAME_STR = re.compile(r'(?:_G\s*\[\s*|rawget\s*\(\s*_G\s*,\s*)(["\'])([A-Za-z_]
 
 
 def addons_in(d):
-    """{name: folder} for every addon folder (one with name/name.toc) right under d."""
+    """{name: folder} for every addon folder (one with name/name.toc) right under d. Folders read on demand belong to theirs (lod.py): left out."""
     out = {}
     for n in sorted(os.listdir(d)):
         p = os.path.join(d, n)
-        if os.path.isdir(p) and any(f.lower() == n.lower() + '.toc' for f in os.listdir(p)):
+        if os.path.isdir(p) and any(f.lower() == n.lower() + '.toc' for f in os.listdir(p)) and not LOD.on_demand(p):
             out[n] = p
     return out
 

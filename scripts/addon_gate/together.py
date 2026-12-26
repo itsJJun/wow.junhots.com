@@ -32,6 +32,7 @@ sys.path.insert(0, HERE)
 import fingerprint as FP  # noqa: E402
 import contracts as CT  # noqa: E402
 import commands as CMD  # noqa: E402
+import lod as LOD  # noqa: E402
 
 CONTRACTS = os.path.join(HERE, 'contracts.json')
 # every Junhots addon (a partner when it is not the one under test); dev-only helpers are no one's partner
@@ -265,6 +266,8 @@ def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=
       if not ok then game.errors[#game.errors + 1] = { what = "load " .. chunkname, err = tostring(e) } end
       return ok, e
     end''')
+    dirs, demand = LOD.split(dirs)   # (folders the game reads only when an addon asks: C_AddOns.LoadAddOn answers from them)
+    LOD.serve(lua, game, demand)
     dropf = lua.eval('function(G, g, m) local t = rawget(G, g); if type(t) == "table" then rawset(t, m, nil) end end')
 
     def apply_drop():
