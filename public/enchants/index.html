@@ -71,6 +71,8 @@ section { margin-top: 16px; }
 .bis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 6px; margin-top: 8px; }
 @media (min-width: 1200px) { .bis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .bis div { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 12.5px; }
+.bis ul, .bis p { margin: 4px 0 0; padding: 0; list-style: none; } .bis li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; }   /* a pick a row, its count at the right edge (26 Dec) */
+.bis li + li { margin-top: 2px; } .bis :is(small, i, p) { color: var(--muted); font-size: 12px; font-style: normal; } .bis i { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bis .sl { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line2); padding: 5px 6px; cursor: pointer; white-space: nowrap; position: sticky; top: 0; background: var(--panel); }
@@ -99,7 +101,7 @@ tr.grp .n { font: 600 11px var(--mono); color: var(--muted); margin-left: 6px; }
 .pop { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 4px 14px; }
 .pop div { display: grid; grid-template-columns: 20px 52px minmax(0, 1fr) 44px; align-items: center; gap: 6px; font-size: 12.5px; } .pop div > b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }   /* names in one column, so every bar starts on one line */
 .pop .tr { flex: 1; height: 6px; background: var(--sunken); border-radius: 99px; overflow: hidden; }
-.pop .tr i { display: block; height: 100%; background: var(--q3); }
+.pop .tr i { display: block; height: 100%; }
 details summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
 details ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
 details li { margin: 2px 0; }
@@ -183,7 +185,7 @@ section:has(> .tablebox #rows) { container: formulas / inline-size; }
   #rows td.rq { order: 3; flex: 1; font-weight: 600; } #rows td.rq::after { content: ' wear it'; font-weight: 400; color: var(--muted); } #rows td.rq:has(> .muted) { visibility: hidden; }
   #rows td.fc { order: 4; flex: 0 0 100%; } #rows td.fc::before { content: 'Formula: '; color: var(--muted); }
   #rows td.wh { order: 5; flex: 0 0 100%; color: var(--muted); } #rows tr.k-trainer:not(.wf-open) > td.wh { display: none; }
-  #rows td.mt { order: 6; flex: 1; } #rows td.mt::before { content: 'Mats: '; color: var(--muted); } #rows tr:not(.wf-open) td.mt > .mats { display: none; } #rows tr.wf-open td.mt { flex: 0 0 100%; }
+  #rows td.mt { order: 6; flex: 1; } #rows td.mt::before { content: 'Materials: '; color: var(--muted); } #rows tr:not(.wf-open) td.mt > .mats { display: none; } #rows tr.wf-open td.mt { flex: 0 0 100%; }
   #rows td.hm { order: 7; margin: -6px 0 -6px auto; display: flex !important; align-items: center; gap: 0 8px; }
   #rows td.hm:has(> input)::before { content: 'I have it'; order: 1; color: var(--muted); } #rows td.hm > .mac { order: 2; margin-left: 6px; }
 }
@@ -775,7 +777,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </section>
 
   <section>
-    <div class="shead"><h2>Best enchant per slot</h2><span class="muted small">What adds most at a level, by our own stat weights (mats within that level's budget)</span></div>
+    <div class="shead"><h2>Best enchant per slot</h2><span class="muted small">What adds most at a level, by our own stat weights (materials within that level's budget)</span></div>
     <div class="panel">
       <div class="filters" style="margin:0">
         <select id="bisClass" aria-label="Class"></select><select id="bisSpec" aria-label="Spec"></select>
@@ -799,7 +801,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     </div>
     <div class="tablebox"><table><thead><tr>
       <th data-s="learn">Skill</th><th data-s="n">Enchant</th><th data-s="src">Get the formula</th><th data-s="fcost">Formula cost</th>
-      <th data-s="cost" class="num">Mats (AH)</th><th data-s="pct" class="num" title="How many of 100 players wear it">Worn by</th><th>Have · macro</th>
+      <th data-s="cost" class="num" title="Bought on the auction house">Materials</th><th data-s="pct" class="num" title="How many of 100 players wear it">Worn by</th><th>Have · macro</th>
     </tr></thead><tbody id="rows"></tbody></table></div>
   </section>
 
@@ -1234,7 +1236,7 @@ function card(e, r, i) {
       ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>I have it</label>`}
     <div class="el meter"${r.d ? '' : ` title="${noneOf()}"`}><b>${pctTxt(r)}</b><span class="muted">players wear it</span>${r.pct < .5 ? '' : `<span class="tr"><i style="width:${Math.min(100, 100 * r.pct / TOP)}%"></i></span>`}${e.new ? '<span class="chip new" title="New in Forever">New</span>' : ''}</div>
     <div class="el facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span class="ell"><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span></div>
-    <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${part() ? dash : money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
+    <div class="el facts"><span class="ell"><span class="muted">Materials:</span> ${part() ? dash : money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
     <div class="el whol">${whoHtml(r)}</div>
     <div class="fx" title="${esc(e.txt)}">${esc(fx(e))}</div>
     <div class="small muted">${srcHtml(e)}</div></div>`;
@@ -1262,23 +1264,22 @@ function renderBis() {
   if (!OWNW) { $('#bisOut').innerHTML = '<div class="muted">' + (OWNW === null ? 'The best enchants did not load. Try again in a moment.' : 'Loading\u2026') + '</div>'; return; }
   const picks = ENG.bis(D, c.key, sp, L, { mult: +S.spend, W: ownW });   // hard formulas too: who wears it only needs somebody who has it
   const at = wornAt(c.key, L), bare = e => esc(e.n.replace(/^(2H Weapon|Weapon|Bracer|Chest|Boots|Gloves|Cloak|Shield|Necklace|Off-Hand) - /, ''));
-  $('#bisWho').textContent = at ? 'Worn by: how many of 100\u00a0' + c.name + 's at ' + at.at.replace(/(level|to) /g, '$1\u00a0') : '';   // (no line starts with a number)
+  $('#bisWho').textContent = at ? 'At the right: how many of 100\u00a0' + c.name + 's at ' + at.at.replace(/(level|to) /g, '$1\u00a0') + ' wear it' : '';   // (no line starts with a number)
   const spi = L < 60 ? (/^(WARRIOR|ROGUE)$/.test(c.key) ? 'Health' : 'Health and mana') + ' back between fights, so less sitting' : '';   // why a Warrior on the way up gets Spirit (board, 24 Dec)
-  // under each pick: how many wear it, and what most of them wear in that slot when it is something else
-  const wear = (slot, win) => {
+  // one row for each pick, how many wear it at the right edge; what most of them wear is the last line, when it is something else (designer, 26 Dec)
+  const most = (slot, win) => {
     if (!at) return '';
     const cats = slot === 'weapon' ? sp.setup === '2h' || sp.setup === 'staff' ? ['weapon', 'twohand'] : ['weapon'] : [slot], top = D.ench.filter(e => cats.includes(e.cat)).map(e => [e, at.of(e.id)]).sort((a, b) => b[1] - a[1])[0];
-    const w = win.length ? 'Worn by ' + win.map(e => nOf(at.of(e.id))).join(' / ') : '', m = top && top[1] >= 2.5 && !win.includes(top[0]) ? (w ? ', most wear ' : 'Most wear ') + bare(top[0]) + ' (' + nOf(top[1]) + ')' : '';
-    return w || m ? `<br><span class="muted" title="${at.n} ${c.name}s at ${at.at} were looked at">${w}${m}</span>` : '';
+    return top && top[1] >= 2.5 && !win.includes(top[0]) ? `<p>Most worn: ${bare(top[0])} (${nOf(top[1])} of 100)</p>` : '';
   };
+  const pick = (e, speed) => `<li><span><b${spi && e.stat === 'spi' ? ` title="${spi}"` : ''}>${bare(e)}</b> <small>${e.cat === 'twohand' ? '2H, ' : ''}skill\u00a0${e.learn}${speed ? ', for speed' : ''}${ENG.hard(e) ? ', hard\u00a0to\u00a0get' : ''}</small></span>${at ? `<i title="${at.n} ${c.name}s at ${at.at} were looked at">${nOf(at.of(e.id))} of 100</i>` : ''}</li>`;
   const merged = {};
   for (const p of picks) { const m = merged[p.slot] = merged[p.slot] || [], id = p.win.slice(0, 2).map(e => e.id).join(); if (!m.some(q => q.win.slice(0, 2).map(e => e.id).join() === id)) m.push(p); }   // a staff and a one-hand weapon with the same pick: said once
-  $('#bisOut').classList.toggle('four', Object.keys(merged).length % 3 === 1);   // 7 or 10 slots: four across, so none is left alone
+  $('#bisOut').classList.toggle('four', (n => n % 4 === 0 || n % 3 === 1)(Object.keys(merged).length));   // 7, 8 or 10 slots: four across, so none is left alone and 8 make two full rows
   $('#bisOut').innerHTML = Object.entries(merged).map(([slot, ps]) => {
     const open = ps.flatMap(p => p.open || []).slice(0, 1).map(e => `<span class="muted" title="${['holy', 'restoration', 'discipline'].includes(sp.id) ? 'Faster casting heals no more for the same mana' : 'In a long boss fight, faster casting only empties your mana sooner'}, so it is not ranked">${esc(e.n.replace(/^Gloves - /, ''))}: not scored${ps.some(q => q.over) ? ', the others cost more than this budget' : ''}</span>`).join('');
-    const names = ps.filter(p => p.win.length).map(p => p.win.slice(0, 2).map(e => { const w = bare(e), at = w.lastIndexOf(' ') + 1;   // the skill number never stands alone on the next line
-      return `<b${spi && e.stat === 'spi' ? ` title="${spi}"` : ''}>${w.slice(0, at)}</b><span class="ls-nw"><b>${w.slice(at)}</b> <span class="muted">${e.cat === 'twohand' ? '(2H) ' : ''}${e.learn}</span></span>${ENG.hard(e) ? '<span class="muted">, hard to get</span>' : ''}`; }).join(' or ') + (p.speed ? ' <span class="muted">(speed pick)</span>' : '')).join(' / ');
-    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span><br>${names || open || ('<span class="muted">' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</span>')}${wear(slot, ps.flatMap(p => p.win.slice(0, 2)))}${open && names ? '<br>' + open : ''}</div>`;
+    const seen = new Set(), rows = ps.flatMap(p => p.win.slice(0, 2).map(e => [e, p.speed])).filter(([e]) => !seen.has(e.id) && seen.add(e.id)).map(([e, sp]) => pick(e, sp)).join('');
+    return `<div><img class="ic" src="${ICONS[SLOT[slot][1]]}" alt=""> <span class="sl">${SLOT[slot][0]}</span>${rows ? '<ul>' + rows + '</ul>' : ''}${open ? '<p>' + open + '</p>' : ''}${rows || open ? '' : '<p>' + (ps.every(p => p.dear) ? 'Costs more than this budget' : 'None adds a stat that helps') + '</p>'}${most(slot, ps.flatMap(p => p.win.slice(0, 2)))}</div>`;
   }).join('') || '<div class="muted">No enchant fits this budget.</div>';
 }
 const CATS = [['enchants', 'All enchants'], ['weapon', 'Weapon'], ['twohand', '2H Weapon'], ['wrist', 'Bracer'], ['chest', 'Chest'], ['feet', 'Boots'], ['hands', 'Gloves'],

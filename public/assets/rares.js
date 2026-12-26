@@ -179,7 +179,7 @@
       if (it.m) {
         var hw = pw(it), ids = it.m.map(function (o) { return o[0]; });
         g += '<g class="rr-cl' + dim + on + (it.m.every(low) ? ' lo' : '') + '" data-ids="' + ids.join(',') + '" transform="translate(' + f2(c[2]) + ' ' + f2(c[3]) + ')">' +
-          '<rect x="' + f2(-hw) + '" y="' + f2(-R) + '" width="' + f2(2 * hw) + '" height="' + f2(2 * R) + '" rx="' + f2(R) + '" stroke-width="' + f2(2 * px) + '"/>' +
+          '<rect x="' + f2(-hw) + '" y="' + f2(-R) + '" width="' + f2(2 * hw) + '" height="' + f2(2 * R) + '" rx="' + f2(3 * px) + '" stroke-width="' + f2(2 * px) + '"/>' +
           '<text y="' + f2(R * .34) + '" font-size="' + f2(R * .9) + '">' + it.m.length + ' rares</text></g>';
         return;
       }
