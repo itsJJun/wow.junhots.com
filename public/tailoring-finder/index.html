@@ -121,6 +121,8 @@ tr.rec.good td:first-child { border-left-color: var(--good); }
 tr.rec.warn td:first-child { border-left-color: var(--warn); }
 tr.rec.bad td:first-child { border-left-color: var(--bad); }
 tr.rec.none td:first-child { border-left-color: var(--line); }
+.more { all: unset; box-sizing: border-box; display: block; margin: 10px auto 0; padding: 0 18px; min-height: 40px; line-height: 40px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent); }
+.more[hidden] { display: none; } .more:hover { text-decoration: underline; } .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #rows > tr.rec > td.ctr > .pill.bad { display: inline; white-space: normal; text-wrap: balance; }   /* "no price: A, B" on two lines: one such row took 67 px from every recipe's name (23 Dec) */
 .rname { font-weight: 600; }
 .rmeta { font-size: 11px; color: var(--muted); }
@@ -173,7 +175,7 @@ section.card:has(> .tbl-wrap :is(#rows, #matTbl)) { container: recipes / inline-
   #rows > tr.rec > td:nth-child(n+3) { text-align: left; } thead.ws-part.ws-part { display: none !important; }
   #rows > tr.rec > td:nth-child(n+3)::before { display: block; font-size: 11px; color: var(--muted); }
   #rows > tr.rec > td:nth-child(3)::before { content: "Materials"; } #rows > tr.rec > td:nth-child(4)::before { content: "Sell to vendor"; }
-  #rows > tr.rec > td:nth-child(5)::before { content: "Sell on AH"; } #rows > tr.rec > td:nth-child(6)::before { content: "Selling?"; } #rows > tr.rec > td:nth-child(7)::before { content: "Best way"; }
+  #rows > tr.rec > td:nth-child(5)::before { content: "Auction house"; } #rows > tr.rec > td:nth-child(6)::before { content: "Selling?"; } #rows > tr.rec > td:nth-child(7)::before { content: "Best way"; }
   #rows > tr.rec > td.vp.vp::before { content: "Vendor pays"; }
   #rows > tr.rec > td:nth-child(3) { order: 1; } #rows > tr.rec > td:nth-child(7) { order: 2; } #rows > tr.rec > td:nth-child(4) { order: 3; } #rows > tr.rec > td:nth-child(5) { order: 4; } #rows > tr.rec > td:nth-child(6) { order: 5; grid-column: 1 / -1; }
   #rows > tr.rec > td:nth-child(6) .rmeta { display: inline; margin-left: 8px; }
@@ -1096,10 +1098,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     <table>
       <thead class="ws-part"><tr><th class="haveh">I have it</th><th>Recipe</th><th class="vp">Vendor pays</th></tr></thead>
       <thead data-px><tr>
-        <th class="haveh" title="Tick the recipes you already know">I have it</th><th><button class="sorth" type="button" data-sort="name">Recipe</button></th><th class="ctr"><button class="sorth" type="button" data-sort="cost">Materials</button></th><th class="ctr"><button class="sorth" type="button" data-sort="vendor">Sell to vendor</button></th><th class="ctr"><button class="sorth" type="button" data-sort="ah">Sell on AH</button></th><th class="ctr"><button class="sorth" type="button" data-sort="move" title="Based on how listings and prices changed across your recent full scans">Selling?</button></th><th class="bwy"><button class="sorth" type="button" data-sort="best">Best way</button></th>
+        <th class="haveh" title="Tick the recipes you already know">I have it</th><th><button class="sorth" type="button" data-sort="name">Recipe</button></th><th class="ctr"><button class="sorth" type="button" data-sort="cost">Materials</button></th><th class="ctr"><button class="sorth" type="button" data-sort="vendor">Sell to vendor</button></th><th class="ctr"><button class="sorth" type="button" data-sort="ah">Auction house</button></th><th class="ctr"><button class="sorth" type="button" data-sort="move" title="Based on how listings and prices changed across your recent full scans">Selling?</button></th><th class="bwy"><button class="sorth" type="button" data-sort="best">Best way</button></th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
+    <button class="more" id="moreRows" type="button" hidden></button>
   </div>
 </section>
 
@@ -1107,6 +1110,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   <h2>Material prices used</h2>
   <p class="small muted" style="margin:0 0 8px" id="mktNote"></p>
   <div class="tbl-wrap"><table id="matTbl"></table></div>
+  <button class="more" id="moreMats" type="button" hidden></button>
 </section>
 
 
@@ -1875,15 +1879,25 @@ const MKT = (function () {
   }
 
   // without prices: each recipe with its materials, its skill, how to learn it and what a vendor pays, the lowest skill first
+  // the first 30, then 30 more at a press: all at once was 46,000 px on a phone (designer, 26 Dec). Another search, sort or
+  // filter starts at 30 again; ticking or opening a recipe does not
+  let shown = 30, shownFor = "";
+  function first(rows, draw) {
+    const what = JSON.stringify([S.prof, S.tiers, S.q.trim(), S.sort, S.dir, S.knownOnly, S.hideStuck, S.hideLoss, S.affordOnly && S.money, S.skillOnly]); if (what !== shownFor) { shownFor = what; shown = 30; }
+    const b = $("moreRows"), left = rows.length - shown; b.hidden = left <= 0; b.textContent = "Show " + Math.min(30, left) + " more"; b.title = left + " more recipes";
+    b.onclick = () => { shown += 30; draw(rows); const r = $("rows").querySelectorAll("tr.rec")[shown - 30]; if (r) r.querySelector(".star").focus({ preventScroll: true }); };
+    return rows.slice(0, shown);
+  }
   function renderPlain(rows) {
     rows.sort((a, b) => (learnOf(a.r) || 0) - (learnOf(b.r) || 0) || a.r.n.localeCompare(b.r.n));
-    $("rows").innerHTML = rows.map(x => { const id = x.r.id, mine = S.known.has(id);
+    $("rows").innerHTML = first(rows, renderPlain).map(x => { const id = x.r.id, mine = S.known.has(id);
       return '<tr class="rec" data-id="' + id + '"><td style="width:44px"><button class="star" type="button" data-star="' + id + '" aria-pressed="' + mine + '" aria-label="I have the ' + esc(x.r.n) + ' recipe" title="Tick if you already know this recipe"><span class="bx">\u2713</span>' + (mine ? "have" : "") + '</button></td>' +
         '<td><div class="rname">' + ricon(id) + '<span data-item="' + id + '" data-card-pass>' + esc(x.r.n) + '</span></div><div class="rmeta">' + x.r.r.map(([a, q]) => q + "\u00a0" + esc(names[a])).join(", ") + (x.c > 1 ? " \u00b7 makes " + x.c : "") + '</div>' + facts(x.r) + (mine ? '' : getHtml(x.r)) + '</td>' +
         '<td class="vp">' + (x.r.s > 0 ? coin(x.r.s) : '<span class="dim">\u2014</span>') + '</td></tr>'; }).join("") || '<tr><td colspan="3" class="empty">Nothing matches. Try another word, or fewer filters.</td></tr>';
     $("rows").querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; S.known.has(id) ? S.known.delete(id) : S.known.add(id); save(); render(); });
   }
   function renderRows(rows) {
+    rows = first(rows, renderRows);
     if (!rows.length && S.q.trim() && noHit()) return;
     if (!rows.length) { $("rows").innerHTML = '<tr><td colspan="7" class="empty">' + (S.q.trim() ? "Nothing in " + esc(profName()) + " matches \u201c" + esc(S.q.trim()) + "\u201d. Try part of the name, or another profession." : S.knownOnly ? (S.known.size ? "None of yours here. Turn on more " + PROFS[S.prof].tl.toLowerCase() + " types." : "None ticked yet. Load your game files, or tick \u201cI have it\u201d.") : "Pick at least one " + PROFS[S.prof].tl.toLowerCase() + " type.") + '</td></tr>'; return; }
     const cut = S.dir === "desc" && (S.sort === "best" || S.sort === "ah"), at = cut ? rows.findIndex(risky) : -1, end = at < 0 ? -1 : rows.findIndex((x, i) => i > at && !risky(x));
@@ -1915,13 +1929,17 @@ const MKT = (function () {
     });
   }
 
+  let matShown = 30, matFor = "";
   function renderMats() {
     const ids = new Set();
     const q = S.q.trim().toLowerCase();
     recipes.filter(r => S.tiers.includes(r.t) || q).forEach(r => r.r.forEach(([id]) => { if (!q || (names[id] || "").toLowerCase().includes(q) || r.n.toLowerCase().includes(q)) ids.add(id); }));
     const arr = [...ids].map(id => ({ id, m: matCost(id) })).sort((a, b) => (names[a.id] || "").localeCompare(names[b.id] || ""));
+    // 30 first here too: 112 materials were 12,000 px on a phone
+    const what = JSON.stringify([S.prof, S.tiers, q]); if (what !== matFor) { matFor = what; matShown = 30; }
+    const b = $("moreMats"), left = arr.length - matShown; b.hidden = left <= 0; b.textContent = "Show " + Math.min(30, left) + " more"; b.title = left + " more materials"; b.onclick = () => { matShown += 30; renderMats(); };
     $("matTbl").innerHTML = '<thead><tr><th>Material</th><th class="num">AH</th><th class="num">Vendor</th><th class="num">Craft yourself</th><th>Use</th><th title="Buy now or wait, from how many players are at the levels where it drops. Hover or tap a tag for why.">Timing</th></tr></thead><tbody>' +
-      arr.map(({ id, m }) => {
+      arr.slice(0, matShown).map(({ id, m }) => {
         const craft = m && m.opts.find(o => o.src === "Craft");
         return '<tr><td>' + esc(names[id] || id) + '</td><td class="num">' + coin(ahPrice(id)) + (listed(id) ? '<div class="rmeta">' + fmtN(listed(id)) + ' listed</div>' : '') + '</td><td class="num">' + coin(vendorBuy(id)) + '</td><td class="num">' + (craft ? coin(craft.cost) : '<span class="dim">\u2014</span>') + '</td><td>' +
           (m ? '<span class="src ' + m.src + '">' + (m.src === "Craft" ? "craft it" : m.src) + '</span> ' + coin(m.cost) : '<span class="pill bad">no price yet</span>') + '</td><td>' + MKT.pill(id) + '</td></tr>';

@@ -19,7 +19,8 @@ Rules (board, 24 Dec):
 - Only who logged out within DAYS days counts. A share is shown from 50 players on (the pages do that, "seen" says how many).
 
   python3 scripts/worn_enchants.py --out out       (--send: and to the site, /api/admin/worn) count: out/worn.json (enchants per class and band), out/worn-gear.json (per class,
-                                                   talent tree and band: items, stats, sets), out/worn-talents.json (per class and level)
+                                                   talent tree and band: items, stats, sets), out/worn-talents.json (per class and level),
+                                                   out/worn-most.json (the Talent planner's part of it)
   python3 scripts/worn_enchants.py --check         the rules for failed calls, tried on made-up answers (no key, no network; in check-site.cjs)
   python3 scripts/worn_enchants.py --probe 500     what the answers hold: field names and counts, no values that could name somebody
 """
@@ -98,6 +99,11 @@ def check():
         finally: urllib.request.urlopen = real
         return got, at[0], (ENDED or [''])[0]
     def want(name, ok, r): print('ok  ' if ok else 'BAD ', name, dict(r[0]), 'calls', r[1], r[2]); ok or bad.append(name)
+    bop = lambda **src: {'n': 'x', 'tt': [['Binds when picked up', 'w']], 'src': src}; q = lambda k: [1, 'q', 'q', 60, 'c', k, 0]
+    for name, x, k in (('a quest of the Horde', bop(q=[q('H')]), 'H'), ('a quest of each side', bop(q=[q('H'), q('A')]), ''), ('a quest and a monster', bop(q=[q('H')], d=[[1]]), ''), ('may be sold on', dict(bop(q=[q('A')]), tt=[]), ''),
+                       ('a PvP rank', {'n': 'x', 'pr': [7, 'Knight-Lieutenant']}, 'A'), ('a rank both sides have', {'n': 'x', 'pr': [3, 'Sergeant']}, '')): want('one side: ' + name, one_side(x) == k, ({}, 0, one_side(x)))
+    r = [{'class': 'MAGE', 'band': '60', 'treeName': 'Fire', 'players': 100, 'horde': 40, 'alliance': 60, 'items': {'NECK': [[1, 20, 25], [2, 24, 0], [3, 0, 30], [4, 10, 1], [5, 2, 0]]}}]
+    w = wear(r, {2: 'H', 3: 'A', 4: 'H'})['MAGE']; want('the biggest share first, one side of its own players', w == [[t, [40, 60], {'NECK': [[2, 24, 0, 'H'], [3, 0, 30, 'A'], [1, 20, 25], [4, 10, 1]]}] for t in ('', 'Fire')], ({}, 0, w))
     r = run(lambda n: 'line' if n % 150 == 0 else None, 9000); want('one in 150 fails: nobody is lost', r[0] == {'answer': 9000} and not r[2], r)
     r = run(lambda n: 'line' if 800 < n <= 830 else None, 3000); want('a short gap: waited out', r[0] == {'answer': 3000} and not r[2], r)
     r = run(lambda n: 503 if n == 5 else 404 if n % 2 else None, 100); want('a missing page is not asked twice', r[0]['none'] == 50 and r[1] == 101 and not r[2], r)
@@ -280,7 +286,8 @@ class Gear:
             by = collections.Counter()
             for (slot, i, side), c in self.item[g].items(): by[(slot, i)] += c
             for (slot, i), c in by.most_common():
-                if len(top.setdefault(slot, [])) < 15: top[slot].append([i, self.item[g][(slot, i, 'HORDE')], self.item[g][(slot, i, 'ALLIANCE')]])
+                if len(top.setdefault(slot, [])) < (60 if g[2] == 5 else 15):   # (level 60: long enough to add the trees up to the whole class)
+                    top[slot].append([i, self.item[g][(slot, i, 'HORDE')], self.item[g][(slot, i, 'ALLIANCE')]])
             sets = {}
             for (i, nm, k), c in sorted(self.set[g].items(), key=str): sets.setdefault('%s|%s' % (i, nm), {})[k] = c
             q = lambda v: [round(statistics.median(v), 2), round(statistics.quantiles(v, n=4)[2] if len(v) > 1 else v[0], 2)]
@@ -336,6 +343,64 @@ def send(kind, text):
     BAD.append(kind)
 
 
+def most(rows):
+    """what the Talent planner shows (public/assets/talent-most.js), small enough for a page: per class the talent names once, then per level or band
+    of 50 players and more how many took what. {class: {t: [names], r: {"60": {n, k: per tree, s: splits, p: points, b: points by tree, x: whole builds}}}}"""
+    out = {}
+    for r in rows:
+        if r['players'] < 50: continue
+        c = out.setdefault(r['class'], {'t': [], 'r': {}}); T = c['t']
+        def no(n):
+            if n not in T: T.append(n)
+            return T.index(n)
+        pt = lambda d: [x for n, v in d.items() for x in (no(n), [v['ranks'].get(str(k), 0) for k in range(1, max(map(int, v['ranks'])) + 1)])]
+        c['r'][str(r['level'])] = {'n': r['players'], 'k': r['trees'], 's': {k: v for k, v in r['splits'].items() if v > 2}, 'p': pt(r['points']), 'b': [pt(d) if k > 9 else [] for d, k in zip(r['byTree'], r['trees'])],
+                                   'x': [[v, [y for m in re.finditer(r'(.+?):(\d+)(?: |$)', b) for y in (no(m[1]), int(m[2]))]] for b, v in r['builds'].items()]}
+    return out
+
+
+RANKS = {'H': 'Scout|Grunt|Senior Sergeant|First Sergeant|Stone Guard|Blood Guard|Legionnaire|Centurion|Champion|Lieutenant General|General|Warlord|High Warlord',
+         'A': 'Private|Corporal|Master Sergeant|Sergeant Major|Knight|Knight-Lieutenant|Knight-Captain|Knight-Champion|Lieutenant Commander|Commander|Marshal|Field Marshal|Grand Marshal'}
+
+
+def one_side(x):
+    """'H' or 'A' for an item only that side can get, from the item page itself: the PvP rank it asks for, "Insignia of the Horde", or bound to you and to be had
+    nowhere but from quests and sellers of that side"""
+    s = x.get('src') or {}
+    if x.get('pr'): return next((k for k, l in RANKS.items() if x['pr'][1] in l.split('|')), '')
+    if not s and x['n'].endswith((' of the Horde', ' of the Alliance')): return x['n'].split()[-1][0]
+    if set(s) - {'q', 'v', 'vn', 'gq'} or not any(t[0] == 'Binds when picked up' for t in x.get('tt', [])): return ''
+    who = {r[5] for r in s.get('q', []) + s.get('v', [])}
+    return who.pop() if who in ({'H'}, {'A'}) else ''
+
+
+def sides():
+    """{item: 'H' or 'A'} of every item page"""
+    import glob
+    return {int(i): k for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public/item/data/i[0-9][0-9].json')) for i, x in json.load(open(f, encoding='utf-8')).items() for k in [one_side(x)] if k}
+
+
+def wear(rows, side=None):
+    """the "Most worn" column of Best gear by level (public/assets/db.js), level 60 only: {class: [[tree or "", [Horde players, Alliance players], {slot: [[item, Horde,
+    Alliance, "H" or "A" if only they can have it]]}]]}, "" = the whole class; items with 3 wearers and more, the 12 a slot with the biggest share of those who can wear it"""
+    out, by, side = {}, collections.defaultdict(list), sides() if side is None else side
+    for r in rows:
+        for l in r['items'].values():
+            for i, h, a in l:
+                if (a if side.get(i) == 'H' else h if side.get(i) == 'A' else 0): side = {k: v for k, v in side.items() if k != i}   # (the other side wears it: the page's sources are not all of them)
+        if r['band'] == '60': by[r['class']].append(r)
+    for c, rs in by.items():
+        for tree, some in [('', rs)] + [(r['treeName'], [r]) for r in rs if r['treeName'] and r['players'] >= 10]:
+            S, n = {}, [sum(r[k] for r in some) for k in ('horde', 'alliance')]
+            for r in some:
+                for slot, l in r['items'].items():
+                    for i, h, a in l: x = S.setdefault(slot, {}).setdefault(i, [i, 0, 0]); x[1] += h; x[2] += a
+            share = lambda x: (x[1] + x[2]) / (n['HA'.index(x[3])] if x[3:] else sum(n))
+            T = {k: sorted((x + [side[x[0]]] if x[0] in side else x for x in d.values() if x[1] + x[2] > 2), key=lambda x: (-share(x), x[0]))[:12] for k, d in sorted(S.items())}
+            out.setdefault(c, []).append([tree, n, {k: v for k, v in T.items() if v}])
+    return out
+
+
 BAD = []
 
 
@@ -370,11 +435,11 @@ def count(tok, out, post=False):
         s = json.dumps({**head, **kw}, ensure_ascii=False, separators=(',', ':')); DONE.append((name, s)); open(os.path.join(out, name), 'w', encoding='utf-8').write(s); print(name, len(s) // 1024, 'KB')
     nest = lambda d: {'|'.join(map(str, k)): v for k, v in d.items()}
     write('worn.json', e=nest(cells(T('ench'))))
-    write('worn-gear.json', rows=G.gear())
-    write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=G.talents())
+    gr = G.gear(); write('worn-gear.json', rows=gr); write('worn-wear.json', c=wear(gr))
+    tal = G.talents(); write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=tal); write('worn-most.json', c=most(tal))
     s = json.dumps(G.fact, ensure_ascii=False, separators=(',', ':')); open(os.path.join(out, 'worn-items.json'), 'w', encoding='utf-8').write(s); print('worn-items.json', len(G.fact), 'of', len(G.ask), 'things asked for')
     if post:
-        for k, (_, s) in zip(('e', 'gear', 'talents'), DONE): send(k, s)
+        for k, (_, s) in zip(('e', 'gear', 'wear', 'talents', 'most'), DONE): send(k, s)
         if BAD: sys.exit('not sent: ' + ', '.join(BAD))
 
 

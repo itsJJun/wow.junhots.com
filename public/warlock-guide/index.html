@@ -205,7 +205,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 ul.tips { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 ul.tips li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
 .note { border-left: 4px solid var(--fel); background: color-mix(in srgb, var(--good) 10%, var(--panel)); padding: 7px 9px; border-radius: 0 8px 8px 0; font-size: 13px; }
-footer { font-size: 11px; color: var(--muted); display: grid; gap: 4px; }
+footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; } footer .srcs > summary { cursor: pointer; width: fit-content; padding: 12px 0; } footer .srcs:not([open]) { margin-bottom: -12px; } footer .srcs > summary:hover { color: var(--ink); } footer .srcs p { margin: 0 0 6px; }
 
 /* WoW tooltip */
 #tip { position: fixed; z-index: 50; max-width: 300px; pointer-events: none; background: var(--tipbg); border: 1px solid var(--line2); border-radius: 4px; padding: 6px 7px; font-size: 12px; line-height: 1.4; box-shadow: 0 8px 24px #000a; display: none; }
@@ -1047,7 +1047,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <section class="panel" data-tab="dungeons" id="dungeons" aria-labelledby="h-dungeons">
     <div class="panel-head"><h2 id="h-dungeons" class="h2i"><img data-icon="inv_misc_bone_humanskull_01" alt="">Dungeons by level (Horde)</h2>
       <div class="toggle" role="group" aria-label="Which dungeons to show"><button type="button" data-dshow="all" aria-pressed="true">All</button><button type="button" data-dshow="mine" aria-pressed="false">My level</button></div></div>
-    <p class="muted" style="font-size:14px">Dungeon quests give a huge amount of experience and strong gear, and some of it is good enough to wear at 60. Pick up the quests before you go in. The green line is your level; gold rows fit you now. In groups use the "Dungeon pack" rotation: Corruption on every mob, then Hellfire from 30.</p>
+    <p class="muted" style="font-size:14px">Dungeon quests give a huge amount of experience and strong gear, and some of it is good enough to wear at 60. Pick up the quests before you go in. The green line is your level; gold rows fit you now. In groups use the "Dungeon pack" rotation: Corruption on every monster, then Hellfire from 30.</p>
     <div class="dtl" id="dgrid"></div>
   </section>
 
@@ -1112,9 +1112,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </section>
 
   <footer>
+    <details class="srcs"><summary>Sources</summary>
     <p><b>Updated 15 November 2026</b> for Demonology: talent order from WoW Campfire's video "Leveling a WARLOCK in WoW Forever? Watch This First!", compared with apienw's Demo video and its Talents Forever milestone builds (same 20/31/0 end build). Dungeon levels (including 50–60), wand upgrades, stat priority, consumables, campfire buffs, macros and Spell Power coefficients come from Mobalytics' Forever Warlock leveling guide (12 November). Alliance-only wands are left out. Forever-only wands with no public icon use a matching wand icon as a stand-in.</p>
     <p>Every talent is checked against the Forever talent tree, so each pick is allowed at the level listed. Blizzard hotfixes checked through 10 November (+15% base health for Imp, Voidwalker, Succubus and Incubus, not Felhunter). Spell levels are Forever's own. If something here doesn't match the game, trust the in-game tooltip.</p>
     <p>Sources: <a href="https://www.youtube.com/watch?v=7Q_1uWwGCq4">WoW Campfire: Leveling a Warlock in WoW Forever</a> · apienw's Demonology video and its <a href="https://talentsforever.com/warlock/60/05500020134-0015003231201301351--UYXbZedagC1hTijCBJGKI-12?b=70888h&amp;d=261113">level 60 build</a> · <a href="https://www.wowhead.com/forever/guide/classes/warlock/affliction/dps-leveling-tips">Wowhead Affliction leveling guide</a> · <a href="https://wowtbc.gg/warcraftforever/talent-calculator/warlock/">Forever talent calculator (wowtbc.gg)</a> · <a href="https://www.warcrafttavern.com/forever/guides/warlock-leveling/">Warcraft Tavern</a> · <a href="https://www.warcrafttavern.com/forever/guides/orc-racials/">Orc racials</a> · <a href="https://mobalytics.gg/wow-forever/classes/warlock-leveling-guide">Mobalytics</a> · <a href="https://www.method.gg/wow-forever/wow-forever-warlock-leveling-guide-and-talents">Method</a> · <a href="https://foreverspec.com/classes/warlock/affliction/">ForeverSpec</a> · <a href="https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-november-10-2026">Blizzard Forever hotfixes (6–10 Nov)</a> · <a href="https://allthings.how/wow-forever-hotfixes-patch-notes/">hotfix log</a>. Icons are World of Warcraft game art © Blizzard Entertainment.</p>
+    </details>
   </footer>
 </div>
 <div id="tip" role="tooltip"></div>
@@ -1187,25 +1189,25 @@ const BANDS = [
     one: [['Immolate', 'pull with it'], ['Shadow Bolt', 'while Imp attacks'], ['Shadow Bolt', 'or melee to finish']],
     notes: ['Keep <b>Demon Skin</b> on at all times.', 'Your Imp fights from range. Let it hit first.'] },
   { from: 4, to: 7, name: 'Corruption + wand',
-    one: [['Immolate', 'pull'], ['Corruption', 'every mob'], ['Wand', 'or Shadow Bolt']],
+    one: [['Immolate', 'pull'], ['Corruption', 'every monster'], ['Wand', 'or Shadow Bolt']],
     notes: ['Buy a <b>Lesser Magic Wand</b> around 5. Wanding saves mana.', '<b>Life Tap</b> from 6: trade health for mana, then eat.'] },
   { from: 8, to: 9, name: 'Bane of Agony',
-    one: [['Corruption', 'every mob'], ['Bane of Agony', 'long fights only'], ['Immolate', 'big mobs'], ['Wand', 'until it dies']],
-    notes: ['Bane of Agony starts weak and ramps up. Skip it on mobs that die fast.', '<b>Fear</b> (8) is your panic button on a bad pull.'] },
+    one: [['Corruption', 'every monster'], ['Bane of Agony', 'long fights only'], ['Immolate', 'big monsters'], ['Wand', 'until it dies']],
+    notes: ['Bane of Agony starts weak and ramps up. Skip it on monsters that die fast.', '<b>Fear</b> (8) is your panic button on a bad pull.'] },
   { from: 10, to: 19, name: 'Voidwalker',
-    one: [['Pet', 'send it in'], ['Corruption', 'every mob'], ['Bane of Agony', 'long fights'], ['Immolate', 'big mobs'], ['Wand', 'until it dies']],
-    notes: ['If a mob turns on you, <b>Torment</b> pulls it back to the Voidwalker.', '<b>Drain Soul</b> (10) as a mob dies when you need Soul Shards.', '<b>Health Funnel</b> (12) heals the Voidwalker between pulls.', 'Drain Life (14) is weak before 30. Use it only when you need health.'] },
+    one: [['Pet', 'send it in'], ['Corruption', 'every monster'], ['Bane of Agony', 'long fights'], ['Immolate', 'big monsters'], ['Wand', 'until it dies']],
+    notes: ['If a monster turns on you, <b>Torment</b> pulls it back to the Voidwalker.', '<b>Drain Soul</b> (10) as a monster dies when you need Soul Shards.', '<b>Health Funnel</b> (12) heals the Voidwalker between pulls.', 'Drain Life (14) is weak before 30. Use it only when you need health.'] },
   { from: 20, to: 25, name: 'Succubus (Sayaad)',
-    one: [['Pet', 'send it in'], ['Corruption', 'every mob'], ['Bane of Agony', 'long fights'], ['Immolate', 'big mobs'], ['Wand', 'until it dies']],
+    one: [['Pet', 'send it in'], ['Corruption', 'every monster'], ['Bane of Agony', 'long fights'], ['Immolate', 'big monsters'], ['Wand', 'until it dies']],
     notes: ['Switch to the <b>Succubus or Incubus</b>. Keep Lash of Pain trained from the Demon Trainer.', 'Don\'t spam <b>Searing Pain</b> yet: before Demonic Brand (26) it pulls enemies off your demon.', 'Optional: pull two at a time with the <b>Fear juggle</b> (Two enemies tab).'] },
   { from: 26, to: 30, name: 'Demonic Brand',
-    one: [['Pet', 'send it in'], ['Searing Pain', 'brand its target'], ['Bane of Agony', 'long fights'], ['Corruption', 'every mob'], ['Wand', 'until it dies']],
+    one: [['Pet', 'send it in'], ['Searing Pain', 'brand its target'], ['Bane of Agony', 'long fights'], ['Corruption', 'every monster'], ['Wand', 'until it dies']],
     notes: ['Use the <b>Pet attack + Searing Pain</b> macro (Macros tab): your demon attacks whatever you brand.', 'The brand lasts 10 sec or 6 demon hits. Refresh it on long fights, but not on an enemy that is about to die.', 'At 30: <b>Hellfire</b> for packs, the <b>Felhunter</b> quest, and Drain Life rank 3 now beats your wand.'] },
   { from: 31, to: 40, name: 'Soul Link',
-    one: [['Soul Link', 'keep it on'], ['Pet', 'send it in'], ['Searing Pain', 'brand its target'], ['Bane of Agony', 'long fights'], ['Curse of the Elements', 'tough mobs'], ['Corruption', 'every mob'], ['Drain Life', 'or wand']],
+    one: [['Soul Link', 'keep it on'], ['Pet', 'send it in'], ['Searing Pain', 'brand its target'], ['Bane of Agony', 'long fights'], ['Curse of the Elements', 'tough monsters'], ['Corruption', 'every monster'], ['Drain Life', 'or wand']],
     notes: ['<b>Soul Link</b> moves 30% of your damage taken to your demon. Recast it after every new summon, and watch both health bars.', 'Bane of Agony and Curse of the Elements can go on the same enemy. Skip both on enemies that die fast.', 'Demon in trouble? <b>Fel Domination</b> + Master Summoner gets a new one out fast. Keep a Soul Shard for it.', '<b>Felsteed</b> at 40: your free mount, now with riding skill.'] },
   { from: 41, to: 60, name: 'Demonic Pact',
-    one: [['Demonic Sacrifice', 'before you pull'], ['Soul Link', 'keep it on'], ['Pet', 'send it in'], ['Searing Pain', 'brand its target'], ['Bane of Agony', 'long fights'], ['Curse of the Elements', 'tough mobs'], ['Corruption', 'instant from 45'], ['Drain Life', 'or wand']],
+    one: [['Demonic Sacrifice', 'before you pull'], ['Soul Link', 'keep it on'], ['Pet', 'send it in'], ['Searing Pain', 'brand its target'], ['Bane of Agony', 'long fights'], ['Curse of the Elements', 'tough monsters'], ['Corruption', 'instant from 45'], ['Drain Life', 'or wand']],
     notes: ['<b>Demonic Pact</b>: sacrifice a Voidwalker (mana) or Felhunter (health), then summon your Succubus. The buff stays for 2 hours.', '<b>Death Coil</b> (42): instant escape and self-heal for emergencies.', 'From 45 Corruption is instant again, so you can DoT the next enemy while you walk.'] }
 ];
 const DUNGEONS = [
@@ -1381,16 +1383,16 @@ function fightSteps(l) {
   if (mode === 'one') return b.one.map(([n, s]) => [n === 'Pet' ? 'Send ' + petName(l) : n, s, spellIcon(n, l)]);
   if (mode === 'two') {
     if (l < 8) return null;
-    const st = [['Corruption', 'on mob 1'], ...(l >= 10 ? [['Bane of Agony', 'on mob 1']] : []), ['Fear', 'mob 1 runs'], ['Pet', 'on mob 2'], ['Corruption', 'on mob 2'], filler, ['Fear', 're-Fear mob 1'], ['Pet', 'finish mob 1']];
+    const st = [['Corruption', 'on monster 1'], ...(l >= 10 ? [['Bane of Agony', 'on monster 1']] : []), ['Fear', 'monster 1 runs'], ['Pet', 'on monster 2'], ['Corruption', 'on monster 2'], filler, ['Fear', 're-Fear monster 1'], ['Pet', 'finish monster 1']];
     return st.map(([n, s]) => [n === 'Pet' ? 'Send ' + petName(l) : n, s, spellIcon(n, l)]);
   }
-  if (l < 30) return [['Send ' + petName(l), "tank's target", spellIcon('Pet', l)], ['Corruption', 'on a few mobs', S['Corruption']], ['Wand', "tank's target", S['Wand']]];
-  return [['Send ' + petName(l), "tank's target", spellIcon('Pet', l)], ['Corruption', 'every mob', S['Corruption']], ['Hellfire', 'stand in the pack', S['Hellfire']], ['Corruption', 'recast', S['Corruption']], ['Life Tap', 'when low', S['Life Tap']]];
+  if (l < 30) return [['Send ' + petName(l), "tank's target", spellIcon('Pet', l)], ['Corruption', 'on a few monsters', S['Corruption']], ['Wand', "tank's target", S['Wand']]];
+  return [['Send ' + petName(l), "tank's target", spellIcon('Pet', l)], ['Corruption', 'every monster', S['Corruption']], ['Hellfire', 'stand in the pack', S['Hellfire']], ['Corruption', 'recast', S['Corruption']], ['Life Tap', 'when low', S['Life Tap']]];
 }
 function fightRules(l) {
-  if (mode === 'one') return ['<b>Mana low, health high:</b> Life Tap (it also feeds your demon from 16). <b>Health low:</b> Drain Life.', '<b>Finish with your wand.</b> Don\'t start a new DoT or channel on a mob that is about to die.', ...bandAt(l).notes.slice(0, 1)];
-  if (mode === 'two') return l < 8 ? ['You get <b>Fear</b> at level 8. Until then, pull one mob at a time.'] :
-    ['Only one mob can be feared at a time. Re-Fear it every time Fear ends.', 'Don\'t hit the feared mob with Shadow Bolt or the first hit of Immolate. Big hits break Fear, small DoT ticks rarely do.', 'Make sure the feared mob won\'t run into another group.'];
+  if (mode === 'one') return ['<b>Mana low, health high:</b> Life Tap (it also feeds your demon from 16). <b>Health low:</b> Drain Life.', '<b>Finish with your wand.</b> Don\'t start a new DoT or channel on a monster that is about to die.', ...bandAt(l).notes.slice(0, 1)];
+  if (mode === 'two') return l < 8 ? ['You get <b>Fear</b> at level 8. Until then, pull one monster at a time.'] :
+    ['Only one monster can be feared at a time. Re-Fear it every time Fear ends.', 'Don\'t hit the feared monster with Shadow Bolt or the first hit of Immolate. Big hits break Fear, small DoT ticks rarely do.', 'Make sure the feared monster won\'t run into another group.'];
   return l < 30 ? ['Before <b>Hellfire</b> (30) you have no real AoE. Stick to the tank\'s target.', 'Let the tank build threat first.'] :
     ['Tell your healer before you use <b>Hellfire</b>: it burns you too.', 'Let the tank build threat first or the pack turns on you.'];
 }

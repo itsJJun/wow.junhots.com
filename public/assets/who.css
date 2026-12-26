@@ -84,7 +84,7 @@
 .wh-grid th:first-child { text-align: left; white-space: nowrap; }
 .wh-gr { display: flex; align-items: center; gap: 8px; }
 .wh-gr.h .wh-ic { box-shadow: 0 0 0 1px #000, 0 0 0 2px #8a3027; } .wh-gr.a .wh-ic { box-shadow: 0 0 0 1px #000, 0 0 0 2px #2c5a92; }
-.wh-gr span { display: grid; } .wh-gr small { font-size: 10.5px; font-weight: 400; color: var(--gfaint); }
+.wh-gr span { display: grid; } .wh-gr small { font-size: 11px; font-weight: 400; color: var(--gfaint); }
 .wh-grid td { position: relative; height: 30px; min-width: 46px; text-align: center; border-radius: 4px; color: var(--gink);
   background: color-mix(in srgb, #c8963e calc(var(--s) * 70%), var(--gfield)); box-shadow: inset 0 0 0 1px #0006; transition: box-shadow .12s var(--ease); }
 .wh-grid td:hover { box-shadow: inset 0 0 0 1px #e8c170; }
@@ -100,7 +100,7 @@
   .wh-n, .wh-tr { display: none; }
   .wh-you { margin-left: 0; flex-basis: 100%; }
   .wh-chart svg { height: 150px; }
-  .wh-grid td { font-size: 10.5px; }
+  .wh-grid td { font-size: 11px; }
   .wh-gr > span { display: none; }
   .wh-grid { border-spacing: 2px; }
   .wh-grid td { min-width: 0; height: 28px; }
