@@ -1482,7 +1482,7 @@
           if (r.name === 'Off hand' && two) return '<td class="mw mw-no"><i>none: two-handed weapon</i></td>';
           if (!x) return '<td class="mw mw-no"><i>no clear favorite</i></td>';
           var part = x[2] !== all, side = B.fa === 'H' ? 'Horde' : 'Alliance';
-          return '<td class="mw"' + (part ? ' title="' + x[1] + ' of the ' + x[2] + ' ' + side + ' players: only the ' + side + ' can have it"' : '') + '><span class="mw-c"><i class="mw-p">' + x[1] + ' of ' + x[2] + (part ? ' ' + side : '') + ' wear' + (same ? ' it too' : '') + '</i>' + (same ? '<i class="mw-s">the same</i>' : '<a class="q' + x[0].q + 't" href="' + iurl(x[0].id, x[0].sl) + '">' + ic(x[0].ic, 'hd-ic xs', x[0].q) + '<span>' + dash(x[0].n) + '</span></a>') + '<b>' + x[1] + (part ? '<i> of ' + x[2] + '</i>' : '') + '</b></span></td>';
+          return '<td class="mw"><span class="mw-c"><i class="mw-p">' + x[1] + ' of ' + x[2] + (part ? ' ' + side : '') + ' wear' + (same ? ' it too' : '') + '</i>' + (same ? '<i class="mw-s">the same</i>' : '<a class="q' + x[0].q + 't" href="' + iurl(x[0].id, x[0].sl) + '">' + ic(x[0].ic, 'hd-ic xs', x[0].q) + '<span>' + dash(x[0].n) + '</span></a>') + '<b' + (part ? ' title="' + x[1] + ' of ' + x[2] + ' ' + side + ' wear it. Only the ' + side + ' can have it."' : '') + '>' + x[1] + (part ? ' <i>of ' + x[2] + '</i>' : '') + '</b></span></td>';
         } };
     }
     function draw() {

@@ -93,7 +93,7 @@
     box.innerHTML = '<div class="mp-h"><h2>What other ' + esc(many(c)) + ' play</h2><span>' + nf(sum(k)) + ' ' + esc(many(c)) + ' ' + g.who + ', counted ' + day + '</span></div><div class="mp-g">' + c.tabs.map((t, i) => {
       const ok = k[i] >= SHOW, b = ok && build(c, g, i, total);
       return '<button type="button" class="mp-c' + (i === mine ? ' on' : '') + '" data-i="' + i + '"' + (ok ? ' data-h="' + hash(c, b.R, level, tal) + '"' : ' disabled') + '><b>' + pc[i] + '%</b><span class="mp-n">' + esc(t.name) + '</span><span class="mp-o">' +
-        (ok ? 'Open <u>' + perTree(c, b.R).join('/') + '</u>' : 'too few to show') + '</span><i class="mp-b"><i style="width:' + pc[i] + '%"></i></i></button>'; }).join('') + '</div><p class="mp-d">' + line + '</p>';
+        (ok ? '<i>Open </i><u>' + perTree(c, b.R).join('/') + '</u>' : 'too few<i> to show</i>') + '</span><i class="mp-b"><i style="width:' + pc[i] + '%"></i></i></button>'; }).join('') + '</div><p class="mp-d">' + line + '</p>';
     if (was != null) { const e = box.querySelector('[data-i="' + was + '"]'); if (e) e.focus({ preventScroll: true }); }
   }
   box.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) location.hash = b.dataset.h; });

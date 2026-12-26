@@ -5,12 +5,13 @@ html[data-theme="light"] .mp { --mpg: #8a5a10; }
 .mp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .mp-h h2 { font: 400 19px/1.25 Marcellus, serif; margin: 0; }
 .mp-h > span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.mp-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 4px; }
+.mp-g { container-type: inline-size; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 4px; }
 .mp .mp-c { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 8px 10px; min-height: 44px; padding: 9px 12px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .mp .mp-c:disabled { cursor: default; opacity: 1; }
 .mp .mp-c:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .mp-c b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mp-n { font-size: 15px; font-weight: 600; }
+.mp-n, .mp-o { white-space: nowrap; } .mp-o i { font-style: normal; }
 .mp-o { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mp-o u { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--gold); }
 .mp-b { grid-column: 1 / -1; display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
@@ -29,6 +30,9 @@ html[data-theme="light"] .mp-d .mpk.u { border-bottom-color: #5a4a33; }
 html[data-theme="light"] .mp-d .mpk.d { border-top-color: #5a4a33; }
 .mp-t { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink); font-weight: 600; }
 #topSec .tl-sv.up { margin: 0 0 0 auto; padding: 0; border: 0; }
+/* three narrow columns: first the short words, then all three points on a line of their own */
+@media (min-width: 861px) { @container (min-width: 739px) and (max-width: 850px) { .mp-o i { display: none; } } @container (max-width: 738px) { .mp-o { grid-column: 2 / -1; } .mp .mp-c { row-gap: 3px; } .mp-b { margin-top: 5px; } } }
+@media (min-width: 900px) and (max-width: 1037px) { .mp { min-height: 139px; } }
 @media (max-width: 860px) {
   .mp { min-height: 250px; }
   .mp-h { display: block; }
