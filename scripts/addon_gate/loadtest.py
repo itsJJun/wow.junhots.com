@@ -26,6 +26,7 @@ DEFAULT_BUDGET_MS = 250   # per single script run (one event handler, one timer,
 # In the world (after login) one run must stay far shorter: the game draws a frame only when every handler is done.
 # Jun 5 Dec: Junhots Guide froze single frames for 27.7 s and 33.4 s at Camp Mojache and ~60 times 0.3-3.5 s at
 # Kargath (lag thread's recorder); that set off the execution-limit cascade and NPC clicks stopped again.
+LAND_BUDGET_MS, READ_BUDGET_MS = 250, 200   # one read of a folder read on demand (lod.py): behind a loading screen, while you play
 WORLD_BUDGET_MS = 50
 # real places (Guide route data: world yards = UnitPosition; map = uiMapID 0-1 position), quest hubs + flight masters
 SPOTS = [
@@ -486,11 +487,11 @@ function GAME.Run(what, f, ...)
     if samples then local k = here(); samples[k] = (samples[k] or 0) + 1 end
     if clock() - tA > lim then debug.sethook(); error("gate-abort: still running after " .. lim .. " s") end
   end, "", 10000)
-  local t0 = clock()
+  local t0, r0 = clock(), GAME.readMs or 0
   local ok, err = xpcall(f, debug.traceback, ...)
   local ms = (clock() - t0) * 1000
   debug.sethook()
-  local r = { what = what, ms = ms, phase = GAME.phase, addon = GAME.current }
+  local r = { what = what, ms = ms, read = (GAME.readMs or 0) - r0, phase = GAME.phase, addon = GAME.current }   -- (read: folders read on demand in it, lod.py)
   if samples and ms > GAME.worldBudget then
     local top = {}
     for k, n in pairs(samples) do top[#top + 1] = { k, n } end
@@ -507,6 +508,7 @@ end
 local fire
 function GAME.Fire(e, ...)
   -- (the lock begins after the last PLAYER_REGEN_DISABLED handler, so they may still tidy up, and ends before PLAYER_REGEN_ENABLED)
+  if e == "PLAYER_LOGIN" then GAME.loggedIn = true end
   if e == "PLAYER_REGEN_ENABLED" then GAME.fight, GAME.fighting = nil, nil elseif e == "PLAYER_REGEN_DISABLED" then GAME.fighting = true end
   local was = GAME.firing; GAME.firing = e
   if byEvent[e] then fire(e, ...) end
@@ -569,12 +571,15 @@ G.debugprofilestop = function() return clock() * 1000 end
 G.debugprofilestart = function() end
 G.GetTimePreciseSec = function() return clock() end
 G.GetFramerate = function() return 60 end
+-- (a timer is of the addon whose file its function is in, not of whoever's work it was set in: jj Guide sets one while jj Travel answers it,
+-- and its 14 ms were put down to Travel, 26 Dec)
+local function whose(f) return type(f) == "function" and debug.getinfo(f, "S").source:match("/AddOns/([^/]+)/") or GAME.current end
 G.C_Timer = {
-  After = function(s, f) timers[#timers + 1] = { at = now + (tonumber(s) or 0), f = f, addon = GAME.current } end,
+  After = function(s, f) timers[#timers + 1] = { at = now + (tonumber(s) or 0), f = f, addon = whose(f) } end,
   NewTimer = function(s, f) local h = { Cancel = function(self) self.t.cancelled = true end, IsCancelled = function(self) return self.t.cancelled end }
-    h.t = { at = now + (tonumber(s) or 0), f = f, h = h, addon = GAME.current }; timers[#timers + 1] = h.t; return h end,
+    h.t = { at = now + (tonumber(s) or 0), f = f, h = h, addon = whose(f) }; timers[#timers + 1] = h.t; return h end,
   NewTicker = function(s, f, n) local h = { Cancel = function(self) self.t.cancelled = true end, IsCancelled = function(self) return self.t.cancelled end }
-    h.t = { at = now + (tonumber(s) or 0), f = f, h = h, rep = tonumber(s) or 0.1, left = n, addon = GAME.current }; timers[#timers + 1] = h.t; return h end,
+    h.t = { at = now + (tonumber(s) or 0), f = f, h = h, rep = tonumber(s) or 0.1, left = n, addon = whose(f) }; timers[#timers + 1] = h.t; return h end,
 }
 G.CreateFrame = function(kind, name, parent, template)
   local w = NewWidget(kind or "Frame", name, parent)
@@ -934,7 +939,9 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     G = game.G
     if player:
         set_player(lua, game, player, rep)
-    addons = list(others) + [addon_dir]
+    import lod
+    addons, demand = lod.split(list(others) + [addon_dir])
+    lod.serve(lua, game, demand)
     name = os.path.basename(os.path.normpath(addon_dir))
     load_chunk = lua.eval('''function(game, src, chunkname, addon, ns)
       local t00 = os.clock()
@@ -1017,6 +1024,15 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
             rep.note(f'load test ({e.what}): stand-in gap, not checked: {key}')
         else:
             rep.err(f'load test ({e.what}): {key}')
+    # folders read on demand (lod.py): one read is one long step, never in a fight
+    for r in game.read.values():
+        lim = LAND_BUDGET_MS if r['screen'] else READ_BUDGET_MS
+        if r['fight']:
+            continue   # (one of the errors above)
+        if r['ms'] > lim:
+            rep.err(f'load test: reading {r["name"]} took {r["ms"]:.0f} ms in one step (budget {lim} ms {"behind a loading screen" if r["screen"] else "while you play"}): make the folder smaller')
+        else:
+            rep.note(f'load test: read {r["name"]} on demand, {r["ms"]:.0f} ms in one step, {"behind a loading screen" if r["screen"] else "while you play, once a session"}')
     # time
     runs = [game.runs[i] for i in range(1, len(game.runs) + 1)]
     slow = sorted(((r.ms, str(r.what)) for r in runs[nrun0:nworld] if r.ms > budget and r.addon == name), reverse=True)
@@ -1035,7 +1051,8 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     # in the world: every handler, timer and OnUpdate at real places
     wslow = {}
     for r in runs[nworld:]:
-        if r.ms > WORLD_BUDGET_MS and r.addon == name and r.phase:
+        # (a folder read on demand can't be split: it has a budget of its own above, the rest of the run keeps this one)
+        if r.ms - r.read > WORLD_BUDGET_MS and r.addon == name and r.phase:
             k = (str(r.phase), str(r.what))
             if r.ms > wslow.get(k, (0,))[0]:
                 wslow[k] = (r.ms, str(r.where or ''), bool(r.aborted))
