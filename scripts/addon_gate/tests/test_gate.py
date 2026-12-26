@@ -881,9 +881,11 @@ def on_demand_cases(root):
     bad = 0
     sys.path.insert(0, os.path.dirname(HERE))
     import together as TG
+    import loadtest as LT
+    from gate import Report
     for name, part, ver, want in (('demand_ok', 'GateLodPart.x = 1\n', '1', None), ('demand_error', 'GateLodPart.x.y = 1\n', '1', 'GateLod_Part/Part.lua:1'),
                                   ('demand_version', 'GateLodPart.x = 1\n', '2', 'they ship together'),
-                                  ('demand_slow', 'local t = debugprofilestop() while debugprofilestop() - t < 320 do end\n', '1', 'make the folder smaller'), ('demand_static', 'ReloadUI()\n', '1', 'ReloadUI')):
+                                  ('demand_slow', 'local t = debugprofilestop() while debugprofilestop() - t < 320 do end\n', '1', 'behind a loading screen): make the folder smaller'), ('demand_static', 'ReloadUI()\n', '1', 'ReloadUI')):
         at = os.path.join(root, name)
         d = make(at, 'GateLod', {'Core.lua': main})
         make(at, 'GateLod_Part', {'Part.lua': part, '_toc_head': head % ver})
@@ -902,6 +904,29 @@ def on_demand_cases(root):
             lua, game, names = TG.boot([d])
             ok = ok and game.G['GateLodSaid'] == 'false:MISSING'
             print(('ok  ' if ok else 'FAIL') + ' demand_missing'); bad += not ok
+    # when it is read: in a fight, while you play (a budget of its own; the rest of that step keeps the world's), from ADDON_LOADED while you play
+    spin = 'local t = debugprofilestop() while debugprofilestop() - t < %d do end\n'
+    play = ('local f, done = CreateFrame("Frame"), nil; %s; f:SetScript("OnEvent", function() if done then return end done = true; C_AddOns.LoadAddOn("GateLod_Part") %s end)\n')
+    for name, on, part, more, want in (
+            ('demand_fight', 'PLAYER_REGEN_DISABLED', 1, 'C_Timer', 'was read in a fight'), ('demand_play_slow', 'ZONE_CHANGED', 220, '', 'while you play): make the folder smaller'),
+            ('demand_login_same', 'PLAYER_LOGIN', 220, '', None), ('demand_play_ok', 'ZONE_CHANGED', 120, '', None),
+            ('demand_rest', 'ZONE_CHANGED', 60, spin % 70, 'budget 50 ms')):
+        at = os.path.join(root, name)
+        src = play % (f'f:RegisterEvent("{on}")', more)
+        if name == 'demand_fight':   # (from a timer inside the fight, where jj Travel's plan would)
+            src = 'local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_REGEN_DISABLED"); f:SetScript("OnEvent", function() C_Timer.After(0.2, function() C_AddOns.LoadAddOn("GateLod_Part") end) end)\n'
+        d = make(at, 'GateLod', {'Core.lua': src})
+        make(at, 'GateLod_Part', {'Part.lua': spin % part, '_toc_head': head % '1'})
+        rep = Report(name)
+        lua, game, _ = TG.boot([d])
+        LT.world(lua, game, fight=name == 'demand_fight')
+        played = [str(e.err) for e in game.errors.values()]
+        LT.run(d, rep)
+        text = '\n'.join(played + rep.errors)
+        ok = want in text if want else not text
+        if name == 'demand_fight':
+            ok = any(want in x for x in played) and lua.eval('function(g) g.Fire("PLAYER_REGEN_DISABLED") return g.G.InCombatLockdown() end')(game) is True
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else '\n' + text)); bad += not ok
     at = os.path.join(root, 'timer_owner')
     a = make(at, 'GateTimerA', {'A.lua': 'GateTimerAsk = function(f) C_Timer.After(1, function() f() end) end\n'})
     b = make(at, 'GateTimerB', {'B.lua': 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function()\n'
@@ -1559,7 +1584,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 2 + len(FIGHTS)
+    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

@@ -508,6 +508,7 @@ end
 local fire
 function GAME.Fire(e, ...)
   -- (the lock begins after the last PLAYER_REGEN_DISABLED handler, so they may still tidy up, and ends before PLAYER_REGEN_ENABLED)
+  if e == "PLAYER_LOGIN" then GAME.loggedIn = true end
   if e == "PLAYER_REGEN_ENABLED" then GAME.fight, GAME.fighting = nil, nil elseif e == "PLAYER_REGEN_DISABLED" then GAME.fighting = true end
   local was = GAME.firing; GAME.firing = e
   if byEvent[e] then fire(e, ...) end
@@ -1027,8 +1028,8 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     for r in game.read.values():
         lim = LAND_BUDGET_MS if r['screen'] else READ_BUDGET_MS
         if r['fight']:
-            rep.err(f'load test: {r["name"]} was read in a fight ({r["ms"]:.0f} ms in one step): wait for PLAYER_REGEN_ENABLED')
-        elif r['ms'] > lim:
+            continue   # (one of the errors above)
+        if r['ms'] > lim:
             rep.err(f'load test: reading {r["name"]} took {r["ms"]:.0f} ms in one step (budget {lim} ms {"behind a loading screen" if r["screen"] else "while you play"}): make the folder smaller')
         else:
             rep.note(f'load test: read {r["name"]} on demand, {r["ms"]:.0f} ms in one step, {"behind a loading screen" if r["screen"] else "while you play, once a session"}')

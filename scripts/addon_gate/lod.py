@@ -41,6 +41,7 @@ def split(dirs):
 
 def serve(lua, game, demand):
     """C_AddOns.LoadAddOn in the stand-in: reads a folder once and fires ADDON_LOADED. game.read: { name, ms, fight, screen (behind a loading screen) } of each,
+    a read in a fight is one of game.errors too,
     game.readMs: all of them together."""
     info = lua.table()
     for n, d in demand.items():
@@ -74,8 +75,12 @@ def serve(lua, game, demand):
         end
         GAME.loaded[n] = true
         local ms = (os.clock() - t) * 1000
-        GAME.read[#GAME.read + 1] = { name = n, ms = ms, fight = GAME.fight == true or nil,
-          screen = ev == "ADDON_LOADED" or ev == "PLAYER_LOGIN" or ev == "PLAYER_ENTERING_WORLD" or nil }
+        -- (ADDON_LOADED comes while you play too, for the game's own windows and for this very folder: a loading screen only before PLAYER_LOGIN)
+        local screen = ev == "PLAYER_LOGIN" or ev == "PLAYER_ENTERING_WORLD" or ev == "ADDON_LOADED" and not GAME.loggedIn or nil
+        local fight = not screen and GAME.G.InCombatLockdown() == true or nil
+        GAME.read[#GAME.read + 1] = { name = n, ms = ms, fight = fight, screen = screen }
+        -- (an error, so that every kind of play that has a fight in it fails on it, whatever it reports)
+        if fight then GAME.errors[#GAME.errors + 1] = { what = "read " .. n, err = ("%s was read in a fight (%.0f ms in one step): wait for PLAYER_REGEN_ENABLED"):format(n, ms) } end
         GAME.readMs = (GAME.readMs or 0) + ms
         GAME.Fire("ADDON_LOADED", n)
         GAME.current = was
