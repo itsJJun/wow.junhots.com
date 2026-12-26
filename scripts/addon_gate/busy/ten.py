@@ -57,6 +57,8 @@ def run(s, play, look, walk):
         do('G.PlayerSpellsFrame.SpellBookFrame.__shown = true; G.ShowUIPanel(G.PlayerSpellsFrame); G.PlayerSpellsFrame.SpellBookFrame:Show()'); play(2); look('7c first look at the spellbook'); do('G.HideUIPanel(G.PlayerSpellsFrame); G.PlayerSpellsFrame.SpellBookFrame:Hide()'); play(1)
     # (the player does what the Guide says: the first steps of its route)
     if ORC:
+        # (the routes of 26 Dec start with Kaltunk, right beside you, and Gornek for it: later the game does not offer it any more)
+        step(0.433, 0.686, 1); take('Kaltunk', 10176, 4641, 'Your Place In The World', 1, []); step(0.421, 0.683); hand('Gornek', 3143, 4641, 'Your Place In The World')
         step(0.4258, 0.69); take('Ruzan', 5765, 1485, 'Vile Familiars', 4, [('Vile Familiar Head', 0, 6)], '1 first quest'); play(4); look('1b quest taken')
         kill(1485, 6, (0.438, 0.583)); step(0.4258, 0.69, 10); hand('Ruzan', 5765, 1485, 'Vile Familiars', '6 hands in', xp=355); look('6b handed in')
         take('Ruzan', 5765, 1499, 'Vile Familiars', 4, []); step(0.421, 0.683); take('Gornek', 3143, 788, 'Cutting Teeth', 2, [('Mottled Boar slain', 0, 10)]); step(0.406, 0.626); take("Hana'zua", 3287, 790, 'Sarkoth', 5, [("Sarkoth's Mangled Claw", 0, 1)]); play(4); look('6c three quests')
