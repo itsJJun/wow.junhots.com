@@ -1,10 +1,7 @@
-# Blizzard's own answers about items without a page (scripts/item_answers.py). Started by a change of the list on a branch, never on a schedule.
+# Blizzard's own answers about items without a page (scripts/item_answers.py). Started by hand on the branch with a new list, never on a push or a schedule.
 name: Item answers
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: [scripts/item_answers.py, scripts/data/items-ask.json, scripts/data/quests-ask.json, .github/workflows/item-answers.yml]
 permissions:
   contents: read
 concurrency:
