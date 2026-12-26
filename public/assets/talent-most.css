@@ -34,11 +34,11 @@ html[data-theme="light"] .mp-d .mpk.d { border-top-color: #5a4a33; }
 @media (min-width: 861px) { @container (min-width: 739px) and (max-width: 850px) { .mp-o i { display: none; } } @container (max-width: 738px) { .mp-o { grid-column: 2 / -1; } .mp .mp-c { row-gap: 3px; } .mp-b { margin-top: 5px; } } }
 @media (min-width: 900px) and (max-width: 1037px) { .mp { min-height: 139px; } }
 @media (max-width: 860px) {
-  .mp { min-height: 250px; }
+  .mp { min-height: 232px; }
   .mp-h { display: block; }
   .mp-h > span { display: block; margin-top: 2px; }
   .mp-g { grid-template-columns: 1fr; gap: 0; }
-  .mp .mp-c { padding: 10px; border-radius: 0; }
+  .mp .mp-c { padding: 8px 10px 9px; row-gap: 5px; border-radius: 0; }
   .mp-c b { min-width: 42px; }
   .mp-c + .mp-c { border-top: 1px solid var(--line); }
   .mp-d { padding: 0 10px; min-height: 0; }

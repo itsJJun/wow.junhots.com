@@ -1472,7 +1472,7 @@ print(json.dumps([
       await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
       res.push([p, await pg.evaluate(() => {
         const bad = new Set(), n = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : e.classList[0] ? '.' + e.classList[0] : '') + ' "' + e.textContent.trim().slice(0, 20) + '"';
-        const ink = e => { let t = 1e9, m = -1e9, l = 1e9, r = -1e9; const add = k => { if (k.width < 2 || k.height < 4) return; t = Math.min(t, k.top); m = Math.max(m, k.bottom); l = Math.min(l, k.left); r = Math.max(r, k.right); };
+        const ink = e => { let t = 1e9, m = -1e9, l = 1e9, r = -1e9; const add = k => { if (k.width < 2 || k.height < 4 && !(k.height >= 2 && k.width > 40)) return;   /* (a bar under the words is one with them) */  t = Math.min(t, k.top); m = Math.max(m, k.bottom); l = Math.min(l, k.left); r = Math.max(r, k.right); };
           const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let x; (x = w.nextNode());) { const c = getComputedStyle(x.parentElement); if (!x.data.trim() || c.visibility === 'hidden' || c.position === 'absolute') continue; const g = document.createRange(); g.selectNodeContents(x); [...g.getClientRects()].forEach(add); }
           e.querySelectorAll('img, svg, i, input').forEach(x => { if (getComputedStyle(x).position !== 'absolute') add(x.getBoundingClientRect()); }); return m < 0 ? null : { t, m, l, r }; };
         document.querySelectorAll('button, [role=button], .btn, summary, .ws-utabs > label').forEach(e => { if (!e.offsetParent) return; const b = e.getBoundingClientRect(); if (b.height < 30 || b.height > 60) return;
@@ -6918,7 +6918,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     const load = async (pg, f) => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
     const verd = pg => pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
-      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]), ONE = file('one', 'WARRIOR', 'fury', { 16: [2941, 'Prison Shank'] });
+      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]), ONE = file('one', 'WARRIOR', 'fury', { 16: [2941, 'Prison Shank'] }), TRI = file('tri', 'WARLOCK', 'demonology', { 13: [12930, 'Briarwood Reed'], 14: [13968, 'Eye of the Beast'] });
     const cases = [
       ['no partner in the bags', NONE, DAG, /^On its own: worse than Spellshifter Rod \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Spellshifter Rod\.$/],
       ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Spellshifter Rod$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Spellshifter Rod$/],
@@ -6927,7 +6927,8 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: (\+\d+% better than|big upgrade over) Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: (\+\d+% better than|big upgrade over) Combatant Claymore$/],
       ['yours goes over to the off hand', ONE, [790, "Forester's Axe"], /^▲With your Prison Shank in the off hand: \+\d+% better than Prison Shank alone$/],
-      ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+%\)$/]];
+      ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+%\)$/],
+      ['a page the gear file does not have, with a chance on hit (26 Dec)', TRI, [278304, 'Prism of Duality'], /^Effect not counted\. By its stats alone, \d+% less than Briarwood Reed/]];
     const pg = await newPage(); let last = null, pairGain = 0;
     for (const [what, f, it, re] of cases) {
       await pg.goto(BASE + 'item/' + it[0], { waitUntil: 'load' });
@@ -7100,7 +7101,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   // "Filters" line (or "You") that opens, closes and says what is on, steps behind "How it works", the same quiet link for your own prices ----
   console.log('answerfirst: the first useful row is on a phone\'s first screen; settings fold into one line');
   {
-    const ROW = { '': '.ws-steps .ws-card', 'gear-upgrades/': '#doll', 'talent-planner/': '.tree', 'level-route/': '#nextCard', 'dungeons/': '#map > *, .boss', 'quest/': '#hqList tbody tr', 'item/': '#hqList tbody tr', 'recipe/': '#hqList tbody tr', 'rares/': '.rr-map', 'world-map/': '.gm-world', 'gathering-map/': '.gm-world',
+    const ROW = { '': '.ws-steps .ws-card', 'gear-upgrades/': '#doll', 'talent-planner/': '.mp-c, .tree', 'level-route/': '#nextCard', 'dungeons/': '#map > *, .boss', 'quest/': '#hqList tbody tr', 'item/': '#hqList tbody tr', 'recipe/': '#hqList tbody tr', 'rares/': '.rr-map', 'world-map/': '.gm-world', 'gathering-map/': '.gm-world',
       'profession-leveling/': '.pchip', 'enchants/': '#next .card', 'enchant-macros/': '#list .m', 'waylaid-crates/': '.wc-bk, #wcList tbody tr', 'auction-house/': '.ah-t tbody tr, .ah-empty', 'tailoring-finder/': '#picks > *, #rows tr', 'mat-timing/': '#tiles', 'sell-spare-mats/': '#status', 'vendor-flips/': '#craftGrid > *', 'farm-finder/': '#rows tr',
       'warlock-guide/': '.now', 'hunter-guide/': '#cg-now', 'demon-trainer/': '#core > *', 'class-spells/': '.cs-list > *', 'hunter-pets/': '.hp-ab', 'census/': 'main svg:not(.ws-wm)' };
     const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'Warrior', level: 24, race: 2, spec: 'Arms' })));
@@ -7112,6 +7113,8 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       (await pg.evaluate(() => [...document.querySelectorAll('.ws-own')].map(e => e.textContent.trim().replace(/ and bags$/, '')))).forEach(t => links.add(t));
       const old = await pg.evaluate(() => [...document.querySelectorAll('label[for="file"]')].filter(e => !e.classList.contains('ws-own') && e.offsetHeight).map(e => e.textContent.trim())); if (old.length && p !== 'gear-upgrades/') far.push(p + ' has another button: ' + old[0]);
     }
+    await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.mp-c') && !!document.querySelector('.tree'))); const tr = await pg.evaluate(() => Math.round(document.querySelector('.tree').getBoundingClientRect().top + scrollY));
+    if (tr > 844) far.push('talent-planner/: the first tree ' + tr);   // (since 26 Dec the first row is what other players of your class play, a build each; the trees still begin on the first screen)
     !far.length ? ok('answerfirst', BASE, Object.keys(ROW).length + ' pages at 390: the first useful row at most ' + Math.max(...Object.values(top)) + ' px down') : fail('answerfirst', BASE, far.join(', '));
     [...links].join() === 'Load my own prices' ? ok('answerfirst', BASE, 'your own prices: the same words everywhere') : fail('answerfirst', BASE, 'words: ' + [...links].join(', '));
     // the line opens and closes, and says what is on

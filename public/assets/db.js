@@ -423,6 +423,7 @@
     var wl = wear(xi, me.lv);
     if (wl == null) return { no: esc(whyNot(x, xi, me)) };
     if (!x.st) return { nost: 1 };
+    if (x.fx) G.addEffect(x.id);   // (a page the gear file doesn't have: its effect is on no list, scripts/new_items.py)
     var lvl = Math.max(me.lv, xi.r, wl), offh = x.inv === 22 || x.inv === 14 || x.inv === 23;
     var mine = G.score(G.weights(W.W, me.cls, me.spec, lvl), xi, offh ? 'off' : 'main', me.race);
     if (!WORN) return { mine: mine };

@@ -13,6 +13,7 @@ The lines are Blizzard's own words, in the order the item pages have them (db_pa
 Where a thing drops: raid and boss only when two sources name them, the raid alone when two name the raid but not the boss (board: no guesses)."""
 import collections, csv, glob, json, os, re, sys, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+from effect_items import effect
 from recipe_skill import PUB, dump, put, read
 LIST, SRC = os.path.join(HERE, 'data/new-items.json'), os.environ.get('WF_SRC', '/mnt/project-files')
 QUAL = {'POOR': 0, 'COMMON': 1, 'UNCOMMON': 2, 'RARE': 3, 'EPIC': 4, 'LEGENDARY': 5}
@@ -83,10 +84,12 @@ def table(worn, db2, details=None, loot=None):
         if d.get('st'): x['st'] = d['st']
         if not x['il'] and d.get('l') and not x['n'].startswith('Premier '): x['il'] = d['l']   # (right on 650 of 650 others the site knows; the Premier PvP sets went up in a later build)
         if d.get('w'): x['w'] = d['w']
+        if x['c'] in (2, 4) and (x['inv'] == 28 or any(effect(l[0]) for l in x['tt'])): x['fx'] = 1   # (its number leaves an effect out: db.js says "effect not counted")
+        if not x['ic']: x['ic'] = 'inv_misc_questionmark'   # (no file names it: the game's own sign for that)
         old['items'][i] = x
     old['src'] = {i: [r['name'], v['boss'][0] if len(v['boss']) == 1 else ''] for r in L.values() for i, v in r['items'].items() if len(v['src']) > 1} or old['src']
     json.dump({k: dict(sorted(v.items(), key=lambda y: int(y[0]))) for k, v in old.items()}, open(LIST, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    print(len(old['items']), 'items,', len(old['src']), 'with a raid; without an icon:', [i for i, x in old['items'].items() if not x['ic']])
+    print(len(old['items']), 'items,', len(old['src']), 'with a raid; without an icon:', [i for i, x in old['items'].items() if x['ic'] == 'inv_misc_questionmark'])
 
 
 def main(write=False):

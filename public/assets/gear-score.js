@@ -291,6 +291,7 @@
   // worse, or one that would take such a trinket or relic off (those are their effect). A weapon or armor with one still
   // says what beats it, by its stats. jj Gear: Gear.lua effects(). -> [whose effect: 'new' | 'old' | 'both' | null, open]
   var FX = {};
+  G.addEffect = function (id) { FX[id] = 1; };
   G.setEffects = function (ids) { FX = {}; (ids || []).forEach(function (i) { FX[i] = 1; }); };
   // "Unique-Equipped: Artisan's Tier (1)": of all the pieces with that line you wear one at a time (gx.json "one", scripts/data/
   // limits.json: { group: [name, [ids]] }). A set's crafted pieces, the Undermine trinkets, Argent Dawn's. jj Gear: ns.OneOf
