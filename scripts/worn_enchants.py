@@ -12,12 +12,15 @@ from words of the game (zones, spells, items: people name guilds after them). Ev
 Rules (board, 24 Dec):
 - The price job comes first: at most CALLS calls a run, PER_S a second (Blizzard allows 36,000 an hour for all of our jobs together), never at
   its minutes (QUIET: the run waits them out), and the first "too many" (429) ends the run.
+- A failed connection is tried again (AGAIN), so a few minutes without Blizzard cost nothing. The run ends only when more than FAIL_SHARE of its
+  calls failed or the line stays dead. The runs of 24 and 25 Dec stopped at a fixed 50 of about 8,000 calls; a full count is about 20,000 calls and 66 minutes.
 - No character or guild name is ever written: not to a file, not to the log. Only counts leave this script. (Blizzard's terms: nothing about
   a character is kept longer than 30 days. Here it is gone when the run ends, and a weekly run counts afresh.)
 - Only who logged out within DAYS days counts. A share is shown from 50 players on (the pages do that, "seen" says how many).
 
   python3 scripts/worn_enchants.py --out out       (--send: and to the site, /api/admin/worn) count: out/worn.json (enchants per class and band), out/worn-gear.json (per class,
                                                    talent tree and band: items, stats, sets), out/worn-talents.json (per class and level)
+  python3 scripts/worn_enchants.py --check         the rules for failed calls, tried on made-up answers (no key, no network; in check-site.cjs)
   python3 scripts/worn_enchants.py --probe 500     what the answers hold: field names and counts, no values that could name somebody
 """
 import argparse, collections, concurrent.futures, datetime, json, os, random, re, statistics, sys, threading, time, urllib.error, urllib.parse, urllib.request
@@ -30,37 +33,82 @@ PER_S, CALLS, DAYS, PER_CELL, SMALL, TRIES = 6, 21500, 14, 84, 300, 700
 BANDS = [(10, 19), (20, 29), (30, 39), (40, 49), (50, 59), (60, 60)]
 CLASS = {1: 'WARRIOR', 2: 'PALADIN', 3: 'HUNTER', 4: 'ROGUE', 5: 'PRIEST', 7: 'SHAMAN', 8: 'MAGE', 9: 'WARLOCK', 11: 'DRUID'}
 QUIET = (38, 48)
+AGAIN, LOST = (5, 30, 120, 300), 10   # seconds before each new try; calls that may fail every try (8 threads: a dead line ends the run after about 15 minutes)
+FAIL_MIN, FAIL_SHARE = 100, .02   # failed calls that never end a run, and the share of all calls that does
 # the talent trees in the order of the game's window. An answer lists only the trees somebody has points in, so a tree goes by its name's first word
 # ("Shadow Magic", "Feral Combat", "Elemental Combat"), never by its place in the answer
 TREES = {'WARRIOR': 'Arms Fury Protection', 'PALADIN': 'Holy Protection Retribution', 'HUNTER': 'Beast Marksmanship Survival', 'ROGUE': 'Assassination Combat Subtlety',
          'PRIEST': 'Discipline Holy Shadow', 'SHAMAN': 'Elemental Enhancement Restoration', 'MAGE': 'Arcane Fire Frost', 'WARLOCK': 'Affliction Demonology Destruction', 'DRUID': 'Balance Feral Restoration'}
 TREES = {c: ['Beast Mastery' if t == 'Beast' else t for t in v.split()] for c, v in TREES.items()}
-n_calls, t_last, why, LOCK, ENDED = 0, 0.0, collections.Counter(), threading.Lock(), []
+n_calls, n_fail, n_lost, t_last, why, LOCK, ENDED = 0, 0, 0, 0.0, collections.Counter(), threading.Lock(), []
 
 
 class Stop(Exception): pass
 
 
 def call(tok, region, path):
-    """one answer, or None (no such page). The first "too many" ends the run: the price job uses the same key"""
-    global n_calls, t_last
-    while QUIET[0] <= time.gmtime().tm_min < QUIET[1]: time.sleep(5)   # the price job's minutes
-    with LOCK:   # one queue for all threads: PER_S a second in all
-        if ENDED: raise Stop(ENDED[0])
-        if n_calls >= CALLS: ENDED.append('all %d calls used' % CALLS); raise Stop(ENDED[0])
-        wait = max(0, t_last + 1 / PER_S - time.time()); t_last = time.time() + wait; n_calls += 1
-    time.sleep(wait)
+    """one answer, or None (no such page, or no connection after every try). The first "too many" ends the run: the price job uses the same key"""
+    global n_calls, n_fail, n_lost, t_last
     url = 'https://%s.api.blizzard.com%s?namespace=profile-forever-%s&locale=en_US' % (region, urllib.parse.quote(path), region)
-    try:
-        return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok}), timeout=30))
-    except urllib.error.HTTPError as e:
-        why[e.code] += 1
-        if e.code == 429: ENDED.insert(0, 'Blizzard says too many calls'); raise Stop(ENDED[0])
-        return None
-    except Exception as e:
-        why[type(e).__name__] += 1
-        if why[type(e).__name__] > 50: ENDED.insert(0, 'too many failed calls'); raise Stop(ENDED[0])
-        return None
+    for again in (*AGAIN, None):
+        while QUIET[0] <= time.gmtime().tm_min < QUIET[1]: time.sleep(5)   # the price job's minutes
+        with LOCK:   # one queue for all threads: PER_S a second in all
+            if ENDED: raise Stop(ENDED[0])
+            if n_calls >= CALLS: ENDED.append('all %d calls used' % CALLS); raise Stop(ENDED[0])
+            wait = max(0, t_last + 1 / PER_S - time.time()); t_last = time.time() + wait; n_calls += 1
+        time.sleep(wait)
+        try:
+            return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + tok}), timeout=30))
+        except urllib.error.HTTPError as e:
+            why[e.code] += 1
+            if e.code == 429: ENDED.insert(0, 'Blizzard says too many calls'); raise Stop(ENDED[0])
+            if e.code not in (502, 503, 504): return None
+            kind = e.code
+        except Exception as e:
+            r = getattr(e, 'reason', e); kind = type(r).__name__ + (' %s' % r.errno if getattr(r, 'errno', None) else ''); why[kind] += 1   # the kind only: a message could hold the address
+        with LOCK:
+            n_fail += 1
+            if n_fail % 25 == 1: print('no connection (%s), failed call %d of %d, %s UTC' % (kind, n_fail, n_calls, time.strftime('%H:%M:%S', time.gmtime())), flush=True)
+            if n_fail > max(FAIL_MIN, FAIL_SHARE * n_calls) and not ENDED: ENDED.insert(0, 'too many failed calls: %d of %d' % (n_fail, n_calls))
+            if again is None: n_lost += 1
+            if n_lost > LOST and not ENDED: ENDED.insert(0, 'no connection to Blizzard: %d calls lost after %d tries each' % (n_lost, len(AGAIN) + 1))
+        if again is None: return None
+        end = time.time() + again
+        while time.time() < end and not ENDED: time.sleep(min(1, max(0, end - time.time())))
+
+
+def check():
+    """the rules for failed calls, on made-up answers: a gap is waited out, a dead line and a "too many" end the run"""
+    global AGAIN, PER_S, QUIET, CALLS
+    import io
+    AGAIN, PER_S, QUIET, CALLS, real, bad = (.01, .01, .01, .01), 1e6, (99, 99), 10 ** 6, urllib.request.urlopen, []
+    def run(answer, calls):
+        global n_calls, n_fail, n_lost
+        n_calls = n_fail = n_lost = 0; why.clear(); ENDED.clear(); at, got, lock = [0], collections.Counter(), threading.Lock()
+        def fake(req, timeout=0):
+            with lock: at[0] += 1; x = answer(at[0])
+            if x is None: return io.BytesIO(b'{"ok": 1}')
+            raise urllib.error.URLError(ConnectionResetError(104, 'x')) if x == 'line' else urllib.error.HTTPError('u', x, 'x', {}, None)
+        def one(_):
+            try: got['answer' if call('t', 'us', '/x') else 'none'] += 1
+            except Stop: got['stop'] += 1
+        urllib.request.urlopen = fake
+        try:
+            with concurrent.futures.ThreadPoolExecutor(8) as pool: list(pool.map(one, range(calls)))
+        finally: urllib.request.urlopen = real
+        return got, at[0], (ENDED or [''])[0]
+    def want(name, ok, r): print('ok  ' if ok else 'BAD ', name, dict(r[0]), 'calls', r[1], r[2]); ok or bad.append(name)
+    r = run(lambda n: 'line' if n % 150 == 0 else None, 9000); want('one in 150 fails: nobody is lost', r[0] == {'answer': 9000} and not r[2], r)
+    r = run(lambda n: 'line' if 800 < n <= 830 else None, 3000); want('a short gap: waited out', r[0] == {'answer': 3000} and not r[2], r)
+    r = run(lambda n: 503 if n == 5 else 404 if n % 2 else None, 100); want('a missing page is not asked twice', r[0]['none'] == 50 and r[1] == 101 and not r[2], r)
+    r = run(lambda n: 'line' if n > 2000 else None, 5000); want('a dead line ends the run', r[2].startswith('no connection') and r[1] < 2200, r)
+    r = run(lambda n: 'line' if n % 20 == 0 else None, 9000); want('one in 20 fails: too many', r[2].startswith('too many failed') and r[1] < 2100, r)
+    r = run(lambda n: 429 if n == 300 else None, 3000); want('the first "too many" ends the run', r[2].startswith('Blizzard says') and r[1] < 320, r)
+    G, it = Gear(), {'item': {'id': 7}, 'name': 'Ring', 'enchantments': [{'enchantment_id': 1}], 'set': {'item_set': {'name': 'Set'}, 'items': [{'is_equipped': True}]}}; G.ask = {7}
+    for v in (3, 9, 5): G.add(Count(), ('MAGE', 5), 60, 'HORDE', {'equipped_items': [{**it, 'durability': {'value': v}}, {'item': {'id': 8}}]}, None, None)
+    ok = G.fact == {7: {'item': {'id': 7}, 'name': 'Ring', 'durability': {'value': 9}, 'set': {'item_set': {'name': 'Set'}}}}
+    print('ok  ' if ok else 'BAD ', 'an item is kept without its enchant and without what else is worn', '' if ok else G.fact); ok or bad.append('item facts')
+    sys.exit('worn_enchants: ' + ', '.join(bad) if bad else 0)
 
 
 slug = lambda name: re.sub(r'\s+', '-', name.strip().lower())
@@ -161,9 +209,22 @@ class Count:
     def __init__(self): self.n, self.old, self.ench = [collections.Counter() for _ in range(3)]
 
 
+# Blizzard's own words about the things in scripts/data/items-ask.json, as they stand on somebody who wears them: its item pages answer from an old
+# build and miss the newest. Only the item: never the enchant on it, nor who wears it (26 Dec)
+ASK = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'items-ask.json')
+FACTS = ('item', 'name', 'quality', 'media', 'level', 'item_class', 'item_subclass', 'inventory_type', 'binding', 'unique_equipped', 'limit_category', 'weapon', 'armor', 'stats', 'spells', 'requirements', 'durability', 'sell_price', 'description')
+
+
+def facts(it):
+    out = {k: it[k] for k in FACTS if k in it}
+    if it.get('set'): out['set'] = {k: it['set'][k] for k in ('item_set', 'effects') if k in it['set']}
+    return out
+
+
 class Gear:
     """what both halves wear and pick: g = (class, talent tree, band), l = (class, level)"""
     def __init__(self):
+        self.ask, self.fact = set(json.load(open(ASK))) if os.path.exists(ASK) else set(), {}
         self.lock, D, C = threading.Lock(), collections.defaultdict, collections.Counter
         self.n, self.item, self.set, self.stat, self.odd, self.lv = C(), D(C), D(C), D(lambda: D(list)), C(), D(lambda: {'n': 0, 'tree': C(), 'split': C(), 'build': C(), 'pt': [D(C) for _ in range(4)]})
 
@@ -194,6 +255,9 @@ class Gear:
             self.odd.update(odd)
             g = (cell[0], tree, cell[1]); self.n[g + (side,)] += 1
             for i in I: self.item[g][i + (side,)] += 1
+            for it in eq.get('equipped_items') or []:
+                i, new = (it.get('item') or {}).get('id'), lambda x: (x.get('durability') or {}).get('value') or 0   # the least worn-down one
+                if i in self.ask and (i not in self.fact or new(it) > new(self.fact[i])): self.fact[i] = facts(it)
             if cell[1] == 5:
                 for s in eq.get('equipped_item_sets') or []:
                     k = sum(1 for x in s.get('items') or [] if x.get('is_equipped'))
@@ -308,13 +372,15 @@ def count(tok, out, post=False):
     write('worn.json', e=nest(cells(T('ench'))))
     write('worn-gear.json', rows=G.gear())
     write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=G.talents())
+    s = json.dumps(G.fact, ensure_ascii=False, separators=(',', ':')); open(os.path.join(out, 'worn-items.json'), 'w', encoding='utf-8').write(s); print('worn-items.json', len(G.fact), 'of', len(G.ask), 'things asked for')
     if post:
         for k, (_, s) in zip(('e', 'gear', 'talents'), DONE): send(k, s)
         if BAD: sys.exit('not sent: ' + ', '.join(BAD))
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int); ap.add_argument('--out', default='out'); ap.add_argument('--send', action='store_true'); a = ap.parse_args(); sys.stdout.reconfigure(encoding='utf-8')
+    ap = argparse.ArgumentParser(); ap.add_argument('--probe', type=int); ap.add_argument('--out', default='out'); ap.add_argument('--send', action='store_true'); ap.add_argument('--check', action='store_true'); a = ap.parse_args(); sys.stdout.reconfigure(encoding='utf-8')
+    if a.check: check()
     try:
         probe(B.token(), a.probe) if a.probe else count(B.token(), a.out, a.send)
     except Stop as e: print('stopped:', e)
