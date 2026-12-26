@@ -738,6 +738,7 @@ def main():
     import tip_stats; tip_stats.main(True)   # a caster weapon's spell power, tooltips without slot and armor (24 Dec)
     import effect_text; effect_text.main(True)   # what food, drink, poisons and more do; the newest build's numbers (24 Dec)
     import gear_source; gear_source.main(True)   # who sells the Theramore Expeditionary Force's gear (24 Dec)
+    import set2; set2.main()   # Dungeon Set 2 as Forever sells it (26 Dec)
     import item_needs; item_needs.main(True)     # "Requires Timbermaw Hold - Revered", "Requires Knight-Captain" (24 Dec)
     import vendor_changes; vendor_changes.main(True)   # what a vendor pays, by the game's own rule (24 Dec)
     import loot_rolls; loot_rolls.main(True)   # loot rolled two or three times counts every roll (24 Dec)
