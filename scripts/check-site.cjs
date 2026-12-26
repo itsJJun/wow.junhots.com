@@ -945,9 +945,24 @@ print(json.dumps([
     await pg.waitForTimeout(600);
     drawn && !miss.some(u => /1430/.test(u)) ? ok('sweep', '/quest/94337/', 'the Deadwind Pass hand-in shows its zone map') : fail('sweep', '/quest/94337/', JSON.stringify({ drawn, miss }));
     await pg.goto(BASE + 'item/16884/sturdy-junkbox', { waitUntil: 'load' });
-    const inside = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('h2, h3, .hd-bh, b')].some(e => /^Open it: has inside/.test(e.textContent.trim()))), 8000);
+    const inside = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('h2, h3, .hd-bh, b')].some(e => /^What's inside/.test(e.textContent.trim()))), 8000);
     const links = await pg.$$eval('a.hd-il', as => as.length);
     inside && links >= 10 ? ok('sweep', '/item/16884/', `Sturdy Junkbox lists what's inside (${links} item links)`) : fail('sweep', '/item/16884/', JSON.stringify({ inside, links }));
+    // 7. Dungeon Set 2 is Forever's own (26 Dec): the piece says who gives it and sells it, and when; a druid's hand-in lets you choose a box; Classic's piece sends you to Forever's
+    const textOf = async (p, re) => { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, async () => re.test(await pg.evaluate(() => document.body.innerText)), 8000); return pg.evaluate(() => document.body.innerText); };
+    const own2 = await textOf('item/226905/', /Just Compensation/), old2 = await textOf('item/22070/', /This is Classic's piece/), to2 = await pg.$$eval('a[href*="/item/"]', as => as.map(a => a.getAttribute('href')).filter(h => /\/item\/2269(0[5-9]|1[0-2])/.test(h)).length);
+    const box2 = await textOf('quest/84163/', /Gloves and Belt Set/), boxes = (box2.match(/[A-Z][a-z']+ Gloves and Belt Set/g) || []).filter((x, k, l) => l.indexOf(x) === k);
+    const bad2 = [/Just Compensation/.test(own2) || 'no quest on 226905', /Only after your last Dungeon Set 2 quest/.test(own2) && /\b2\s+vendors sell it/.test(own2) && !/Kor'kron Elite/.test(own2) && /Deathmist Raiment/.test(own2) || 'no seller on 226905', /This is Classic's piece/.test(old2) && !/Upgrade for you/.test(old2) && to2 > 0 || 'no way from 22070', boxes.length === 4 && /Feral DPS/.test(box2) && !!(await pg.$('a.hq-rw[href="/item/227337"]')) || 'boxes: ' + boxes].filter(x => x !== true);
+    // (board 26 Dec) a giver counts once, whatever number of quests he has; a quest's box is no "Junk"; Classic's pieces stand in no list beside Forever's of the same name
+    const IT = Object.assign({}, ...Array.from({ length: 100 }, (_, n) => JSON.parse(fs.readFileSync(path.join(ROOT, `item/data/i${String(n).padStart(2, '0')}.json`), 'utf8')))), QR = Object.assign({}, ...Array.from({ length: 100 }, (_, n) => JSON.parse(fs.readFileSync(path.join(ROOT, `quest/data/q${String(n).padStart(2, '0')}.json`), 'utf8'))));
+    const wrongG = Object.values(IT).filter(x => { const by = {}; ((x.src || {}).q || []).forEach(r => { const s = (QR[r[0]] || {}).s || {}; (by[r[1]] = by[r[1]] || []).push(s.n ? s.n + s.z : r[0]); }); return Object.entries(by).some(([k, l]) => l.length > 1 && ((x.gv || {})[k] || 0) < new Set(l).size); });
+    if (!/2 givers/.test(own2) || wrongG.length) bad2.push('givers: ' + (own2.match(/\d+ givers/) || 'none') + ', ' + wrongG.length + ' items wrong, e.g. ' + wrongG.slice(0, 3).map(x => x.n));
+    const ibox = await textOf('item/227337/', /Feralheart Girdle/); if (!/Quest box/.test(ibox) || /Junk|What it's for|Open it/.test(ibox) || !/What's inside/.test(ibox)) bad2.push('the box page: ' + ibox.slice(0, 200));
+    const twice = Object.values(IT).filter(x => x.fv && !(II[x.id] || [])[12]); if (twice.length || !(II[226905] || [])[8]) bad2.push(twice.length + " of Classic's pieces in the Items list"); const names2 = {}; Object.entries(II).forEach(([i, v]) => { if (!v[12] && /^Deathmist |^Feralheart /.test(v[0])) names2[v[0]] = (names2[v[0]] || 0) + 1; }); if (Object.keys(names2).length !== 40 || Object.values(names2).some(n => n > 1)) bad2.push('Deathmist and Feralheart in the Items list: ' + JSON.stringify(names2));
+    // (board 26 Dec) every piece of a box is found by the Items list's "in a box", and its page names the box's quest: "vendor" alone read as "buy it at the end"
+    const S2 = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/set2.json'), 'utf8')), inBox = Object.values(S2.v).flat().filter(v => v.box).flatMap(v => v.p.slice(1).flat()), noBit = inBox.filter(i => !(II[i][8] & 16)), noQ = inBox.filter(i => !((IT[i].src.ct || [])[0] || [])[5]);
+    const bp = await textOf('item/226803/', /Comes in/); if (noBit.length || noQ.length || !/Guardian's Boots, Legs, and Shoulders Set\s+From Anthion's Parting Words/.test(bp)) bad2.push('pieces of a box: ' + noBit.length + ' not under "in a box", ' + noQ.length + ' without its quest; ' + (bp.match(/Comes in[^]{0,120}/) || ''));
+    bad2.length ? fail('sweep', 'Dungeon Set 2', bad2.join('; ')) : ok('sweep', 'Dungeon Set 2', "Forever's piece has its quest and its sellers, a druid chooses one of 4 boxes, Classic's piece leads to Forever's");
     await pg.close();
   }
 
@@ -1737,7 +1752,7 @@ print(json.dumps([
     const leftBar = () => [...new Set([...document.querySelectorAll('body *')].filter(e => { const c = getComputedStyle(e), L = parseFloat(c.borderLeftWidth), R = parseFloat(c.borderRightWidth);
       if (e.offsetHeight > 8 && e.offsetWidth > 12 && L >= 2 && R < L && c.borderImageSource === 'none' && c.borderLeftStyle !== 'dashed' && !/, 0\)$|transparent/.test(c.borderLeftColor)) return true;
       return /inset/.test(c.boxShadow) && c.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color)\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; }); }).map(e => e.tagName.toLowerCase() + '.' + String(e.className.baseVal === undefined ? e.className : e.className.baseVal).split(' ').slice(0, 2).join('.')))];
-    const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329', 'hunter-guide/?l=42&f=H#gear', 'hunter-guide/?l=42&f=H#pets', 'mage-guide/?l=42&f=H#rotation', 'warlock-guide/#gear', 'quest/960']) q.push([p, w]);
+    const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329', 'hunter-guide/?l=42&f=H#gear', 'hunter-guide/?l=42&f=H#pets', 'mage-guide/?l=42&f=H#rotation', 'warlock-guide/#gear', 'quest/960', 'quest/9016', 'quest/5051']) q.push([p, w]);   // (the last two: reward tiles, dark in both looks; board 26 Dec)
     for (const w of [1440, 390]) for (const p of ['item/?v=best', 'recipe/18560', 'rares/?z=1413', 'hunter-pets/', 'dungeons/', 'gear-upgrades/']) q.push([p, w, 1]); const n = q.length;   // the last six with a gear file loaded (23 Dec: "big upgrade" was light green on white)
       // (guide tabs, 23 Dec: "Best now" had no colour of its own)
     const probe = () => {
@@ -3240,6 +3255,8 @@ print(json.dumps([
     }
     // the words "New" and "Changed" have one color each on every page, site.css --ws-new and --ws-chg (24 Dec: purple on Rares, green on recipes, "Changed" blue on Hunter pets)
     for (const [f, re] of [['rares.css', /\.rr-new \{[^}]*var\(--ws-new\)/], ['db.css', /\.hd-new \{[^}]*var\(--ws-new\)/], ['spells.css', /--chg: var\(--ws-chg\); --new: var\(--ws-new\)/], ['gather.css', /\.gm-sk\.new \{ color: var\(--ws-new\)/], ['who.css', /--nw: var\(--ws-new\)/], ['hunter-pets.css', /\.hp-chg \{[^}]*var\(--ws-chg\)/]]) if (!re.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'))) bad.push(f + ': "New" or "Changed" has a color of its own');
+    // a rare our list takes for friendly to both sides is a hunt all the same when it drops gear of its own (26 Dec: 11 were left out)
+    for (const [id, nm] of [[5831, 'Swiftmane'], [5827, 'Brontus'], [8213, 'Ironback'], [1920, 'Dalaran Spellscribe']]) if (!R.r.some(r => r[0] === id && r[8].length)) bad.push(nm + ' is missing');
     // a rare's loot is what the item pages say (24 Dec: 70 rares "No loot of its own", Mazzranache drops the Sleek Feathered Tunic)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'rares.py'), '--loot', '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop()); }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
@@ -3944,6 +3961,15 @@ print(json.dumps([
     got && r.chip && /(Friendly|Honored|Revered|Exalted) with \w/.test(r.row)
       ? ok('vendors', '/item/?v=best', 'Combat Rogue 44 Horde: a Vendors chip and a vendor pick with its reputation (' + r.row.replace(/^.*?Vendor/, 'Vendor').slice(0, 70) + ')')
       : fail('vendors', '/item/?v=best', JSON.stringify(r));
+    await pg.context().close();
+  }
+  // what Pix Xizzix sells costs Tarnished Undermine Reals, never "0c" or "price ?"; Alterac Valley's sellers are in the lists (26 Dec)
+  for (const [u, sel] of [['item/?v=best&cl=rogue&sp=combat&lv=60&fa=H', '#hqList tbody tr'], ['gear-upgrades/', '#toplist .trow']]) {
+    const pg = await newPage(); const up = u === 'gear-upgrades/'; if (up) await pg.context().addInitScript(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'ROGUE', race: 2, spec: 'combat', level: 60, got: {} })));
+    await pg.goto(BASE + u, { waitUntil: 'load' }); if (up) { await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000); await pg.click('#srcChips [data-cat="vendor"]'); }
+    const rows = () => pg.evaluate(s => [...document.querySelectorAll(s)].map(t => t.textContent.replace(/\s+/g, ' ')).filter(t => /Pix Xizzix|Jekyll Flandring/.test(t)), sel);
+    await until(pg, async () => (await rows()).length > 1, 15000); const r = await rows(), pix = r.filter(t => /Pix Xizzix/.test(t));
+    pix.length && pix.every(t => /(50|75|100|125) (Undermine )?Reals/.test(t)) && r.length > pix.length ? ok('vendors', '/' + u.split('?')[0], `Combat Rogue 60: ${pix.length} pieces for Undermine Reals with their price, ${r.length - pix.length} from Alterac Valley`) : fail('vendors', '/' + u.split('?')[0], 'Undermine Reals: ' + JSON.stringify(r.slice(0, 4)));
     await pg.context().close();
   }
 
@@ -6993,8 +7019,10 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
         }
         await bw.setViewportSize({ width: 1440, height: 900 });
         for (const r of l) {
-          const top = all.filter(x => x.slot === r.slot).map(x => x.id).includes(r.id);
-          if (r.you === 'Best of these') { from++; if (top && !/ with luck, from a source you switched off$/.test(r.tip)) bad.push([spec, 'it is the best', r]); }
+          const same = all.filter(x => x.slot === r.slot), top = same.map(x => x.id).includes(r.id);
+          // (your one trinket where the other row stays empty without dungeons: it is right to name the dungeon's better one, the empty row can't)
+          const lone = l.filter(x => x.slot === r.slot).length < same.length && same.some(x => x.id !== r.id && r.tip.includes(x.name + ' is better, from a source you switched off'));
+          if (r.you === 'Best of these') { from++; if (top && !lone && !/ with luck, from a source you switched off$/.test(r.tip)) bad.push([spec, 'it is the best', r]); }
           if (r.you === 'The best') { best++; if (!top || r.beside) bad.push([spec, 'not the best', r]); }
           if (/with luck/.test(r.beside)) roll++;
         }

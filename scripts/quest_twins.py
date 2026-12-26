@@ -2,7 +2,9 @@
 """Quests that share a name, a zone and a side (23 Dec: "Onu is Meditating" stood twice in the list, the same in every column).
 The Quests list shows those that look the same as one line; each quest's page says how many there are and what tells the
 others apart. Sets "w" in public/quest/data/q*.json: [zone, [id, address, what differs], ...]. Left out when the page's own chain
-already lists them all. Run after quest_pages.py: python3 scripts/quest_twins.py [--check]"""
+already lists them all. givers(): the item pages show quests of one name as one line and say how many people give it ("gv":
+{name: people}): a person counts once in a town, whatever number of quests and NPC ids they have (board 26 Dec: Dungeon Set 2's
+"4 givers" were Deliana and Mokvar). Run after quest_pages.py: python3 scripts/quest_twins.py [--check]"""
 import collections, glob, json, os, sys
 
 PUB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'public')
@@ -66,7 +68,28 @@ def main():
     return want
 
 
+def givers():
+    check, recs, old = '--check' in sys.argv, {}, 0
+    for f in glob.glob(PUB + '/quest/data/q[0-9]*.json'): recs.update(json.load(open(f, encoding='utf-8')))
+    def who(q): s = (recs.get(str(q)) or {}).get('s') or {}; return (s.get('n'), s.get('z')) if s.get('n') else q
+    for f in sorted(glob.glob(PUB + '/item/data/i[0-9]*.json')):
+        d, ch = json.load(open(f, encoding='utf-8')), False
+        for x in d.values():
+            src, by, gv = x.get('src') or {}, collections.defaultdict(set), {}
+            for l in (src.get('q'), src.get('gq'), (x.get('use') or {}).get('q'), (src.get('mk') or [0] * 4)[3]):
+                n = collections.Counter(r[1] for r in l or []); by.clear()
+                for r in l or []: by[r[1]].add(who(r[0]))
+                for k, c in n.items():
+                    if c > 1: gv[k] = max(gv.get(k, 0), len(by[k]))
+            if x.get('gv', {}) != gv:
+                ch = True; old += 1; x.pop('gv', None)
+                if gv: x['gv'] = gv
+        if ch and not check: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+    print('givers of the quests on item pages: %d %s' % (old, 'out of date' if check else 'changed'))
+    if check and old: sys.exit('run python3 scripts/quest_twins.py')
+
+
 if __name__ == '__main__':
-    w = main()
+    w = main(); givers()
     if '-v' in sys.argv:
         for k, v in w.items(): print(k, [x[2] for x in v[1:]])

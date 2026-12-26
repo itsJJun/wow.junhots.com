@@ -703,6 +703,10 @@
       r.more = best('off');
       if (r.pair != null && !strong) took[r.name] = [a, b, r.more].filter(Boolean).sort(function (x, y) { return y.s - x.s; })[0];
       r.beside = a && !(b && (b.pct || 0) >= (a.pct || 0)) ? a : b;
+      // (one ring is no tip for two fingers: the weaker row had a second one beside the ring it takes, and the better row says it now: 26 Dec)
+      if (strong) rows.forEach(function (w) {
+        if (w !== r && w.name === r.name) ['beside', 'more'].forEach(function (f) { [r.beside, r.more].forEach(function (e) { if (e && w[f] && w[f].c.x.id === e.c.x.id) w[f] = null; }); });
+      });
     });
     // two together: a one-hander and an off hand can beat your two-hander, or your two weapons, where neither does alone. t 'roll':
     // both from your sources, one of them with luck; 'off': one from a source you switched off

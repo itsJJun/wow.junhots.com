@@ -958,6 +958,65 @@ def on_demand_cases(root):
     return bad
 
 
+def ways_cases(root):
+    """26 Dec (jj Travel 1.12.81): a land two jobs built at once kept no ship: no way out of it until the next /reload."""
+    src = """local built, jobs = {}, {}
+JunhotsTravel = {
+  SetGoal = function(c) jobs[#jobs + 1] = { c = c } end,
+  RouteAsync = function(c1, _, _, c2, _, _, cb) jobs[#jobs + 1] = { c = c2, c1 = c1, cb = cb }; return true end,
+}
+local f = CreateFrame("Frame")
+f:SetScript("OnUpdate", function()
+  for i = #jobs, 1, -1 do
+    local j = jobs[i]; local again = %s
+    j.n = (j.n or 0) + 1
+    if built[j.c] and not again then j.n = 5 end
+    if j.n >= 5 then
+      if not built[j.c] then built[j.c] = { ship = true } elseif again then built[j.c] = {} end
+      table.remove(jobs, i)
+      local from = built[j.c1 or j.c]
+      if j.cb and not (%s) then j.cb((not from or from.ship) and { secs = 1, hops = { { kind = "walk" }, { kind = "boat" } } } or nil) end
+    end
+  end
+end)
+"""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import ways
+    from gate import Report
+    bad = 0
+    for name, again, mute, want in (('ways_ok', 'false', 'false', None), ('ways_twice', 'j.n and j.n > 0', 'false', 'no ship or zeppelin'), ('ways_mute', 'false', 'true', 'no answer in 30 s')):
+        d = make(os.path.join(root, name), 'JunhotsTravel', {'Core.lua': src % (again, mute)})
+        rep = Report(name)
+        ways.check(d, rep)
+        ok = any(want in x for x in rep.errors) if want else not rep.errors
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else '\n' + '\n'.join(rep.errors))); bad += not ok
+    return bad
+
+
+def memory_cases(root):
+    """26 Dec: work cut into slices of a few ms after login (jj Travel's land) was weighed half done on a busy machine: 50 MB one time, 42 the next."""
+    src = """local f, held, n = CreateFrame("Frame"), {}, 0
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function() f:SetScript("OnUpdate", function()
+  local t = debugprofilestop()
+  while debugprofilestop() - t < 3 and n < 4000 do n = n + 1; local x = {}; for i = 1, 50 do x[i] = { n, i } end held[n] = x end
+  if n >= 4000 then held = nil; f:SetScript("OnUpdate", nil) end
+end) end)
+"""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import loadtest as LT
+    from gate import Report
+    d, was, got = make(os.path.join(root, 'memory_slices'), 'GateMem', {'Core.lua': src}), LT.GAME, []
+    real = 'G.debugprofilestop = function() return clock() * 1000 end'
+    for k in (1000, 30000):   # (the second: a machine thirty times as slow)
+        LT.GAME = was.replace(real, real.replace('1000', str(k)))
+        got.append(LT.memory_check(d, Report('memory_slices'))['login_kb'])
+    LT.GAME = was
+    ok = real in was and abs(got[0] - got[1]) < 100 and max(got) < 1000
+    print(('ok  ' if ok else 'FAIL') + ' memory_slices' + ('' if ok else f' {got}'))
+    return int(not ok)
+
+
 def mutrun_cases(root):
     """19 Dec (board, Gear 0.2.46-0.2.48): the mutation runner was given a test name that did not exist; python's
     "can't open file" exit counted as a catch, so every mutation of three releases read CAUGHT with no test run.
@@ -1610,6 +1669,8 @@ def main():
         bad += extract_cases()
         bad += mutrun_cases(root)
         bad += on_demand_cases(root)
+        bad += ways_cases(root)
+        bad += memory_cases(root)
         bad += bindheader_cases(root)
         bad += together_cases(root)
         bad += stop_cases(root)
@@ -1619,7 +1680,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + 5 + len(FIGHTS)
+    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + 5 + 3 + 1 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

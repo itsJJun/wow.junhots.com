@@ -610,9 +610,9 @@
     var k = function (r) { return theirs(r, me) ? 3 : CAPS[r[4]] ? 0 : r[5] === me || ground(r) === me ? 1 : 2; };
     return list.slice().sort(function (a, b) { return k(a) - k(b); });
   }
-  function soldBy(list, n, foot, right) {   // the box; what is true of every seller (until when a holiday's are there) stands once, in its head
+  function soldBy(list, n, foot, right, first) {   // the box; what is true of every seller (until when a holiday's are there) stands once, in its head
     var l = sortSell(list), all = l.map(stay), one = l.length > 1 && all[0] && all.every(function (s) { return s === all[0]; }) ? all[0] : '';
-    return box('Sold by vendors' + (n > 1 ? ' <span>' + nf(n) + '</span>' : '') + (one ? ' <span class="hd-stay">· ' + one + '</span>' : ''), '', rowsOf(l, function (r) {
+    return box('Sold by vendors' + (n > 1 ? ' <span>' + nf(n) + '</span>' : '') + (one ? ' <span class="hd-stay">· ' + one + '</span>' : ''), '', (first || '') + rowsOf(l, function (r) {
       return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r, one) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
     }), shown(l, n) + foot, 'hd-vend', right).replace('<section ', '<section id="sold-by" ');
   }
@@ -648,13 +648,13 @@
     t.sort(function (a, b) { return first(a) - first(b); });   // (what the drop asks of you first, then whose data it is)
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
-  function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
+  function oneQ(list, gv) {   // the same quest at several givers (cloth donations: one per capital) shows once
     var me = myFac(), by = {}, out = [];
     list.forEach(function (r) { var k = r[1]; if (!by[k]) { by[k] = []; out.push(k); } by[k].push(r); });
     return out.map(function (k) {
       var l = by[k], pick = l.filter(function (r) { return me && r[5] === me; })[0] || l[0], f = {};
       l.forEach(function (r) { f[r[5] || ''] = 1; });
-      var c = pick.slice(); c.many = l.length; c.facs = Object.keys(f).sort().reverse(); return c;
+      var c = pick.slice(); c.many = l.length > 1 ? (gv || {})[k] || l.length : 1; c.facs = Object.keys(f).sort().reverse(); return c;
     });
   }
   function qdots(r, fi) { return '<span class="hd-fds">' + (r.facs ? r.facs.map(fdot).join('') : fdot(r[fi])) + '</span>'; }
@@ -696,10 +696,11 @@
     var s = x.src || {}, out = [];
     if (s.c) out.push(box('Crafted', '', rowsOf(s.c, craftedRow)));
     if (s.b) { var bd = bosses(s.b, s.d, s.o); if (bd.l.length) out.push(bossBox(bd.l)); if (s.d) { s = Object.assign({}, s, { d: bd.left, dn: (s.dn || s.d.length) - s.d.length + bd.left.length }); if (!bd.left.length) delete s.d; } }
-    if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
-    if (s.gq) { var gq = sortFac(oneQ(s.gq), 5); out.push(box('Comes with a quest', gq.length > 1 ? gq.length : '', rowsOf(gq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">when you take it · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
+    if (s.q) { var sq = sortFac(oneQ(s.q, x.gv), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
+    if (s.gq) { var gq = sortFac(oneQ(s.gq, x.gv), 5); out.push(box('Comes with a quest', gq.length > 1 ? gq.length : '', rowsOf(gq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">when you take it · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
-      out.push(soldBy(s.v, s.vn, (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : '') + hub(x.cu), x.buy ? costs(x.buy, x.bs) : x.cu ? takes(x.cu) : ''));
+      out.push(soldBy(s.v, s.vn, (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : '') + hub(x.cu), x.buy ? costs(x.buy, x.bs) : x.cu ? takes(x.cu) : '',
+        x.vq ? '<p class="hd-foot hd-first">Only after your last Dungeon Set 2 quest, ' + qlink([x.vq[myFac() === 'A' ? 0 : 1], 'Saving the Best for Last', 'saving-the-best-for-last']) + '</p>' : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
@@ -719,9 +720,9 @@
     })));
     if (s.dt) out.push(box('Disenchanting', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.dt) + '</span></li></ul>'));
     if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + (s.tf[3] ? 'with a <a href="' + iurl(s.tf[3][0], s.tf[3][1]) + '">' + esc(s.tf[3][1]) + '</a>, Leatherworking 250' : s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2]) + '</span></li></ul>'));
-    if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + chance(s.ct, r); })));
+    if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + chance(s.ct, r) + (r[5] ? '<span class="hd-from">From ' + qlink([r[5][myFac() === 'A' ? 0 : 1], r[5][2], slugify(r[5][2])]) + '</span>' : ''); })));   // (r[5]: the quest that gives the box, scripts/set2.py)
     if (s.mk) {   // [profession, skill, [thing, how many]..., the quest that sends you to a trainer] (scripts/made_source.py)
-      var mq = s.mk[3].length ? sortFac(oneQ(s.mk[3]), 5)[0] : null;
+      var mq = s.mk[3].length ? sortFac(oneQ(s.mk[3], x.gv), 5)[0] : null;
       out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a trainer</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));
     }
     if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/?c=mage&amp;s=' + slugify(s.cj[0]) + '">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
@@ -731,14 +732,21 @@
     if (s.wc) out.push(box('Comes from', '', '<ul class="hd-rows"><li><span class="hd-np0">A Waylaid Crate</span><span class="hd-rt">read its label and it turns into one of these</span></li></ul>'));
     return out;
   }
+  // a box whose only use is to open it: one heading says so, not two (board 26 Dec)
+  function insideWords(x) { return /^Sealed .* Writ$/.test(x.n) ? 'Open it: one of these' : 'Open it: has inside'; }
+  function onlyIn(x) { var u = x.use || {}; return !!x.in && !Object.keys(u).some(function (k) { return u[k] && (u[k].length !== 0); }); }
+  function inBare(t, n, body, more) { return '<section class="hd-box">' + body + (more || '') + '</section>'; }
+  function useHead(x, use) { return x.in && use.length === 1 && onlyIn(x) ? (/one of these/.test(insideWords(x)) ? 'One of these is inside' : 'What\'s inside') + (x.inn || x.in.length > 1 ? ' <span>' + nf(x.inn || x.in.length) + '</span>' : '') : 'What it\'s for'; }
+  // what a quest gives you to open is no junk, whatever the game files it under
+  function questBox(x) { var s = x.src || {}; return !!x.in && !!(s.q || s.gq) && /^(Junk|Other)$/.test(x.ty || ''); }
   function uses(x) {
     var u = x.use || {}, out = [];
-    if (x.in) out.push(box(/^Sealed .* Writ$/.test(x.n) ? 'Open it: one of these' : 'Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + chance(x.in, r); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' listed</p>' : ''));   // (a box's own page, 12 Dec sweep)
+    if (x.in) out.push((onlyIn(x) ? inBare : box)(onlyIn(x) ? '' : insideWords(x), x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + chance(x.in, r); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' listed</p>' : ''));   // (a box's own page, 12 Dec sweep)
     if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + dash(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.cr) out.push(box('Fill it with one of these', '', rowsOf(u.cr, function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), '<p class="hd-foot"><a href="/waylaid-crates/">The cheapest today, and where to hand it in</a></p>'));   // (a material crate)
     if (u.pt) out.push(box(u.pt.length > 1 ? 'Part of one of these' : 'Part of', '', rowsOf(u.pt, function (r) { return ilink(r); }, 10)));   // (put together by right-clicking: Sulfuras, a Darkmoon deck)
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
-    if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
+    if (u.q) { var uq = sortFac(oneQ(u.q, x.gv), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (u.r) {
       var by = {}; u.r.forEach(function (r) { (by[r[2]] = by[r[2]] || []).push(r); });
       var tabs = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
@@ -752,18 +760,19 @@
     }
     return out;
   }
+  function classicOwn(x) { return (x.fc ? 'A copy nobody wears. The one players get: ' : 'This is Classic\'s piece. WoW Forever has its own: ') + x.fv.map(function (f) { return '<a class="hd-ql" href="' + iurl(f[0], f[1]) + '">' + esc(f[2]) + '</a>'; }).join(', ') + '.'; }
   function itemPage(x) {
-    var cn = x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
+    var qb = questBox(x), cn = qb ? (/ Set$/.test(x.n) && x.in.length < 4 ? 'Quest box <i>·</i> ' + x.in.length + ' pieces inside' : 'Quest reward to open') : x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
     var meta = [cn, SIDE[x.id] ? SIDE[x.id] + ' only' : '', x.il ? 'Item\u00a0level\u00a0' + x.il : '', x.rl > 1 ? (window.WSLV && WSLV.me() && x.rl > WSLV.me() ? '<span class="qc-red" title="Above your level (' + WSLV.me() + ')">Needs\u00a0level\u00a0' + x.rl + '</span>' : 'Needs\u00a0level\u00a0' + x.rl) : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
     var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price. The verdict on it is the first card at the right on every page: designer 22 Dec)
     var h = '<div class="hq hd">' +
-      '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
+      '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / ' + (qb ? 'Quest rewards' : '<a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a>') + '</div>' +
       '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + title(x.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + iurl(x.id, x.sl)) + findBox() + '</span></header>' +
-      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + byLevel(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
-      (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : x.nr || x.pr ? 'We don\'t know who sells it yet. It needs ' + asks(x) + '.'
+      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + byLevel(x) + '<div id="hdHave"></div></div><div class="hd-side">' + (x.fv ? '<p class="hq-q">' + classicOwn(x) + '</p>' : '<div id="hdUp"></div>') + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
+      (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : x.fv ? '' : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : x.nr || x.pr ? 'We don\'t know who sells it yet. It needs ' + asks(x) + '.'
         : 'We don\'t know a source for this item yet.') + '</p>') +
-      (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
+      (use.length ? '<h2 class="hd-h2" id="hd-use">' + useHead(x, use) + '</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
       '<p class="hq-srcs"><a href="/about/" title="Item data: the game\'s own files and Blizzard\'s Forever item data. Who drops or sells it: QuestieDB (Forever) and the Forever Dungeon Journal. A dungeon boss\'s drop chance: counted on Forever (Dungeon Journal addon). Drop chances marked C, vendor stock and trainer prices: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever · jjWoW';
@@ -782,7 +791,7 @@
     });
     // only the latest answer draws (5 Dec: an answer started before your game file loaded came back last and said "Fills an empty slot"
     // next to the staff you wear)
-    var upN = 0, up = function () { var n = ++upN; upData().then(function (r) { if (r[0] && n === upN) { document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); upStep(x, r, function (s) { if (n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1], s); }); } }); };
+    var upN = 0, up = function () { if (x.fv) return; var n = ++upN; upData().then(function (r) { if (r[0] && n === upN) { document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); upStep(x, r, function (s) { if (n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1], s); }); } }); };
     up(); have(x);
     var refresh = function () { up(); have(x); };
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
@@ -1176,7 +1185,7 @@
       var out = INDEX.filter(function (x) {
         if (t && x.l.indexOf(t) < 0 && String(x.id) !== t) return false;
         if (isI) {
-          if (x.no) return false;   // left over from Season of Discovery: "Waylaid Supplies", runes (scripts/season_items.py)
+          if (x.no) return false;   // left over from Season of Discovery: "Waylaid Supplies", runes (scripts/season_items.py); Classic's Dungeon Set 2 (set2.py)
           if (!t && !F.ns && !gettable(x)) return false;   // no known source: only when searched by name, or with the switch (board, 23 Dec)
           if (F.c != null && (F.c === 15 ? [2, 4, 0, 7, 1, 9, 12].indexOf(x.c) >= 0 : x.c !== F.c)) return false;
           if (F.qa && !(F.qa & (1 << x.q))) return false;
@@ -1444,7 +1453,7 @@
       if (s[0] === 'q') return '<span class="hd-bk q">Quest</span><a class="hd-ql" href="/quest/' + s[6] + '/' + slugify(s[4]) + '">' + esc(s[4]) + '</a>' + (G.p[s[5]] ? '<i>' + pn(s[5]) + '</i>' : '');
       if (s[0] === 'd') return '<span class="hd-bk d">Boss</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + '</i>';
       if (s[0] === 't') return '<span class="hd-bk d">Drop</span><span>Any monster</span><i>' + pn(s[5]) + '</i>';
-      if (s[0] === 'v') return '<span class="hd-bk v">Vendor</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + (s[6] ? ' · ' + (REP[s[6][1]] || '') + ' with ' + esc(s[6][0]) : '') + '</i>';
+      if (s[0] === 'v') return '<span class="hd-bk v">Vendor</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + (s[6] ? ' · ' + (REP[s[6][1]] || '') + ' with ' + esc(s[6][0]) : '') + (s[8] ? ' · <span title="Tarnished Undermine Reals: a dungeon boss of level 55 or more drops one a day">' + s[8] + ' Undermine Reals</span>' : '') + '</i>';
       if (s[0] === 'c') return '<span class="hd-bk c">Craft</span><span>' + esc(s[4]) + ' ' + s[5] + '</span>' + (s[6] ? '<i>you must make it</i>' : '<i>or buy it</i>');
       if (s[0] === 'r') return '<span class="hd-bk b">Rare</span><a class="hd-ql" href="/rares/?z=' + encodeURIComponent(s[7]) + '&amp;r=' + s[6] + '">' + esc(s[4]) + '</a><i>' + pn(s[5]) + '</i>';
       return '<span class="hd-bk b">World</span><span>Rare drop</span><i>auction house</i>';
@@ -1651,9 +1660,9 @@
     return '<div class="hp-grab" aria-hidden="true"></div>' +
       '<header class="hp-head"><span class="hd-crest q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><h2 class="q' + x.q + 't">' + esc(x.n) + '</h2>' +
       shareBtn(location.origin + url) + '<button type="button" class="hp-x" aria-label="Close">×</button></header>' +
-      '<div class="hp-body">' + tt + '<div class="hp-have"></div><div class="hp-up"></div>' + (bop ? '' : '<div class="hp-price"></div>') +
+      '<div class="hp-body">' + tt + '<div class="hp-have"></div>' + (x.fv ? '<p class="hq-q">' + classicOwn(x) + '</p>' : '<div class="hp-up"></div>') + (bop ? '' : '<div class="hp-price"></div>') +
       (src.length ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) + src.join('') : (x.src || {}).wd ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) : '') +
-      (use.length ? '<h3 class="hp-h">What it\'s for</h3>' + use.join('') : '') + '</div>' +
+      (use.length ? '<h3 class="hp-h">' + useHead(x, use) + '</h3>' + use.join('') : '') + '</div>' +
       '<footer class="hp-foot"><a class="hp-full" href="' + url + '">Full page</a></footer>';
   }
   function hpOpen(id, from) {

@@ -137,7 +137,7 @@ def item_ways(GDB, g, pl):
         elif t == 'v':
             rp = sr.get('rp')
             ss.append(['v', vendor_lv(g, sr), sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(EVENT.get(sr['npc']) or GDB['zones'].get(str(sr.get('z')), '')),
-                       [GDB.get('fac', {}).get(str(rp[0]), ''), rp[1], rp[0]] if rp else 0, sr.get('p') or 0])
+                       [GDB.get('fac', {}).get(str(rp[0]), ''), rp[1], rp[0]] if rp else 0, sr.get('p') or 0] + ([sr['co']] if sr.get('co') else []))   # (co: so many Tarnished Undermine Reals in place of gold)
     return ss
 
 
