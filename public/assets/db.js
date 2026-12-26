@@ -1452,7 +1452,7 @@
       var s = c.s;
       return s[0] === 'q' ? ['q' + s[5], G.p[s[5]] ? 'Quests in ' + G.p[s[5]] : 'Other quests', 'q'] : s[0] === 'd' || s[0] === 't' ? ['d' + s[5], G.p[s[5]] || '', 'd'] : s[0] === 'c' ? ['c' + s[4], s[4], 'c'] : s[0] === 'v' ? ['v' + s[4], s[4] + (G.p[s[5]] ? ', ' + G.p[s[5]] : ''), 'v'] : s[0] === 'r' ? ['r' + s[5], 'Rares in ' + (G.p[s[5]] || 'the world'), 'b'] : ['b', 'World drops', 'b'];
     }
-    // "Most wear" (Jun, 26 Dec), level 60 only: what players of the same talent tree wear, from the weekly count (scripts/worn_enchants.py wear();
+    // "Most worn" (Jun, 26 Dec), level 60 only: what players of the same talent tree wear, from the weekly count (scripts/worn_enchants.py wear();
     // the page's own copy until there is one). Under 10 of them, or no tree of its own (Bear tank): the whole class. Only items with a page,
     // worn by 3 and more, and by somebody of your side; the number counts both sides
     var MW = null, MWP = null;
@@ -1474,7 +1474,7 @@
         rs.forEach(function (r) { var k = left.findIndex(function (x) { return r.c && x[0].id === r.c.x.id; }); if (k >= 0) cell.set(r, left.splice(k, 1)[0]); });
         rs.forEach(function (r) { if (!cell.has(r)) cell.set(r, left.shift() || null); });
       });
-      return { n: T[1], who: T[1] + ' ' + (T[0] ? T[0] + ' ' : '') + CNAME[CLS[B.cl]] + 's at level 60, counted ' + new Date(MW.at + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      return { n: T[1], who: 'by ' + T[1] + ' ' + (T[0] ? T[0] + ' ' : '') + CNAME[CLS[B.cl]] + 's at level 60, counted ' + new Date(MW.at + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         td: function (r) {
           var x = cell.get(r), same = x && r.c && x[0].id === r.c.x.id;
           if (r.name === 'Off hand' && two) return '<td class="mw mw-no"><i>none: two-handed weapon</i></td>';
@@ -1564,9 +1564,9 @@
       }).join('');
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
       var est = BT && BT.est && BT.est[B.cl + ':' + B.sp];   // (healers and tanks: their picks are estimates until real fights are measured; jj Gear says the same)
-      box.innerHTML = '<div class="hq-cnt"><b>' + esc(who) + '</b>' + (est ? '<i class="hd-est" title="These picks are estimates until we measure real fights."> · estimated for ' + esc(est) + '</i>' : '') + (GAME && GAME.cls === B.cl ? '<i> · ticks and "you wear" from your game files</i>' : GAME ? '' : '<i> · <button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to tick what you own</i>') + (mw ? '<span class="mw-n">Most wear: ' + esc(mw.who) + '</span>' : '') + '</div>' + (window.wsRem ? wsRem(B.cl) : '') +
+      box.innerHTML = '<div class="hq-cnt"><b>' + esc(who) + '</b>' + (est ? '<i class="hd-est" title="These picks are estimates until we measure real fights."> · estimated for ' + esc(est) + '</i>' : '') + (GAME && GAME.cls === B.cl ? '<i> · ticks and "you wear" from your game files</i>' : GAME ? '' : '<i> · <button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to tick what you own</i>') + (mw ? '<span class="mw-n">Most worn ' + esc(mw.who) + '</span>' : '') + '</div>' + (window.wsRem ? wsRem(B.cl) : '') +
         (body.indexOf(FROMW) > 0 ? '<p class="hd-off">' + offSay() + ', a better piece may be there.</p>' : '') +
-        '<table class="hd-bt' + (mw ? ' has-mw' : '') + '"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + (mw ? '<col class="c-mw">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="How much better it is than what you wear, the same number as Gear upgrades and jj Gear in game">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + (mw ? '<th class="mw"><span class="mw-c">Most wear<b>of ' + mw.n + '</b></span></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>' +
+        '<table class="hd-bt' + (mw ? ' has-mw' : '') + '"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + (mw ? '<col class="c-mw">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="How much better it is than what you wear, the same number as Gear upgrades and jj Gear in game">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + (mw ? '<th class="mw"><span class="mw-c">Most worn<b>of ' + mw.n + '</b></span></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>' +
         (rows.sets || []).filter(function (s) { return s.up; }).map(function (s) { var all = s.n === 2 ? 'both' : 'all ' + s.n;
           return '<p class="hd-off hd-setsay">' + (showYou && s.left.length > 1 && s.pct != null ? (WSGEAR.fmtGain(s.pct) + ' is for ' + all + ' pieces of ' + esc(s.name) + ', against what you wear now.').replace(/^b/, 'B') : esc(s.name) + ' counts with ' + all + ' pieces on.') + '</p>'; }).join('');
       // Gear by source: the places that give the most of these pieces

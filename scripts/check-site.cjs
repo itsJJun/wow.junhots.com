@@ -6650,7 +6650,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     await pg.context().close();
   }
 
-  // ---- mostwear: Best gear by level, "Most wear" (Jun, 26 Dec): only at level 60, the last column; every number is of the players the head names, never an item the
+  // ---- mostwear: Best gear by level, "Most worn" (Jun, 26 Dec): only at level 60, the last column; every number is of the players the head names, never an item the
   //      chosen side can't have, the pick itself is "the same"; nothing cut, nothing sideways; a line under the item on a phone; an empty answer keeps the page's own count ----
   console.log('mostwear: what others at level 60 wear beside the best gear');
   {
@@ -6663,8 +6663,8 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     { const pg = await go('cl=WARLOCK&sp=affliction&lv=60&fa=H', 1440), bad = []; let n = 0, cells = 0;
       const S = await pg.evaluate(() => [...document.querySelectorAll('#hqFlt [data-cl]')].map(b => b.dataset.cl));
       for (const cl of S) { await pg.click('#hqFlt [data-cl="' + cl + '"]'); for (const sp of await pg.evaluate(() => [...document.querySelectorAll('#hqFlt [data-sp]')].map(b => b.dataset.sp))) for (const fa of ['H', 'A']) {
-        await pg.evaluate(([sp, fa]) => { document.querySelector('#hqFlt [data-sp="' + sp + '"]').click(); const f = document.querySelector('#hqFlt [data-fa="' + fa + '"]'); if (f) f.click(); }, [sp, fa]); const r = await read(pg), at = cl + ' ' + sp + ' ' + fa, of = +(/^Most wear: (\d+) /.exec(r.n) || [])[1], T = own.c[cl].find(t => t[1] === of && (t[0] === '' ? !own.c[cl].some(x => x[0] && x[0].split(' ')[0].toLowerCase() === sp) : r.n.includes(t[0]))); n++;
-        if (!T || !/ at level 60, counted [A-Z][a-z]+ \d+$/.test(r.n) || r.head !== 'Most wearof ' + of) { bad.push(at + ' ' + r.n + ' ' + r.head); continue; }
+        await pg.evaluate(([sp, fa]) => { document.querySelector('#hqFlt [data-sp="' + sp + '"]').click(); const f = document.querySelector('#hqFlt [data-fa="' + fa + '"]'); if (f) f.click(); }, [sp, fa]); const r = await read(pg), at = cl + ' ' + sp + ' ' + fa, of = +(/^Most worn by (\d+) /.exec(r.n) || [])[1], T = own.c[cl].find(t => t[1] === of && (t[0] === '' ? !own.c[cl].some(x => x[0] && x[0].split(' ')[0].toLowerCase() === sp) : r.n.includes(t[0]))); n++;
+        if (!T || !/ at level 60, counted [A-Z][a-z]+ \d+$/.test(r.n) || r.head !== 'Most wornof ' + of) { bad.push(at + ' ' + r.n + ' ' + r.head); continue; }
         if (r.cut.length || r.over > 0) bad.push(at + ' cut: ' + r.cut[0] + ' over ' + r.over);
         for (const x of r.rows) { cells++; if (x.no) { if (!/^(none: two-handed weapon|all different)$/.test(x.no)) bad.push(at + x.no); continue; } const id = x.same ? x.mine : x.id, e = Object.values(T[2]).flat().find(v => v[0] === id && v[1] + v[2] === x.k); if (!e || !(e[fa === 'H' ? 1 : 2] > 0) || x.k < 3 || !x.same && x.id === x.mine) bad.push(at + ' ' + JSON.stringify(x)); }
         const R = r.rows.filter(x => /Finger|Trinket/.test(x.slot) && !x.no).map(x => x.same ? x.mine : x.id); if (new Set(R).size !== R.length) bad.push(at + ' the same ring twice'); } }
@@ -6676,7 +6676,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     { const pg = await go('cl=WARLOCK&sp=affliction&lv=55&fa=H', 1440), r = await read(pg); r.rows.length > 10 && !r.n && !r.head ? ok('mostwear', '/item/?v=best level 55', 'no column below 60') : fail('mostwear', '/item/?v=best level 55', String(r.n)); await pg.context().close(); }
     { const c = JSON.parse(JSON.stringify(own)); c.at = '2026-12-31'; for (const t of c.c.WARLOCK) t[1] = 77; const pg = await go('cl=WARLOCK&sp=affliction&lv=60&fa=H', 390, JSON.stringify(c)), r = await read(pg), v = r.rows.filter(x => !x.no);
       const h = await pg.evaluate(() => [...document.querySelectorAll('.mw-c')].filter(e => e.offsetHeight).map(e => Math.round(e.getBoundingClientRect().height)));
-      /^Most wear: 77 Affliction Warlocks at level 60, counted Dec 31$/.test(r.n) && r.over <= 0 && !r.cut.length && v.length > 8 && v.every(x => x.line === x.k + ' of 77 wear' + (x.same ? ' it too' : '')) && h.length === v.length && Math.max(...h) - Math.min(...h) <= 1 ? ok('mostwear', '/item/?v=best (phone)', 'the site\'s newest count, a line under each item, ' + h[0] + ' px') : fail('mostwear', '/item/?v=best (phone)', JSON.stringify([r.n, r.over, r.cut, h, v.slice(0, 2)])); await pg.context().close(); }
+      /^Most worn by 77 Affliction Warlocks at level 60, counted Dec 31$/.test(r.n) && r.over <= 0 && !r.cut.length && v.length > 8 && v.every(x => x.line === x.k + ' of 77 wear' + (x.same ? ' it too' : '')) && h.length === v.length && Math.max(...h) - Math.min(...h) <= 1 ? ok('mostwear', '/item/?v=best (phone)', 'the site\'s newest count, a line under each item, ' + h[0] + ' px') : fail('mostwear', '/item/?v=best (phone)', JSON.stringify([r.n, r.over, r.cut, h, v.slice(0, 2)])); await pg.context().close(); }
   }
 
   // ---- tmost: Talent planner, "What other Warlocks play" (26 Dec): every build a button opens spends exactly its points and is then "exactly this build"

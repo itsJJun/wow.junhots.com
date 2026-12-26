@@ -1270,7 +1270,7 @@ function renderBis() {
   const most = (slot, win) => {
     if (!at) return '';
     const cats = slot === 'weapon' ? sp.setup === '2h' || sp.setup === 'staff' ? ['weapon', 'twohand'] : ['weapon'] : [slot], top = D.ench.filter(e => cats.includes(e.cat)).map(e => [e, at.of(e.id)]).sort((a, b) => b[1] - a[1])[0];
-    return top && top[1] >= 2.5 && !win.includes(top[0]) ? `<p>Most wear ${bare(top[0])} (${nOf(top[1])} of 100)</p>` : '';
+    return top && top[1] >= 2.5 && !win.includes(top[0]) ? `<p>Most worn: ${bare(top[0])} (${nOf(top[1])} of 100)</p>` : '';
   };
   const pick = (e, speed) => `<li><span><b${spi && e.stat === 'spi' ? ` title="${spi}"` : ''}>${bare(e)}</b> <small>${e.cat === 'twohand' ? '2H, ' : ''}skill\u00a0${e.learn}${speed ? ', for speed' : ''}${ENG.hard(e) ? ', hard\u00a0to\u00a0get' : ''}</small></span>${at ? `<i title="${at.n} ${c.name}s at ${at.at} were looked at">${nOf(at.of(e.id))} of 100</i>` : ''}</li>`;
   const merged = {};

@@ -355,7 +355,7 @@ def most(rows):
 
 
 def wear(rows):
-    """the "Most wear" column of Best gear by level (public/assets/db.js), level 60 only: {class: [[tree or "", players, {slot: [[item, Horde, Alliance]]}]]},
+    """the "Most worn" column of Best gear by level (public/assets/db.js), level 60 only: {class: [[tree or "", players, {slot: [[item, Horde, Alliance]]}]]},
     "" = the whole class, items with 3 wearers and more, the 10 most worn of a slot"""
     out, by = {}, collections.defaultdict(list)
     for r in rows:

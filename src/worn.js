@@ -1,5 +1,5 @@
 // What players really wear, counted once a week by the GitHub job .github/workflows/worn-enchants.yml (scripts/worn_enchants.py): numbers
-// only, never a name. KV: worn:<kind> (kind = e enchants, gear, talents, most = what the Talent planner shows, wear = Best gear's "Most wear") = the newest good count, worn:<kind>:<date> = one a week for a year.
+// only, never a name. KV: worn:<kind> (kind = e enchants, gear, talents, most = what the Talent planner shows, wear = Best gear's "Most worn") = the newest good count, worn:<kind>:<date> = one a week for a year.
 //   GET  /api/worn            enchants (the Enchants page)          GET /api/worn/gear, /api/worn/talents, /api/worn/most, /api/worn/wear
 //   POST /api/admin/worn?k=e  (the job, Bearer ADMIN_PASSWORD)
 // The last good count stays when a run fails or comes back much smaller (board, 24 Dec): under 60% of the players of the one we have is refused.
