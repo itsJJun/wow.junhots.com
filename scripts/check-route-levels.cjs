@@ -15,6 +15,8 @@ const D = path.join(__dirname, '../public/level-route/data'), RD = process.env.D
 const QA = JSON.parse(fs.readFileSync(process.env.QA || path.join(D, 'quests-all.json'))).q, KQ = JSON.parse(fs.readFileSync(process.env.KILLS_ALL || path.join(__dirname, 'data/quest-kills.json'))).k;
 const XPL = [0,400,900,1400,2100,2800,3600,4500,5400,6500,7600,8800,10100,11400,12900,14400,16000,17700,19400,21300,23200,25200,27300,29400,31700,34000,36400,38900,41400,44300,47400,50800,54500,58600,62800,67100,71600,76100,80800,85700,90700,95800,101000,106300,111800,117500,123200,129100,135100,141200,147500,153900,160400,167100,173900,180800,187900,195000,202300,209800];
 const KILLS = 42, SLACK = 0.5;
+// (the time of a task the game data has none for: the route clock's own list, so that the clock and this check reach a level at the same line)
+const TASK = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-clock/tasks.json'))).q, secs = (q, x) => TASK[q] ? (TASK[q][1] === 'kills' ? TASK[q][0] : 0) : (x && x[20]) || 0;
 const zd = p => p <= 7 ? 5 : p <= 9 ? 6 : p <= 11 ? 7 : p <= 15 ? 8 : p <= 19 ? 9 : p <= 29 ? 10 : p <= 39 ? 11 : p <= 44 ? 12 : p <= 49 ? 13 : p <= 54 ? 14 : 15;
 const mobxp = (p, m, el) => { const b = p * 5 + 45, x = m >= p ? b * (1 + 0.05 * Math.min(m - p, 4)) : p - m >= zd(p) ? 0 : b * (1 - (p - m) / zd(p)); return x * (el ? 2 : 1); };
 const xpf = d => d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d <= 9 ? 0.5 : 0.1;
@@ -23,7 +25,7 @@ function levels(R) {   // level at each line, before it is done; at: after it
   const add = v => { xp += v; while (lvl < 60 && xp >= XPL[lvl]) { xp -= XPL[lvl]; lvl++; } };
   R.steps.forEach((s, i) => { const o = out[i] = { int: lvl, before: lv() }, x = QA[s.q], c = s.rd && s.rd[1] > 0 ? s.rd[1] / 100 : 1;
     if (s.q && (s.t === 'do' || s.t === 'turnin')) { const K = KQ[s.q];
-      if (K && !killed.has(s.q) && (s.t === 'do' || !did.has(s.q))) { killed.add(s.q); const n = K.reduce((a, k) => a + k[2], 0), f = n ? Math.min(1, ((x && x[20]) || 0) / KILLS / n) : 0; add(Math.round(c * K.reduce((a, k) => a + k[2] * f * mobxp(lvl, k[0], k[1]), 0))); }
+      if (K && !killed.has(s.q) && (s.t === 'do' || !did.has(s.q))) { killed.add(s.q); const n = K.reduce((a, k) => a + k[2], 0), f = n ? Math.min(1, secs(s.q, x) / KILLS / n) : 0; add(Math.round(c * K.reduce((a, k) => a + k[2] * f * mobxp(lvl, k[0], k[1]), 0))); }
       if (s.t === 'do') did.add(s.q); else if (x) add(Math.round(c * (x[17] || 0) * xpf(lvl - (x[1] > 0 ? x[1] : lvl)))); }
     o.after = lv(); });
   return out; }

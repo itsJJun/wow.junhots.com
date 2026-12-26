@@ -913,7 +913,7 @@ return GAME
 
 def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=None, mem_only=False):
     """Load one addon (plus `others` loaded before it) in the stand-in; add findings to `rep`. Returns its memory
-    {'files_kb': its files + saved variables, 'login_kb': and after login + 5 s of timers} (KB, after a full collect,
+    {'files_kb': its files + saved variables, 'login_kb': and after login + 5 s of timers (30 with mem_only)} (KB, after a full collect,
     over what the stand-in and `others`' files held before it). With `others`, login_kb has their login work in it
     too: memory_check runs it alone. mem_only: stop after login (no in-world walk, no checks)."""
     try:
@@ -962,6 +962,10 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
       if not ok then return false, e end
       return true, ""
     end''')
+    if mem_only:
+        # (a counted stopwatch: with the real one a busy machine took the reading in the middle of jj Travel's work after login, 50 MB one time, 42 the
+        # next, 26 Dec. The same at every run)
+        lua.eval('function(G) local ms = 0; local function t() ms = ms + 0.01; return ms end; G.debugprofilestop = t; G.GetTimePreciseSec = function() return t() / 1000 end end')(game.G)
     total_load, svnames = 0.0, []
     memc = lua.eval('function() collectgarbage("collect"); collectgarbage("collect"); return collectgarbage("count") end')
     mem = {}
@@ -1000,6 +1004,8 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     for e in ('QUEST_LOG_UPDATE', 'BAG_UPDATE_DELAYED', 'ZONE_CHANGED_NEW_AREA', 'UPDATE_FACTION', 'PLAYER_TARGET_CHANGED'):
         game.Fire(e)
     game.Timers(5)
+    if mem_only:   # (what an addon does a few ms per frame after login is done by then)
+        game.Timers(25)
     mem['login_kb'] = round(memc() - mem['before'])
     out = {'files_kb': mem['files_kb'], 'login_kb': mem['login_kb']}
     if mem_only:

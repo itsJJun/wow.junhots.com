@@ -23,6 +23,7 @@ SAY = [(r'needs (?P<q>.+) first, which the route leaves out$', 'Needs Q first, w
        (r'same kind of reward as (?P<q>.+) on the route', 'The route takes Q, with the same kind of reward'),
        (r'not on the route: a holiday quest', 'Holiday quests are not on it'),
        (r'the route reaches 60 before it could be handed in$', 'You are 60 before you could hand it in'),
+       (r'slower: .*; with it you are 60 before the last dungeon, class or gear quests of the route$', 'With it you are 60 before the last dungeon, class or gear quests'),
        (r'needs an item the route can not get \((?P<x>.+)\)$', 'Needs #, which the route does not come by'),
        (r'not for this character by then: a lead-in to (?P<q>.+), which the route takes first', 'It only leads to Q, which the route takes without it')]
 SLOW = r'slower: .*?(?: \(with (?P<w>.+)\))?; the route reaches 60 (?:about (?P<m>\d+) (?P<u>min|s|seconds) later|no sooner) with it$'
