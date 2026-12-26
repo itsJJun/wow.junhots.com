@@ -161,6 +161,9 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
         local base = own and 0 or y and not y.empty and y.pct or nil
         local better = hb
         if hb == nil then better = base and ns.IsUpPct((c and c.pct or 0) - base) end
+        -- (one to count on: better than the row's own item by the page's 1%, as ns.SetAlone asks. Sorcerer's Bindings did 0.8% more than
+        -- the wrist beside it, but 1.2 points more of the wrist you wear: 26 Dec)
+        if hb == nil and better and sure and y and not y.empty and c then better = c.new * 0.99 > y.new end
         if hb and k == "mainhand" and out[at.offhand] and (out[at.offhand].roll or out[at.offhand].more) then e = { id = e.id, roll = e.roll, more = e.more or out[at.offhand].more } end   -- (said in the other hand's row)
         if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not e.whole and not said(e, c.new) and not held(e, id) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
       end
