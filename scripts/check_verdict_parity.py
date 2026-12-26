@@ -76,6 +76,7 @@ def worn_for(rnd, cls, L):
             for i in s[1]:
                 x = BYID.get(i)
                 if not x or n >= rnd.choice((2, 3, 4)): continue
+                if x.get('cm') and not (x['cm'] >> (cid - 1)) & 1: continue   # (a mage never has a priest's Dungeon Set 2 on: the site says nothing about it, 0.2.76)
                 sl = SLOT_OF.get(x['v'], [16] if x['v'] in (13, 17, 21) else [17] if x['v'] in (14, 22, 23) else [])
                 if sl: w[sl[0]] = i; n += 1
     return {s: i for s, i in w.items() if i}
