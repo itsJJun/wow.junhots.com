@@ -1647,7 +1647,7 @@
     var c = String(myChar().cls || '').toUpperCase(), n = (CLASSES.filter(function (x) { return x[0] === c; })[0] || [])[1];
     // Blizzard's page not read for over 3 days: say so, never an old list that looks new
     var h = sec.querySelector('[data-read]'), rd = h && Date.parse(h.dataset.read + 'T12:00:00');
-    if (rd && Date.now() - rd > 3 * 864e5 && !/last read/.test(h.textContent)) h.textContent += ', last read ' + new Date(rd).getDate() + ' ' + new Date(rd).toLocaleDateString('en-US', { month: 'short' });
+    if (rd && Date.now() - rd > 3 * 864e5 && !/last read/.test(h.textContent)) h.textContent = h.textContent.replace(/, [\d,]+ changes?$/, '') + ', last read ' + new Date(rd).getDate() + ' ' + new Date(rd).toLocaleDateString('en-US', { month: 'short' });
     var me = n && sec.querySelector('[data-me="' + n + '"]'), left = me ? 4 : 5, day = (sec.querySelector('.ws-pnr:not([data-me]) time') || {}).dateTime;
     [].forEach.call(sec.querySelectorAll('.ws-pnr'), function (e) {
       if (e.dataset.me) { e.hidden = e !== me; return; }

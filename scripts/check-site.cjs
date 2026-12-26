@@ -3200,9 +3200,11 @@ print(json.dumps([
         return { ic: L('.ws-pnr img'), no: [...document.querySelectorAll('.ws-pnr')].filter(e => !e.querySelector('img')).length, nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
       const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.ic.length === 1 && !line.no && line.h[0] === line.ic[0] && line.nm[0] === line.ic[0] + 40 && (w < 600 || line.a === line.tx[0]) && !line.cut;
       // not read for days: Home says when it was
+      const hh = () => pg.evaluate(() => document.querySelector('.ws-pn .ws-pnh').offsetHeight), fresh = await hh();
       read = '2026-01-05'; await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /last read 5 Jan$/.test(document.querySelector('.ws-pnh span').textContent)), 5000);
       const stale = (await see()).head;
       if (!lined || !/last read 5 Jan$/.test(stale)) fail('notes', '/', `${w}px: ${JSON.stringify(line)} | ${stale}`);
+      if (await hh() > fresh) fail('notes', '/', `${w}px: "last read" breaks the heading: ${fresh} to ${await hh()} px`);   // (26 Dec: the built-in copy turned 3 days old and every PR went red)
       right && cls ? ok('notes', '/', `${w}px: newer days swapped in, your class first, every row opens its day on Blizzard's site`) : fail('notes', '/', `${w}px: ${JSON.stringify(s).slice(0, 700)} | hunter ${JSON.stringify(hu.rows)} | no class ${JSON.stringify(no.rows)} ${pg.errs.join(' | ')}`);
       await pg.context().close();
     }
@@ -4156,7 +4158,7 @@ print(json.dumps([
     // its words, and everything at the head of Next starts on one edge (board, 23 Dec)
     for (const w of [360, 390]) {
       const id = 'durotar-Orc-Warlock', st = (await (await fetch(BASE + 'level-route/data/routes/' + id + '.json')).json()).steps, a = st.findIndex(s => s.lv >= 12), e = st.findIndex(s => s.lv >= 18),
-        done = [...new Set(st.slice(0, e).filter((s, i) => s.t === 'turnin' && (i < a || i >= a + 45)).map(s => s.q))];   // (played to level 18, 45 lines jumped over at 12: a catch-up list)
+        done = a => [...new Set(st.slice(0, e).filter((s, i) => s.t === 'turnin' && (i < a || i >= a + 45)).map(s => s.q))];   // (played to level 18, 45 lines jumped over at 12 or later: a catch-up list)
       const c4 = await browser.newContext({ viewport: { width: w, height: 850 }, isMobile: true, hasTouch: true }), p4 = await c4.newPage();
       const html = (await (await fetch(BASE + 'level-route/')).text()).split('  function loadSPF(text) {').join(`  window.__phT = { ready: function () { return !!QA && !!R && rows.length > 0; }, set: function (done, level, at) { var s = R.steps[at];
         logQ = new Map(); snap = { name: 'T', level: level, where: s && s.w ? { cont: s.w[0], wx: s.w[1], wy: s.w[2], zone: zn(s.z), x: 50, y: 50, map: 0, time: 0 } : null, hearth: '', cls: R.cls, done: done, n: 0, folded: false, at: '' };
@@ -4164,7 +4166,11 @@ print(json.dumps([
       await c4.route('**/level-route/', rt => rt.fulfill({ status: 200, contentType: 'text/html', body: html }));   // (a character's game file, set by hand)
       await p4.addInitScript(() => { localStorage.setItem('lr.race', 'Orc'); localStorage.setItem('lr.cls', 'Warlock'); });
       await p4.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p4, () => p4.evaluate(() => !!window.__phT && window.__phT.ready() && !!document.querySelector('.stop')), 15000);
-      await p4.evaluate(([d, at]) => window.__phT.set(d, 18, at), [done, e]); await until(p4, () => p4.evaluate(() => !!document.querySelector('#nbody .stop .where') && !!document.querySelector('.cu-m')), 15000);
+      // (which 45 lines leave a list with "Leave out" on a line depends on the route: the first ones from level 12 on that do; none = the check below fails)
+      for (let i = a; i < e - 45; i += 15) {
+        await p4.evaluate(([d, at]) => window.__phT.set(d, 18, at), [done(i), e]); await until(p4, () => p4.evaluate(() => !!document.querySelector('#nbody .stop .where') && !!document.querySelector('.cu-m')), i === a ? 15000 : 4000);
+        if (await p4.evaluate(() => [...document.querySelectorAll('.stop li > input + span button')].some(b => b.getClientRects().length))) break;
+      }
       const g = await p4.evaluate(() => { const o = { stops: 0, chips: document.querySelectorAll('.cu-m').length, gap: [], ticks: 0, btns: 0, lvl: [], edge: [], start: [], tap: [], arrow: [] }, seen = e => e && e.getClientRects().length;
         const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects(); };
         document.querySelectorAll('.stop').forEach(s => { const b = s.querySelector('.hd b'), p = s.querySelector('.where'); if (!seen(b) || !seen(p) || !p.textContent.trim()) return; o.stops++;
