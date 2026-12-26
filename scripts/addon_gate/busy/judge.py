@@ -5,7 +5,7 @@
   cut       words that do not fit their place
   twice     two addons say the same words at once, or the same count of the same thing ("Vile Familiar Head 0/6"); the Guide's own
             title under Travel's arrow is meant (board 23 Dec: it ties the two together), and as the name of the window you opened there; so is the
-            quest that jj Travel's hunt box is called after, there and under the arrow
+            quest that jj Travel's hunt box is called after, there and under the arrow, and the Guide's first line under the arrow
   lost      the Guide says how far to go (over 40 yd) and Travel's arrow is not on the screen
 What the player opens may cover what is always on the screen (the game's own windows do that too): not a fault, unless the
 covered one shines through on top."""
@@ -28,6 +28,9 @@ def words(m, n): return next((clean(b['words']) for b in m['boxes'] if b['name']
 def title(m):   # the Guide's title: what stands after its stop's number
     i = [x.strip() for x in words(m, 'JunhotsGuideFrame').split(' | ')]
     return next((b for a, b in zip(i, i[1:]) if a.isdigit()), None)
+def line(m):   # the Guide's first line under its title, no way, count or reward: the thing you are at
+    i = [x.strip() for x in words(m, 'JunhotsGuideFrame').split(' | ')]; t = title(m)
+    return next((x for x in i[i.index(t) + 1:] if not re.match(r'[\d.,]+( yd| xp|/\d+)?$', x)), None) if t in i else None
 def counts(t):   # {"Vile Familiar Head 0/6"}: the name may stand in a place of its own, a verb before it
     return {re.sub(r'^(Get|Kill|Use|Loot|Collect) ', '', ' '.join(x)) for x in re.findall(r"([A-Za-z][A-Za-z' -]{3,}?)(?: \| |[ :]+)(\d+/\d+)", t)}
 def faults(d):
@@ -71,6 +74,7 @@ def faults(d):
             for t in {clean(x) for x in b['words'].split(' | ')}:
                 if b['name'] in NAMED and t == title(m): continue
                 if b['name'] in (HUNT, 'JunhotsTravelArrow') and t == hunt: continue
+                if b['name'] == 'JunhotsTravelArrow' and t == line(m): continue   # (at a stop with more than one thing to do the arrow names the one you are at, 26 Dec)
                 if len(t) > 11 and re.search('[A-Za-z]{4}', t): said.setdefault(t, set()).add(b['owner'])
             for t in counts(clean(b['words'])): said.setdefault(t, set()).add(b['owner'])
         for t, o in sorted(said.items()):
