@@ -468,10 +468,10 @@
    "why": "hand-ins ticked early on the page never move where you are. The Guide's own rule for the game's done list: Core.lua Held and c.early (0.3.160): the step it had you on holds until 5 later objectives or hand-ins of 3 chains, not shown early, are done (walk_route_test, out_of_order_test). The page does not start from it yet (it saves it as site.here)"
   },
   "page:eitherDone": {
-   "addon": "Core.lua ns.EitherDone (0.3.42; breadcrumbs ns.BREAD 0.3.105) / Live.lua ForMe: a quest not in your log and not done counts as done when one of its either/or partners is in your log or done (or a partner's other pre-quest is done), and a lead-in (breadcrumb, Questie Forever data) when the quest it leads to is in your log or done. Same as the page: the page adds it to doneQ, so all its lines go; the Guide's IsDone does the same per line.",
+   "addon": "Core.lua ns.EitherDone (0.3.42; breadcrumbs ns.BREAD 0.3.105) / Live.lua ForMe: a quest not in your log and not done counts as done when one of its either/or partners is in your log or done (or a partner's other pre-quest is done), and a lead-in (breadcrumb, Questie Forever data) when the quest it leads to is in your log or done. Same as the page: the page adds it to doneQ, so all its lines go; the Guide's IsDone does the same per line. 0.3.171: a pair the route picks up both of (Rise of the Silithid / Zukk'ash Report) never stands for each other (ns.BothOnRoute), as on the page from the route update of 26 Dec on.",
    "fp": "47aee5f212df",
    "status": "live",
-   "test": "train_test, breadcrumb_test"
+   "test": "train_test, breadcrumb_test, either_route_test"
   },
   "page:el": {
    "status": "page",
