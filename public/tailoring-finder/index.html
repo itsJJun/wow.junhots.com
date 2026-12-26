@@ -322,7 +322,7 @@ tr.grp > td { padding: 16px 0 7px !important; border-bottom: 1px solid var(--lin
 tr.grp b { display: inline-block; font-size: 14px; color: var(--ink); margin-right: 10px; } tr.grp span { font-size: 12px; color: var(--muted); }
 /* best crafts: rank, name and profit; the explanation lines open on click */
 .pick:not(.wf-open):not(.wf-peek) .line { display: none; }
-.pick { align-self: start; }
+.pick { align-self: start; min-height: var(--ph, 0); }   /* --ph: the three keep the height of the tallest closed one (levelPicks) */
 
 /* ---- design v2 ---- */
 body { line-height: 1.5; }
@@ -1689,7 +1689,14 @@ const MKT = (function () {
         '<span class="line">' + how + '. Materials cost ' + coin(x.cost) + '.</span>' +
         (x.bestWay === "AH" ? '<span class="line">' + mvPill(x.mv) + ' ' + esc(x.mv.why) + '</span>' : '') + '<span class="line">Other way: ' + (x.bestWay === "AH" ? "vendor " + coin(x.pV, true) : (x.pAH !== null ? "AH " + coin(x.pAH, true) : "no AH price")) + '</span>' + warn + '</div>';
     }).join("");
+    levelPicks();
   }
+  // three cards in a row: one height, also when a name or "about 1 sold every 2 days" needs a second line in one of them
+  function levelPicks() {
+    const box = $("picks"), P = [...box.querySelectorAll(".pick")]; if (box.querySelector(".wf-open, .wf-peek")) return; box.style.removeProperty("--ph");
+    if (P.length > 1 && P[0].offsetTop === P[1].offsetTop) box.style.setProperty("--ph", Math.ceil(Math.max(...P.map(e => e.getBoundingClientRect().height))) + "px");
+  }
+  addEventListener("resize", levelPicks); if (document.fonts) document.fonts.ready.then(levelPicks);
 
   function matDetail(x) {
     // only the price columns some material fills
