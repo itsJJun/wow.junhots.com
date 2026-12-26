@@ -38,7 +38,7 @@ def lines(p, x, sub):
     for y in p.get('stats') or []:
         d = y.get('display') or {}; col = d.get('color') or {}
         if not y.get('is_negated'): t.append([d.get('display_string', ''), 'g' if col.get('g') == 255 and col.get('r') == 0 else 'w'])
-    if p.get('durability'): t.append([p['durability']['display_string'], 'w'])
+    if p.get('durability'): t.append([re.sub(r'\d+ / (\d+)', r'\1 / \1', p['durability']['display_string']), 'w'])   # (the wearer's is worn down)
     cl = [l['name'] for l in (r.get('playable_classes') or {}).get('links') or []]
     if cl:
         t.append(['Classes: ' + ', '.join(n for _, n in CLASS if n in cl), 'w'])
@@ -81,6 +81,7 @@ def table(worn, db2, details=None, loot=None):
         if r: x['c'], x['s'], x['inv'] = int(r['ClassID']), int(r['SubclassID']), int(r['InventoryType']); f = r['IconFileDataID']; x['ic'] = FILE.get(f if f != '0' else ICON.get(LOOK.get(i), '0'), '')
         d = D.get(i) or {}
         if d.get('st'): x['st'] = d['st']
+        if not x['il'] and d.get('l') and not x['n'].startswith('Premier '): x['il'] = d['l']   # (right on 650 of 650 others the site knows; the Premier PvP sets went up in a later build)
         if d.get('w'): x['w'] = d['w']
         old['items'][i] = x
     old['src'] = {i: [r['name'], v['boss'][0] if len(v['boss']) == 1 else ''] for r in L.values() for i, v in r['items'].items() if len(v['src']) > 1} or old['src']

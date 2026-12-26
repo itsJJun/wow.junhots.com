@@ -17,6 +17,14 @@
   },
   {
     "date": "2026-12-26",
+    "kind": "new",
+    "title": "195 new item pages, raid loot too",
+    "text": "Gear that players on Forever wear and no page knew: their stats and effects in Blizzard's own words. For loot of Hyjal Summit and The Barrow Deeps the page says which raid and boss, when two sources agree.",
+    "link": "/item/?dg=Hyjal+Summit",
+    "linkText": "See Hyjal Summit's loot"
+  },
+  {
+    "date": "2026-12-26",
     "kind": "fix",
     "title": "Craft finder and Updates start short",
     "text": "Craft finder shows the first 30 recipes, then 30 more at a click; search and filters still look through all of them. Updates shows the newest 10 and folds older ones by month.",
