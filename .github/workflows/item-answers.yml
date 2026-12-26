@@ -1,0 +1,25 @@
+# Blizzard's own answers about items without a page (scripts/item_answers.py). Started by hand on the branch with a new list, never on a push or a schedule.
+name: Item answers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: item-answers
+  cancel-in-progress: false
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/item_answers.py --out out
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: items
+          path: out/items-*.json
+          retention-days: 30

@@ -2,10 +2,12 @@
 # Same Blizzard key as the hourly price job (:40), so this runs at another minute, far under the hourly limit. No names in the log or in files.
 name: Worn enchants
 on:
-  workflow_dispatch:   # once a week, started by the Worker (src/worn.js kickWorn): counts and sends
-  push:   # a change of the job on a branch only counts
-    branches: ['claude/**']
-    paths: [scripts/worn_enchants.py, .github/workflows/worn-enchants.yml]
+  workflow_dispatch:   # once a week, started by the Worker (src/worn.js kickWorn). Never on a push: every new branch would start an hour's count
+    inputs:
+      send:
+        description: Send the count to the site (off = only count, to try out a branch)
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -14,11 +16,11 @@ concurrency:
 jobs:
   count:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Count (about 4,500 players)
-        run: python3 scripts/worn_enchants.py --out out ${{ github.event_name == 'workflow_dispatch' && '--send' || '' }}
+        run: python3 scripts/worn_enchants.py --out out ${{ inputs.send && '--send' || '' }}
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
