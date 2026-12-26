@@ -10,6 +10,7 @@ BestData.lua:
     S = { [id] = { name, { way, ... } } }, Z = { place names }, fac = { [faction id] = name },
     O = { [id] = "roll" | "use" | true }: in S for its name and ways only (a random roll, only a use effect, nothing to
     count): no list or choice picks it }
+    closed = { [id] = { name, raid } }: nobody can make it yet, that raid is not open on Forever
   a way: { kind, a, b, x, y, side, level, class mask, race mask, map, x, y [, map, x, y] }, easiest first (as the site
   names it: lowest level, then quest, boss, any monster, vendor, crafted, rare, world drop)
     q quest:  a = quest, b = place, x = quest id; map x y = who gives it, then who takes it in (jj Travel)
@@ -104,6 +105,9 @@ L.append('O = {' + ','.join('[%d]=%s' % (i, lua(why(i))) for i in sorted(WO) if 
 L.append('buy = {' + ','.join('[%d]=%d' % (i, BUY[i]) for i, (_, rows) in sorted(S.items()) if i in BUY and any(r[0] == 'v' for r in rows)) + '},')
 # (so many Tarnished Undermine Reals in place of gold: Pix Xizzix, 0.2.77)
 L.append('coin = {' + ','.join('[%d]=%d' % (int(i), s[8]) for i, e in sorted([*G['i'].items(), *((str(k), [0, 0, 0, 0, v]) for k, v in WO.items())], key=lambda x: int(x[0])) for s in e[4] if s[0] == 'v' and len(s) > 8) + '},')
+# (crafted with what only a raid Forever has not opened drops: out of the lists, but still named on an old wish list: 0.2.77)
+sys.path.insert(0, os.path.dirname(HERE)); import closed_raids
+L.append('closed = %s,' % lua({i: list(w) for i, w in sorted(closed_raids.needs(json.load(open(closed_raids.F, encoding='utf-8'))).items()) if i not in S}))
 L.append('fac = %s,' % lua({f: D.get('fac', {}).get(str(f), '') for f in sorted(facs)}))
 L.append('}')
 open(out, 'w').write('\n'.join(L) + '\n')
