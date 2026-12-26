@@ -3200,9 +3200,11 @@ print(json.dumps([
         return { ic: L('.ws-pnr img'), no: [...document.querySelectorAll('.ws-pnr')].filter(e => !e.querySelector('img')).length, nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
       const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.ic.length === 1 && !line.no && line.h[0] === line.ic[0] && line.nm[0] === line.ic[0] + 40 && (w < 600 || line.a === line.tx[0]) && !line.cut;
       // not read for days: Home says when it was
+      const hh = () => pg.evaluate(() => document.querySelector('.ws-pn .ws-pnh').offsetHeight), fresh = await hh();
       read = '2026-01-05'; await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /last read 5 Jan$/.test(document.querySelector('.ws-pnh span').textContent)), 5000);
       const stale = (await see()).head;
       if (!lined || !/last read 5 Jan$/.test(stale)) fail('notes', '/', `${w}px: ${JSON.stringify(line)} | ${stale}`);
+      if (await hh() > fresh) fail('notes', '/', `${w}px: "last read" breaks the heading: ${fresh} to ${await hh()} px`);   // (26 Dec: the built-in copy turned 3 days old and every PR went red)
       right && cls ? ok('notes', '/', `${w}px: newer days swapped in, your class first, every row opens its day on Blizzard's site`) : fail('notes', '/', `${w}px: ${JSON.stringify(s).slice(0, 700)} | hunter ${JSON.stringify(hu.rows)} | no class ${JSON.stringify(no.rows)} ${pg.errs.join(' | ')}`);
       await pg.context().close();
     }
