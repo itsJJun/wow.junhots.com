@@ -539,7 +539,7 @@ local timers = {}
 function GAME.Timers(seconds)
   local stop = now + seconds
   while now < stop do
-    now = now + 0.1
+    now = now + (GAME.tick or 0.1)   -- (tick: how long a frame is; ten a second is enough for most checks)
     local due = {}
     for i = #timers, 1, -1 do local t = timers[i]; if t.at <= now then table.remove(timers, i); due[#due + 1] = t end end
     for _, t in ipairs(due) do
@@ -554,7 +554,7 @@ function GAME.Timers(seconds)
     local ups = {}
     for fr, f in pairs(onUpdate) do if fr.__shown and fr.__scripts.OnUpdate == f then ups[#ups + 1] = { fr, f } end end
     table.sort(ups, function(a, b) return a[1].__n < b[1].__n end)
-    for _, u in ipairs(ups) do GAME.current = u[1].__addon; GAME.Run("OnUpdate", u[2], u[1], 0.1) end
+    for _, u in ipairs(ups) do GAME.current = u[1].__addon; GAME.Run("OnUpdate", u[2], u[1], GAME.tick or 0.1) end
     local pend = {}
     for _, t in ipairs(timers) do if not t.cancelled then pend[t.addon or "?"] = (pend[t.addon or "?"] or 0) + 1 end end
     for a, n in pairs(pend) do local c = GAME.count[a]; if not c then c = {}; GAME.count[a] = c end; if n > (c.Timer or 0) then c.Timer = n end end

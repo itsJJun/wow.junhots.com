@@ -1268,6 +1268,10 @@ def stop_cases(root):
         # (Travel 1.12.71's gate run 22 Dec: the step was across the sea, so it had no map spot; another quest of the
         # same giver was blamed for not being marked. A step with no spot is not checked, never a Guide error)
         ('tg_stop_far', 'ok', 'far'),
+        # (26 Dec, the new routes: the first step for the usual character is on the other continent. The character stands beside it then,
+        # and both set-ups look there)
+        ('tg_stop_over_sea', 'ok', 'sea'),
+        ('tg_stop_over_sea_no_mark', 'none', 'sea'),
         ('tg_stop_vendor_ok', 'ok', 'vendor:'),
         ('tg_stop_vendor_no_pin', 'ok', 'vendor:pin:Hide()'),
         ('tg_stop_vendor_off_spot', 'ok', 'vendor:pin:SetPoint("CENTER", c, "TOPLEFT", 40, -40)'),
@@ -1294,6 +1298,9 @@ def stop_cases(root):
         guide = STOP_GUIDE
         if want == 'far':   # the step far off, and a second quest of the same giver right there
             guide = guide.replace('{ q = 4007, wx = -100, wy = -4700 }', '{ q = 4007, wx = -14411, wy = 428 }, { q = 4028, wx = -14411, wy = 428 }')
+        if want == 'sea':
+            guide = guide.replace('GetMapPosFromWorldPos(1,', 'GetMapPosFromWorldPos(0,').replace('SetGoal(1,', 'SetGoal(0,').replace('CreateVector2D(s.wx, s.wy), 1411)', 'CreateVector2D(s.wx, s.wy), 1435)')
+            guide = guide.replace('wx = -100, wy = -4700', 'wx = -2700, wy = -3000').replace('wx = 200, wy = -4900', 'wx = -2500, wy = -3200').replace('    local x, y = v:GetXY()', '    local x, y = -1, -1; if v then x, y = v:GetXY() end')
         brk = want[7:] if want and want.startswith('vendor:') else None
         if brk is not None:
             guide = STOP_VENDOR.replace('{then}', brk)
@@ -1321,6 +1328,8 @@ def stop_cases(root):
         out = p.stdout
         if want == 'far':
             ok = p.returncode == 0 and 'too far from where' in out
+        elif want == 'sea':
+            ok = 'stands beside it' in out and ((p.returncode == 0 and out.count('and moved with it') == 2) if read == 'ok' else (p.returncode == 1 and out.count('no green "you are here" mark') == 2))
         elif wide:
             ok = (p.returncode == 1 and wide[2] in out) if wide[2] else (p.returncode == 0 and out.count('wide view too, scrolled in and out') == 2)
         elif brk == '':
@@ -1446,6 +1455,9 @@ def busy_cases(root):
         # (kit 21: opened again while it still opens, a window came to rest a little lower each time)
         ('bm_wanders', wander(1), '', '', '[wanders JunhotsBmAWin]'),
         ('bm_wanders_not', wander(0), '', '', None),
+        # (work cut into slices needs as many frames as the game has: 300 in the first seconds, 26 Dec, jj Travel 1.12.81's arrow)
+        ('bm_frames', 'local n, e = 0, CreateFrame("Frame"); e:SetScript("OnUpdate", function() n = n + 1; if n ~= 300 then return end\n'
+         'local f = CreateFrame("Frame", "JunhotsBmAWin", UIParent); f:SetSize(100, 60); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello') + ' end)\n', '', '', '0 standing ('),
         ('bm_error', 'local e = CreateFrame("Frame"); e:RegisterEvent("MAIL_SHOW"); e:SetScript("OnEvent", function() if GetNumGuildMembersNo.x then end end)\n', '', '', 'busy moments: LUA MAIL_SHOW JunhotsBmA'),
         # what the game paints only at 35% health or less (24 Dec, jj Guide 0.3.168: a curve turns the hidden health into its alpha)
         ('bm_low_health', at('JunhotsBmA', 'PLAYER_REGEN_DISABLED', 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90); f:SetAlpha(0)\n' + words('Drink')
@@ -1510,6 +1522,9 @@ def busy_cases(root):
     for name, got, want in [
             ('bm_title', pair(g % 120, '39 | Vile Familiars'), []),
             ('bm_count', pair(g % 120, '39 | Get Vile Familiar Head 0/6 | Vile Familiars'), [('twice', 'Vile Familiar Head 0/6')]),
+            # (more than one thing to do at a stop: the arrow names the first line, the one you are at, 26 Dec)
+            ('bm_first_line', pair('Durotar | 1-10 | 1 | The Den | 95 yd | Cutting Teeth | 35 xp | Vile Familiars | Mottled Boar | 0/10', '95 | |cffffd100Cutting Teeth|r'), []),
+            ('bm_first_line_other', pair('Durotar | 1-10 | 1 | The Den | 95 yd | Cutting Teeth | 35 xp | Vile Familiars | Mottled Boar | 0/10', '95 | Vile Familiars'), [('twice', 'Vile Familiars')]),
             ('bm_line', pair(g % 120, "39 | Report to Sen'jin Village"), [('twice', "Report to Sen'jin Village")]),
             # (at the auction house: jj Market's window is named like the Guide's stop, 23 Dec)
             ('bm_title_window', pair('Orgrimmar | 7 | Auction House | Sell 3 items', 'Auction House | Buy', ('JunhotsGuide',), 'JunhotsMarketWindow', 'JunhotsMarket'), []),
@@ -1604,7 +1619,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + len(FIGHTS)
+    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + 5 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

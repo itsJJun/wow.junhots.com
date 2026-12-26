@@ -43,7 +43,7 @@ def pages(items, check=False):
             behind.append(int(i)); ch = True; x['st'] = g.get('st') or {}
             if g.get('w'): x['w'] = g['w'][:2]
             if x['st'].get('armor') and not any(re.match(r'[\d,]+ Armor$', str(t[0])) for t in x['tt']):
-                x['tt'].insert(next(k for k, t in enumerate(x['tt']) if len(t) > 2 or k and t[1] == 'w' and not t[0].startswith('Binds')) + 1, ['%d Armor' % x['st']['armor'], 'w'])
+                x['tt'].insert(next(k for k, t in enumerate(x['tt']) if len(t) > 2 or k and t[1] == 'w' and not t[0].startswith('Binds')) + 1, ['{:,} Armor'.format(int(x['st']['armor'])), 'w'])
         if ch and not check: open(f, "w", encoding="utf-8").write(dump(d))
     if behind and not check: open(IX, 'w', encoding='utf-8').write(dump(ix))
     print('item pages: %d with other stats than the gear file%s %s' % (len(behind), '' if check else ', put right:', behind[:12] or ''))

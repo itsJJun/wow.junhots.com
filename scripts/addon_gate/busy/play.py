@@ -185,7 +185,11 @@ def main():
             ST.PT.shot(game, os.path.join(pics, name.replace(' ', '-') + '.png'), w, h, float(os.environ.get('ZOOM', 1)), sets=set_dir)
             do('GAME.OUTLINES(false)')
 
+    # (as many frames as in the game: work cut into slices of a few ms, jj Travel's first way, needs frames, and at ten a second the arrow
+    # came long after the eight seconds, 26 Dec; at 60 it shows after four to six)
+    game.tick = 1 / 60
     play(8)
+    game.tick = None
     if save_to:
         MO.yesterday(s, play, set_dir, walk, dirs, save_to)
         return

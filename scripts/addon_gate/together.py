@@ -830,6 +830,7 @@ local function xy(v) if v and v.GetXY then return v:GetXY() end; return v and v.
 G.C_Map.GetMapPosFromWorldPos = function(c, v, id)
   local sp, wx, wy = GAME.spot, xy(v)
   if not (wx and wy) then return nil end
+  if c and c ~= sp.inst then return nil end   -- (another continent has no spot on this zone's map, 26 Dec)
   return id or sp.map, V(sp.x - (wy - sp.wy) / 7100, sp.y - (wx - sp.wx) / 4733)
 end
 do local c = G.WorldMapFrame:GetCanvas(); if not ((c:GetWidth() or 0) > 0) then c:SetSize(998, 640) end end
@@ -891,7 +892,8 @@ STOP_LOOK = r"""function(GAME, G)
   local T = rawget(G, "JunhotsTravel")
   if type(T) == "table" and type(T.Goal) == "function" then
     local ok, goal = pcall(T.Goal)
-    if ok and type(goal) == "table" then out.goal = { x = goal.x, y = goal.y, name = tostring(goal.name) } end
+    if ok and type(goal) == "table" then out.goal = { x = goal.x, y = goal.y, map = goal.map, name = tostring(goal.name) } end
+  out.inst = GAME.spot.inst
     local ok2, plan = pcall(T.Plan or function() end)
     local l = ok2 and type(plan) == "table" and plan.legs and plan.legs[#plan.legs]
     local e = l and l.path and l.path[#l.path]
@@ -936,6 +938,14 @@ STOP_DO = r"""function(GAME, G, q)
   GAME.Fire("QUEST_LOG_UPDATE")
   GAME.Timers(6)
 end"""
+def _stop_beside(g):
+    """STOP_PRE with the character 200 yards from the step g (Travel's goal), on its continent: a step on the other one has no
+    spot on the map the stand-in stands on, and what the addons draw for it was measured on the wrong land (26 Dec, the routes
+    whose first step for the usual character is in the Eastern Kingdoms)."""
+    return STOP_PRE.replace('local G = GAME.G', 'GAME.spot = { name = "Here", zone = "Here", map = %d, x = 0.45, y = 0.55, wx = %f, wy = %f, inst = %d }\nlocal G = GAME.G'
+                            % (1435 if g['map'] == 0 else 1413, g['x'] + 150, g['y'] + 150, g['map']), 1)
+
+
 STOP_SETUPS = [('JunhotsGuide', 'JunhotsMap', 'JunhotsTravel'), ('JunhotsGuide', 'JunhotsMap'), ('JunhotsMap',)]
 
 
@@ -1039,8 +1049,8 @@ def _stop_number(lua, game, say, rep, step):
     _stop_show(lua, game, lua.eval('function(G) return G.C_Map.GetBestMapForUnit("player") end')(game.G))
     o = _stop_look(lua, game)
     num = o.get('num')
-    at = lua.eval('function(G, x, y) local _, v = G.C_Map.GetMapPosFromWorldPos(1, G.CreateVector2D(x, y)); return v:GetXY() end')(
-        game.G, step['x'], step['y'])
+    at = lua.eval('function(GAME, G, x, y) local _, v = G.C_Map.GetMapPosFromWorldPos(GAME.spot.inst, G.CreateVector2D(x, y)); return v:GetXY() end')(
+        game, game.G, step['x'], step['y'])
     if not (0 <= at[0] <= 1 and 0 <= at[1] <= 1):
         rep.note(say + f': the Guide\'s step "{step["name"]}" is no quest and off the map the stand-in character stands on; not checked')
         return
@@ -1061,6 +1071,7 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
     """The three set-ups above. Errors name the addon that has to change; a step the stand-in can't reach is a note."""
     adds = {n: d for n, d in CT.addons_in(set_dir).items() if is_ours(n)}
     say = lambda s: f'together (map shows the guide\'s step, {s})'
+    pre = STOP_PRE
     plain = None     # the step the first set-up found when it is no quest (where Travel's goal is)
     stepped = None   # the step the first set-up found (the same character must have it in the next)
 
@@ -1075,9 +1086,16 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
         if only is not None and only not in setup:
             continue
         name = ' + '.join(n.replace('Junhots', '') for n in setup) + (' alone' if len(setup) == 1 else '')
-        lua, game, names = boot([adds[n] for n in setup], svs=svs, player=player, rep=rep, pre=STOP_PRE)
+        lua, game, names = boot([adds[n] for n in setup], svs=svs, player=player, rep=rep, pre=pre)
         game.Timers(3)
-        since = 0
+        if 'JunhotsTravel' in setup:
+            o = _stop_look(lua, game)
+            g = o.get('goal')
+            if g and g.get('map') in (0, 1) and g['map'] != o['inst']:   # (stand beside it, and stay there for the set-ups without Travel)
+                pre = _stop_beside(g)
+                lua, game, names = boot([adds[n] for n in setup], svs=svs, player=player, rep=rep, pre=pre)
+                game.Timers(3)
+                rep.note(say(' + '.join(n.replace('Junhots', '') for n in setup)) + f': the step "{g["name"]}" is on the other continent; the character stands beside it')
         if setup == ('JunhotsMap',):
             _stop_show(lua, game, lua.eval('function(G) return G.C_Map.GetBestMapForUnit("player") end')(game.G))
             o = _stop_look(lua, game)

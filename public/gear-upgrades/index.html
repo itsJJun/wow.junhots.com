@@ -2188,7 +2188,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     $("sk-tailoring").value = S.skill.tailoring; $("sk-enchanting").value = S.skill.enchanting; $("favor").value = S.favor;
     $("mode").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.v === +S.value)));
     const fv = favorValue();
-    $("setHint").innerHTML = (S.gear && myWorn() === S.gear.worn ? 'Worn gear is <b>' + esc(S.gear.name) + '</b>\'s, from your jj Snapshot file (' + esc(S.gear.date) + ').' : (S.gear ? '<b>Preview:</b> every slot counts as empty, so the lists show the best gear for this class and level.' : '<b>No gear loaded</b>, so every slot counts as empty. Load your jj Snapshot file, or tick “I got this” on what you wear.')) +
+    $("setHint").innerHTML = (S.gear && myWorn() === S.gear.worn ? 'Worn gear is <b>' + esc(S.gear.name) + '</b>\'s, from your jj Snapshot file (' + esc(S.gear.date) + ').' : (S.gear ? '<b>Preview:</b> every slot counts as empty, so the lists show the best gear for this class and level.' : 'Every slot counts as empty until you load your gear.')) +
       (tailor() ? ' One Merchant\'s Favor is counted as ' + coin(fv) + ' of Silk Bolts unless you have favor already.' : '') +
       (Object.keys(S.prof).length ? ' Other professions from your file: ' + Object.entries(S.prof).map(([k, v]) => esc(k) + ' ' + v).join(", ") + '.' : '');
     $("favWrap").style.display = tailor() ? "" : "none";
@@ -3011,7 +3011,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     else if (S.gear) gearMsg('Using <b>' + esc(S.gear.name) + '</b>\'s gear from <b>' + esc(S.gear.date) + '</b>, level ' + (S.gear.level || S.level) + '.' + (S.gear.missing && S.gear.missing.length ? ' <span class="muted">No stats yet for ' + esc(S.gear.missing.join(", ")) + ' (type /reload once more).</span>' : '') +
       (S.gear.sfx ? ' Suffix prices: <b>' + S.gear.sfx.count + '</b> items' + (S.gear.sfx.full ? ' from your full scan of ' + new Date(S.gear.sfx.full * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ' from items you clicked in the AH') + '.' : ' <span class="muted">No suffix prices yet (see step 4 below).</span>') +
       (!S.gear.cls || !S.gear.race || !S.gear.spec ? ' <span class="muted">This file is from jj Snapshot 1.3 or older, so check your ' + (!S.gear.cls ? 'class, ' : '') + 'race and spec above. jj Snapshot 1.4 saves them (type /reload once).</span>' : ''));
-    else gearMsg('No gear loaded yet. Load your jj Snapshot file to compare against what you wear.');
+    else gearMsg('');
   }
   function loadGearText(text, fileAt) {
     try {

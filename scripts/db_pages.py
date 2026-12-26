@@ -478,7 +478,7 @@ def main():
                 t.append(['(%s damage per second)' % num(round((mn + mx) / 2.0 / sp_, 1)), 'w'])
             else: t.append(['(%s damage per second)' % num(round(x['w'][0], 1)), 'w', 'Speed %.2f' % x['w'][1]])
         if p.get('armor'): t.append([p['armor']['display']['display_string'], 'w'])
-        elif x.get('st', {}).get('armor'): t.append(['%d Armor' % x['st']['armor'], 'w'])
+        elif x.get('st', {}).get('armor'): t.append(['{:,} Armor'.format(int(x['st']['armor'])), 'w'])
         if p.get('stats'):
             for sline in p['stats']:
                 d = sline.get('display') or {}; col = d.get('color') or {}
@@ -730,6 +730,7 @@ def main():
     profs = {k: [PROF_NAME[k], PROF_ICON[k]] for k in sorted({r['p'] for r in recs.values()})}
     open(os.path.join(PUB, 'recipe/data/index.json'), 'w').write(json.dumps({'v': 1, 'r': rindex, 'p': profs}, ensure_ascii=False, separators=(',', ':')))
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof'], 'startw': GDB['startw'], 'wtrain': GDB['wtrain']}, separators=(',', ':')))
+    import new_items; new_items.main(True)       # things only the players who wear them tell us about, raid loot too (26 Dec)
     import quest_given; quest_given.main(True)   # "Comes with a quest"
     import made_source; made_source.main(True)   # camping things, Craftsman's Writs, Waylaid Crates, what a mage conjures
     import source_tidy; source_tidy.main(True)   # monsters and chests without a place or with a stand-in level
