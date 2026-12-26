@@ -773,6 +773,9 @@ def main():
             # saved data (board 22 Dec): kept when the game does not answer at logout or in the first seconds
             import logout
             logout.check(d, rep, svs=a.sv, player=a.player)
+            # ways across the sea when two jobs want the same land at once (26 Dec, jj Travel)
+            import ways
+            ways.check(d, rep)
         check_log(d, fp, rep, a.log)
         print(rep.text())
         if a.json:
