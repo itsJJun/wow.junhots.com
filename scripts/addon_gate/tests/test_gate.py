@@ -77,7 +77,7 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
-import json, os, re, struct, subprocess, sys, tempfile, zipfile
+import json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -329,6 +329,26 @@ f:SetScript("OnEvent", function()
 end)'''}, None),
     'forbidden_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")'},
                         'COMBAT_LOG_EVENT_UNFILTERED'),
+    # 25 Dec (Jun's play): jj Market 0.9.202 BankAway.lua:18 gave GetItemMaxStackSize an item number: "Put away" stopped with an error at the bank;
+    # the names in Sell.lua and SoldLine.lua do not exist, and their guards hid it
+    'api_number': ({'Core.lua': 'local function maxStack(id)\n  if C_Item and C_Item.GetItemMaxStackSize then local n = C_Item.GetItemMaxStackSize(id); if n then return n end end\nend\nApi_numberMax = maxStack'},
+                   'Core.lua:2: gives C_Item.GetItemMaxStackSize an item number, link or name'),
+    'api_number_use': ({'Core.lua': 'function Api_number_useMax(m) return select(2, pcall(C_Item.GetItemMaxStackSize, m.itemID)) end'}, 'use C_Item.GetItemMaxStackSizeByID'),
+    'api_number_run': ({'Core.lua': 'local ask, what = C_Item.GetItemMaxStackSize, 2589\nask(what)'}, "bad argument #1 to 'GetItemMaxStackSize'"),
+    'api_gone': ({'Core.lua': 'function Api_goneMax(id) return C_Item and C_Item.GetItemMaxStackByID and C_Item.GetItemMaxStackByID(id) end'},
+                 'asks for C_Item.GetItemMaxStackByID, which WoW Forever\'s client does not have'),
+    'api_gone_alias': ({'Core.lua': 'local Q, T = C_QuestLog, C_TradeSkillUI\nfunction Api_gone_aliasName(q) return Q and Q.GetQuestInfo and Q.GetQuestInfo(q) end'}, 'asks for C_QuestLog.GetQuestInfo'),
+    'api_gone_third_file': ({'Core.lua': 'local a = 1', 'Mid.lua': 'local b = 2', 'Zed.lua': 'function Api_gone_third_fileMax(id) return C_Item.GetItemMaxStackCount(id) end'},
+                            'Zed.lua:1: asks for C_Item.GetItemMaxStackCount'),
+    'bank_error': ({'_toc_head': '## SavedVariables: BankErrorDB', 'Core.lua': 'BankErrorDB = BankErrorDB or {}\nlocal f, open = CreateFrame("Frame"), false\nf:RegisterEvent("BANKFRAME_OPENED"); f:RegisterEvent("BANKFRAME_CLOSED")\n'
+                    'f:SetScript("OnEvent", function(_, e) open = e == "BANKFRAME_OPENED"; if open then C_Timer.After(0.7, function()\n'
+                    '  local it = open and C_Container.GetContainerItemInfo(-1, 1); if it then local n = it.stackCount + it.noSuchThing end end) end end)\n'},
+                   'played with things in the bags, bank, mailbox and auction house: bank_error/Core.lua:5:'),
+    'api_ok': ({'Core.lua': '-- C_Item.GetItemMaxStackByID in a comment\n-- gate-allow-api: C_Item.OnlyInAnotherClient asked for on purpose\n'
+                            'local CI, at = C_Item, ItemLocation and ItemLocation.CreateEmpty and ItemLocation:CreateEmpty()\n'
+                            'function Api_okMax(id) return CI.GetItemMaxStackSizeByID and CI.GetItemMaxStackSizeByID(id), at and CI.GetItemMaxStackSize(at) end\n'
+                            'function Api_okRunes() return C_Engraving and C_Engraving.IsEngravingEnabled(), C_Item.OnlyInAnotherClient end\n'
+                            'local function mine() local CI = { Mine = function() end }; return CI.Mine() end\nfunction Api_okOther(CI) mine(); return CI.Whatever end'}, None),
     'gone_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("LEARNED_SPELL_IN_TAB")\nf:RegisterEvent("SPELLS_CHANGED")'},
                    'LEARNED_SPELL_IN_TAB, which WoW Forever\'s client does not have'),
     'gone_event_pcall': ({'Core.lua': 'local f = CreateFrame("Frame")\nfor _, e in ipairs({ "SKILL_LINES_CHANGED",\n  "LEARNED_SPELL_IN_TAB" }) do pcall(f.RegisterEvent, f, e) end'},
@@ -870,6 +890,71 @@ def bindheader_cases(root):
         ok = got == want and (r['pass'] != want)
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' errors: {r["errors"]}'))
         bad += not ok
+    return bad
+
+
+def on_demand_cases(root):
+    """26 Dec (jj Travel 1.12.81): folders the game reads only when an addon asks, and whose a timer is."""
+    main = ('local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:SetScript("OnEvent", function()\n'
+            'GateLodPart = {}; local ok, why = C_AddOns.LoadAddOn("GateLod_Part"); GateLodSaid = tostring(ok) .. ":" .. tostring(why) end)\n')
+    head = '## LoadOnDemand: 1\n## Dependencies: GateLod\n## Version: %s'
+    bad = 0
+    sys.path.insert(0, os.path.dirname(HERE))
+    import together as TG
+    import loadtest as LT
+    from gate import Report
+    for name, part, ver, want in (('demand_ok', 'GateLodPart.x = 1\n', '1', None), ('demand_error', 'GateLodPart.x.y = 1\n', '1', 'GateLod_Part/Part.lua:1'),
+                                  ('demand_version', 'GateLodPart.x = 1\n', '2', 'they ship together'),
+                                  ('demand_slow', 'local t = debugprofilestop() while debugprofilestop() - t < 320 do end\n', '1', 'behind a loading screen): make the folder smaller'), ('demand_static', 'ReloadUI()\n', '1', 'ReloadUI')):
+        at = os.path.join(root, name)
+        d = make(at, 'GateLod', {'Core.lua': main})
+        make(at, 'GateLod_Part', {'Part.lua': part, '_toc_head': head % ver})
+        z = os.path.join(root, name + '.zip')
+        with zipfile.ZipFile(z, 'w') as f:
+            for r, _, fs in os.walk(at):
+                for x in fs:
+                    f.write(os.path.join(r, x), os.path.relpath(os.path.join(r, x), at))
+        p = subprocess.run([sys.executable, GATE, z], capture_output=True, text=True)
+        ok = (p.returncode == 0 and 'read GateLod_Part on demand' in p.stdout) if want is None else (p.returncode == 1 and want in p.stdout)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else '\n' + p.stdout + p.stderr)); bad += not ok
+        if want is None:
+            lua, game, names = TG.boot([d])
+            ok = names == ['GateLod'] and game.G['GateLodSaid'] == 'true:nil' and game.G['GateLodPart']['x'] == 1
+            shutil.rmtree(os.path.join(at, 'GateLod_Part'))
+            lua, game, names = TG.boot([d])
+            ok = ok and game.G['GateLodSaid'] == 'false:MISSING'
+            print(('ok  ' if ok else 'FAIL') + ' demand_missing'); bad += not ok
+    # when it is read: in a fight, while you play (a budget of its own; the rest of that step keeps the world's), from ADDON_LOADED while you play
+    spin = 'local t = debugprofilestop() while debugprofilestop() - t < %d do end\n'
+    play = ('local f, done = CreateFrame("Frame"), nil; %s; f:SetScript("OnEvent", function() if done then return end done = true; C_AddOns.LoadAddOn("GateLod_Part") %s end)\n')
+    for name, on, part, more, want in (
+            ('demand_fight', 'PLAYER_REGEN_DISABLED', 1, 'C_Timer', 'was read in a fight'), ('demand_play_slow', 'ZONE_CHANGED', 220, '', 'while you play): make the folder smaller'),
+            ('demand_login_same', 'PLAYER_LOGIN', 220, '', None), ('demand_play_ok', 'ZONE_CHANGED', 120, '', None),
+            ('demand_rest', 'ZONE_CHANGED', 60, spin % 70, 'budget 50 ms')):
+        at = os.path.join(root, name)
+        src = play % (f'f:RegisterEvent("{on}")', more)
+        if name == 'demand_fight':   # (from a timer inside the fight, where jj Travel's plan would)
+            src = 'local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_REGEN_DISABLED"); f:SetScript("OnEvent", function() C_Timer.After(0.2, function() C_AddOns.LoadAddOn("GateLod_Part") end) end)\n'
+        d = make(at, 'GateLod', {'Core.lua': src})
+        make(at, 'GateLod_Part', {'Part.lua': spin % part, '_toc_head': head % '1'})
+        rep = Report(name)
+        lua, game, _ = TG.boot([d])
+        LT.world(lua, game, fight=name == 'demand_fight')
+        played = [str(e.err) for e in game.errors.values()]
+        LT.run(d, rep)
+        text = '\n'.join(played + rep.errors)
+        ok = want in text if want else not text
+        if name == 'demand_fight':
+            ok = any(want in x for x in played) and lua.eval('function(g) g.Fire("PLAYER_REGEN_DISABLED") return g.G.InCombatLockdown() end')(game) is True
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else '\n' + text)); bad += not ok
+    at = os.path.join(root, 'timer_owner')
+    a = make(at, 'GateTimerA', {'A.lua': 'GateTimerAsk = function(f) C_Timer.After(1, function() f() end) end\n'})
+    b = make(at, 'GateTimerB', {'B.lua': 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function()\n'
+                                         'GateTimerAsk(function() C_Timer.After(1, function() GateTimerDone = true end) end) end)\n'})
+    lua, game, _ = TG.boot([a, b])
+    who = [str(r.addon) for r in game.runs.values() if r.what == 'timer']
+    ok = bool(game.G['GateTimerDone']) and who == ['GateTimerA', 'GateTimerB']
+    print(('ok  ' if ok else 'FAIL') + f' timer_owner {who if not ok else ""}'); bad += not ok
     return bad
 
 
@@ -1509,6 +1594,7 @@ def main():
         bad += fight_cases(root)
         bad += extract_cases()
         bad += mutrun_cases(root)
+        bad += on_demand_cases(root)
         bad += bindheader_cases(root)
         bad += together_cases(root)
         bad += stop_cases(root)
@@ -1518,7 +1604,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 1 + len(FIGHTS)
+    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
