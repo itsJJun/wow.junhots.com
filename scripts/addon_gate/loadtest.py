@@ -591,6 +591,10 @@ end
 G.UIParent = NewWidget("Frame", "UIParent"); G.UIParent.__w, G.UIParent.__h = 1920, 1080
 G.WorldFrame = NewWidget("Frame", "WorldFrame")
 G.Minimap = NewWidget("Minimap", "Minimap")
+GAME.mmZoom = 0   -- (its zoom: a number in the game; jj Travel compares it)
+G.Minimap.GetZoom = function() return GAME.mmZoom end
+G.Minimap.SetZoom = function(_, z) GAME.mmZoom = tonumber(z) or 0 end
+G.Minimap.GetZoomLevels = function() return 6 end
 G.WorldMapFrame = NewWidget("Frame", "WorldMapFrame"); G.WorldMapFrame.__shown = false
 G.WorldMapFrame.ScrollContainer = NewWidget("ScrollFrame", nil, G.WorldMapFrame)
 G.WorldMapFrame.ScrollContainer.Child = NewWidget("Frame", nil, G.WorldMapFrame.ScrollContainer)

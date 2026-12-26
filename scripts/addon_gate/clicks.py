@@ -281,6 +281,38 @@ local function insideShown(f)
   end
   return false
 end
+-- the window of ours that a frame is part of
+local function rootOf(f)
+  local n = 0
+  while type(f.__parent) == "table" and f.__parent.__kind and f.__parent ~= G.UIParent and n < 30 do f, n = f.__parent, n + 1 end
+  return f
+end
+-- hangs on the window: a child of it, or anchored to it or one of its parts
+local function tied(f, win, depth)
+  if depth > 12 or type(f) ~= "table" or not f.__kind then return false end
+  if f == win then return true end
+  for _, a in pairs(f.__pts or {}) do
+    local r = a[1]; if type(r) == "string" then r = G[r] end
+    if type(r) == "table" and r ~= f and tied(r, win, depth + 1) then return true end
+  end
+  return tied(f.__parent, win, depth + 1)
+end
+function GAME.SeenNow()
+  local out = {}
+  for _, f in ipairs(GAME.Frames()) do if GAME.Visible(f) then out[f] = true end end
+  return out
+end
+-- A window of its own that our presses opened and that still stands when the game's window is closed (jj Pets' settings, opened from its page
+-- on the spellbook, 26 Dec): the player opened it, can move it and shut it, so it is not in the way of the next window. One
+-- that hangs on the closed window (a page that forgot to go with it) is.
+function GAME.LeftOpen(win, name, seen)
+  GAME.left = GAME.left or {}
+  for f in pairs(GAME.left) do if not GAME.Visible(f) then GAME.left[f] = nil end end
+  for _, f in ipairs(ours(name)) do
+    local r = rootOf(f)
+    if not seen[r] and not tied(r, win, 0) then GAME.left[r] = true end
+  end
+end
 -- one look at a window: hits go into the list as {kind, control id, frame site, detail}
 function GAME.ClickCheck(win, name, hits, step)
   if GAME.AnchorLint then GAME.AnchorLint(name) end   -- anchors.py: sizes nobody set, at this step too
@@ -291,7 +323,7 @@ function GAME.ClickCheck(win, name, hits, step)
     if GAME.Visible(c) and onScreen(c) and GAME.BlocksClicks(c) then   -- a game button set to EnableMouse(false) is fine
       local coveredBy
       for _, f in ipairs(mine) do
-        if f ~= c and GAME.Alpha(f) > 0.05 and above(f, c) and overlap(f, c) >= 0.25 then coveredBy = f; break end
+        if f ~= c and not (GAME.left or {})[rootOf(f)] and GAME.Alpha(f) > 0.05 and above(f, c) and overlap(f, c) >= 0.25 then coveredBy = f; break end
       end
       if coveredBy and not hidden then
         hits[#hits + 1] = { "A", c.__cid, where(coveredBy), step, c.__ckind }
@@ -314,9 +346,10 @@ function GAME.ClickCheck(win, name, hits, step)
       if (r.__kind == "Texture" or r.__kind == "FontString") and r.__shown ~= false and (r.__alpha or 1) > 0.05 and r.__layer ~= "HIGHLIGHT" and type(r.__parent) == "table" then pic[r.__parent] = true end
     end
     -- (only ours on this window (in it, or in the art's own layer): a frame elsewhere on screen that a window covers is
-    -- under the window as a whole, which is fine)
+    -- under the window as a whole, which is fine; so is one that stood there before the window opened: jj Travel's arrow at the top of the
+    -- screen, under the world map while that is open, 26 Dec)
     local function onWin(f)
-      if GAME.Strata(f) == GAME.Strata(art) then return true end
+      if GAME.Strata(f) == GAME.Strata(art) and not (GAME.stood or {})[f] then return true end
       local x, n = f.__parent, 0
       while type(x) == "table" and n < 30 do
         if x == win then return true end
@@ -353,17 +386,8 @@ end
 -- our buttons that sit on the window (child of it, or anchored to it or one of its parts)
 function GAME.OurButtonsOn(win, name)
   local out = {}
-  local function tied(f, depth)
-    if depth > 12 or type(f) ~= "table" or not f.__kind then return false end
-    if f == win then return true end
-    for _, a in pairs(f.__pts or {}) do
-      local r = a[1]; if type(r) == "string" then r = G[r] end
-      if type(r) == "table" and r ~= f and tied(r, depth + 1) then return true end
-    end
-    return tied(f.__parent, depth + 1)
-  end
   for _, f in ipairs(GAME.Frames()) do
-    if owner(f) == name and f.__scripts and f.__scripts.OnClick and GAME.Visible(f) and tied(f, 0) then out[#out + 1] = f end
+    if owner(f) == name and f.__scripts and f.__scripts.OnClick and GAME.Visible(f) and tied(f, win, 0) then out[#out + 1] = f end
   end
   return out
 end
@@ -411,11 +435,13 @@ def run(lua, game, name, rep, srcs):
         win = G[w['name']]
         hits = lua.table()
         game.merchant = lua.table_from(list(w.get('stock', ())))
+        game.stood = game.SeenNow()
         win.Show(win)
         for ev in w['events']:
             game.Fire(ev)
         game.Timers(1)
         game.ClickCheck(win, name, hits, 'opened')
+        seen = game.SeenNow()
         buttons = game.OurButtonsOn(win, name)
         for i in range(1, min(len(buttons), 12) + 1):
             b = buttons[i]
@@ -448,6 +474,7 @@ def run(lua, game, name, rep, srcs):
         if win.__shown:
             win.__close()
         game.Timers(0.5)
+        game.LeftOpen(win, name, seen)
         game.merchant = lua.table()
         for h in hits.values():
             kind, cid, site, step, ckind = (h[i] for i in range(1, 6))

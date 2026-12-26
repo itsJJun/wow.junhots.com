@@ -101,11 +101,6 @@ end
 if type(rawget(G, "Enum")) ~= "table" or GAME.IsStub(rawget(G, "Enum")) then rawset(G, "Enum", setmetatable({}, { __index = function(t, k) local s = GAME.Stub("Enum." .. k); rawset(t, k, s); return s end })) end
 rawset(G.Enum, "UIMapType", { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 })
 G.DEFAULT_CHAT_FRAME.AddMessage = function(_, t) GAME.chat[#GAME.chat + 1] = tostring(t) end
--- (the minimap's zoom: a number in the game; Travel compares it)
-GAME.mmZoom = 0
-G.Minimap.GetZoom = function() return GAME.mmZoom end
-G.Minimap.SetZoom = function(_, z) GAME.mmZoom = tonumber(z) or 0 end
-G.Minimap.GetZoomLevels = function() return 6 end
 -- errors our addons catch themselves (pcall, then "something went wrong" in chat): a Lua mistake in our own code
 -- that the gate never saw as an error (Map's ns.Safe, Travel's guarded redraws)
 GAME.caught = {}
