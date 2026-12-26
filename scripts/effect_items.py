@@ -25,7 +25,8 @@ def season():
 
 
 def ids():
-    out = []; gone = season()
+    new = os.path.join(REPO, 'scripts/data/new-items.json')   # (a page of its own, but not in the gear file, so nobody scores it: scripts/new_items.py)
+    out = []; gone = season() | ({int(i) for i in json.load(open(new, encoding='utf-8'))['items']} if os.path.exists(new) else set())
     for f in sorted(glob.glob(os.path.join(REPO, 'public/item/data/i[0-9]*.json'))):
         for x in json.load(open(f, encoding='utf-8')).values():
             if x['id'] in gone or x.get('c') not in (2, 4) or not x.get('inv') or x['inv'] in (4, 18, 19, 24, 27): continue
