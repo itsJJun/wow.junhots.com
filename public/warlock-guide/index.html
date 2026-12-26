@@ -205,7 +205,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 ul.tips { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 ul.tips li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
 .note { border-left: 4px solid var(--fel); background: color-mix(in srgb, var(--good) 10%, var(--panel)); padding: 7px 9px; border-radius: 0 8px 8px 0; font-size: 13px; }
-footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; } footer .srcs > summary { cursor: pointer; width: fit-content; padding: 8px 0; } footer .srcs > summary:hover { color: var(--ink); } footer .srcs p { margin: 0 0 6px; }
+footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; } footer .srcs > summary { cursor: pointer; width: fit-content; padding: 12px 0; } footer .srcs:not([open]) { margin-bottom: -12px; } footer .srcs > summary:hover { color: var(--ink); } footer .srcs p { margin: 0 0 6px; }
 
 /* WoW tooltip */
 #tip { position: fixed; z-index: 50; max-width: 300px; pointer-events: none; background: var(--tipbg); border: 1px solid var(--line2); border-radius: 4px; padding: 6px 7px; font-size: 12px; line-height: 1.4; box-shadow: 0 8px 24px #000a; display: none; }
