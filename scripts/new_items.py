@@ -3,10 +3,10 @@
 
   python3 scripts/new_items.py            puts scripts/data/new-items.json on the item pages and in the Items list (db_pages.py calls it too)
   python3 scripts/new_items.py --check    changes nothing, lists what is missing and exits 1 (site-checks)
-  python3 scripts/new_items.py --table <items-worn.json> <db2 folder> [<details.json> <raid-loot.json>]
+  python3 scripts/new_items.py --table <items-worn.json> <db2 folder> [<details.json> <raid-loot.json> <open-raids.json>]
                                           adds to the list from what Blizzard says about an item on whoever wears it (item_answers.py, worn_enchants.py).
                                           db2 = Item, ItemModifiedAppearance, ItemAppearance.csv of the newest build (wago.tools): icon and kind.
-                                          details = the stats under the names our scores use, raid-loot = the boss (both from the Gear thread)
+                                          details = the stats under the names our scores use, raid-loot, open-raids = the boss (all from the Gear thread)
   python3 scripts/new_items.py --same     how the lines made here stand to the pages' own, on the items both know
 
 The lines are Blizzard's own words, in the order the item pages have them (db_pages.py tooltip()).
@@ -55,6 +55,30 @@ def lines(p, x, sub):
     return t
 
 
+KEY = {'STAMINA': 'sta', 'INTELLECT': 'int', 'SPIRIT': 'spi', 'STRENGTH': 'str', 'AGILITY': 'agi', 'SPELL_POWER': 'splpwr', 'SPELL_DAMAGE_DONE': 'spldmg', 'SPELL_HEALING_DONE': 'splheal', 'ATTACK_POWER': 'atkpwr',
+       'RANGED_ATTACK_POWER': 'rgdatkpwr', 'DEFENSE_SKILL_RATING': 'defrtng', 'EXPERTISE_RATING': 'exprtng', 'HASTE_RATING': 'hastertng', 'MANA_REGENERATION': 'manargn', 'HEALTH_REGEN': 'healthrgn', 'BLOCK_VALUE': 'block',
+       'EXTRA_ARMOR': 'armorbonus', 'SPELL_PENETRATION': 'splpen', 'NATURE_RESISTANCE': 'natres', 'FROST_RESISTANCE': 'frores', 'FIRE_RESISTANCE': 'firres', 'SHADOW_RESISTANCE': 'shares', 'ARCANE_RESISTANCE': 'arcres',
+       'BONUS_STAT_HOLY_DAMAGE_DONE': 'holsplpwr', 'BONUS_STAT_SHADOW_DAMAGE_DONE': 'shasplpwr', 'BONUS_STAT_NATURE_DAMAGE_DONE': 'natsplpwr'}
+PCT = {'HIT_RATING': ('hitPct', 10), 'CRIT_RATING': ('critPct', 14)}   # so much rating is 1%
+
+
+def stats(p):
+    """-> (the stats under the names our scores use, False when some of it can't be told from Blizzard's answer). For things details.json doesn't have"""
+    st, sure = {}, True
+    for y in p.get('stats') or []:
+        t, v = y['type']['type'].strip(','), y['value']
+        if t in KEY: st[KEY[t]] = st.get(KEY[t], 0) + v
+        elif t in PCT: st[PCT[t][0]] = round(v / PCT[t][1], 2)
+        elif ' VS ' not in t.replace('_', ' ') and not t.endswith('_SKILL'): sure = False
+    for y in p.get('spells') or []:
+        m = re.match(r'Equip: Increases healing done by up to (\d+) and damage done by up to (\d+) for all magical spells', y.get('description') or '')
+        if m: st['splheal'], st['spldmg'] = st.get('splheal', 0) + int(m[1]), st.get('spldmg', 0) + int(m[2])
+    if p.get('armor'): st['armor'] = p['armor']['value']
+    # a caster's weapon has spell power that the answer leaves out (the game works it out from the item level)
+    if p.get('weapon') and not any(k in st for k in ('str', 'agi', 'atkpwr', 'rgdatkpwr')): sure = False
+    return st, sure
+
+
 def record(i, a, sub, cls):
     p = a.get('preview_item') or a
     c, s = p['item_class'].get('id', 0), p['item_subclass'].get('id', 0)
@@ -68,7 +92,7 @@ def record(i, a, sub, cls):
     x['tt'] = lines(p, x, name); return x
 
 
-def table(worn, db2, details=None, loot=None):
+def table(worn, db2, details=None, loot=None, raids=None):
     rows = lambda n: csv.DictReader(open(os.path.join(db2, n + '.csv'), encoding='utf-8'))
     A, D, L = read(worn), read(details) if details else {}, read(loot) if loot else {}
     ITEM = {r['ID']: r for r in rows('Item')}; LOOK, ICON = {}, {r['ID']: r['DefaultIconFileDataID'] for r in rows('ItemAppearance')}
@@ -80,14 +104,21 @@ def table(worn, db2, details=None, loot=None):
         if i in ix['i'] and i not in old['items']: continue
         x = record(i, a, ix['sub'], ix['cls']); r = ITEM.get(i)
         if r: x['c'], x['s'], x['inv'] = int(r['ClassID']), int(r['SubclassID']), int(r['InventoryType']); f = r['IconFileDataID']; x['ic'] = FILE.get(f if f != '0' else ICON.get(LOOK.get(i), '0'), '')
-        d = D.get(i) or {}
+        d = D.get(i); sure = True
+        if d is None: st, sure = stats(a); d = {'st': st}; w = a.get('weapon'); d.update({'w': [round(w['dps']['value'], 2), w['attack_speed']['value'] / 1000]} if w else {})
         if d.get('st'): x['st'] = d['st']
         if not x['il'] and d.get('l') and not x['n'].startswith('Premier '): x['il'] = d['l']   # (right on 650 of 650 others the site knows; the Premier PvP sets went up in a later build)
         if d.get('w'): x['w'] = d['w']
-        if x['c'] in (2, 4) and (x['inv'] == 28 or any(effect(l[0]) for l in x['tt'])): x['fx'] = 1   # (its number leaves an effect out: db.js says "effect not counted")
+        if x['c'] in (2, 4) and (x['inv'] == 28 or not sure or any(effect(l[0]) for l in x['tt'])): x['fx'] = 1   # (its number leaves an effect out: db.js says "effect not counted")
         if not x['ic']: x['ic'] = 'inv_misc_questionmark'   # (no file names it: the game's own sign for that)
         old['items'][i] = x
     old['src'] = {i: [r['name'], v['boss'][0] if len(v['boss']) == 1 else ''] for r in L.values() for i, v in r['items'].items() if len(v['src']) > 1} or old['src']
+    for q in (read(raids)['raids'] if raids else []):   # [raid, boss, ...]: a second boss where two sources each name another one
+        for boss, ids in q['bosses']:
+            for i in map(str, ids):
+                e = old['src'].setdefault(i, [q['name'], ''])
+                if e[0] != q['name']: sys.exit('new_items: %s stands in two raids' % i)
+                if boss and boss not in e: e[1:] = [b for b in e[1:] if b] + [boss]
     json.dump({k: dict(sorted(v.items(), key=lambda y: int(y[0]))) for k, v in old.items()}, open(LIST, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(len(old['items']), 'items,', len(old['src']), 'with a raid; without an icon:', [i for i, x in old['items'].items() if x['ic'] == 'inv_misc_questionmark'])
 
@@ -101,8 +132,9 @@ def main(write=False):
         x = json.loads(json.dumps(was or T['items'].get(i))) if was or i in T['items'] else None
         if not x: continue   # raid loot nobody was seen wearing yet
         if i in T['src']:
-            raid, boss = T['src'][i]; b = x.setdefault('src', {}).setdefault('b', [])
-            if [raid, boss] not in [r[:2] for r in b]: b.append([raid, boss])
+            raid, *boss = T['src'][i]; b = x.setdefault('src', {}).setdefault('b', [])
+            if boss[0]: b[:] = [r for r in b if r[:2] != [raid, '']]   # (the raid alone was all we knew)
+            b += [[raid, y] for y in boss if [raid, y] not in [r[:2] for r in b]]
         for r in (x.get('src') or {}).get('b') or []: dg.setdefault(r[0], len(dg))
         row = ix['i'].get(i); n = list(row) if row else [x['n'], x['q'], x['ic'], x['il'], x['rl'], x['c'], x['s'], x['inv'], 0 if x.get('bd') in (1, 4) else 128, x['sl'],
                                                          sum(1 << k for k, keys in enumerate(STATBITS) if any((x.get('st') or {}).get(y) for y in keys)), 0]
@@ -112,6 +144,8 @@ def main(write=False):
         ix['dg'] = sorted(dg, key=dg.get); ix['i'] = dict(sorted(ix['i'].items(), key=lambda y: int(y[0])))
         for p, d in S.items(): open(p, 'w', encoding='utf-8').write(dump(d))
         open(ip, 'w', encoding='utf-8').write(dump(ix))
+    bare = [i for i, x in T['items'].items() if x['c'] in (2, 4) and not x.get('st') and any(re.match(r'\+\d+ (Stamina|Intellect|Spirit|Strength|Agility|Spell Power)$', l[0]) for l in x['tt'])]
+    if bare: print('no numbers to score with:', bare[:8]); bad += bare   # (26 Dec: 54 were on their way like that, "Upgrade for you?" would have counted nothing)
     print('new_items:', len(bad), 'written' if write else 'missing or different', bad[:8]); return bad
 
 
