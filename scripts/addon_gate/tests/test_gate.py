@@ -155,6 +155,14 @@ f:SetScript("OnEvent", function()
   Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
 end)
 '''
+LEFTOPEN = """local w = CreateFrame("Frame", "GateLeftOpen", UIParent)
+w:SetSize(700, 500); w:SetFrameStrata("DIALOG"); w:SetPoint({point}); w:EnableMouse(true)
+local t = w:CreateTexture(); t:SetAllPoints(); t:SetColorTexture(0, 0, 0); w:Hide()
+local b = CreateFrame("Button", nil, PlayerSpellsFrame)
+b:SetSize(30, 30); b:SetPoint("LEFT", PlayerSpellsFrame, "RIGHT", 4, 0)
+b:SetScript("OnClick", function() w:Show() end)
+"""
+
 TITLEBTN = '''
 local b = CreateFrame("Button", nil, WorldMapFrame)
 b:SetSize(20, 20)
@@ -497,6 +505,16 @@ place(nil)
     # title bar at the window's level + 20, under the game's own frame art (NineSlice, level 500): never seen
     'title_art_hidden': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 20', y='-2', x='-80', point='TOPRIGHT')},
                          "hidden under the game's window art"),
+    # (26 Dec, jj Travel with real saves: its arrow stands at the top of the screen all the time, the map opens over it: no fault. The minimap's zoom is a number)
+    'title_art_stood': ({'Core.lua': """local f = CreateFrame("Button", "GateArrow", UIParent)
+f:SetSize(20, 20); f:SetFrameStrata(WorldMapFrame:GetFrameStrata()); f:SetPoint("TOPRIGHT", WorldMapFrame, "TOPRIGHT", -80, -2); f:EnableMouse(true)
+local t = f:CreateTexture(); t:SetAllPoints(); t:SetColorTexture(1, 1, 1); f:Show()
+GateZoom = Minimap:GetZoom() < 2
+"""}, None),
+    # (26 Dec, jj Pets with real saves) a button of ours on the spellbook opens a window of its own in the middle of the screen: left open, the
+    # auction house opens beside it, and that is the player's choice. The same window hung on the spellbook must go with it.
+    'left_open_own': ({'Core.lua': LEFTOPEN.format(point='"CENTER", UIParent, "CENTER", 0, 0')}, None),
+    'left_open_hung': ({'Core.lua': LEFTOPEN.format(point='"TOPLEFT", PlayerSpellsFrame, "TOPLEFT", 160, -40')}, "the auction house's Browse"),
     # the same in the window's bottom-right corner (the map's size grip)
     'title_art_corner': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 30', y='4', x='-4', point='BOTTOMRIGHT')},
                          "bottom-right corner"),
