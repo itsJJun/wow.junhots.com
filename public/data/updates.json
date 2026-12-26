@@ -10,6 +10,14 @@
   {
     "date": "2026-12-26",
     "kind": "fix",
+    "title": "Best gear: nothing that needs Molten Core or Zul'Gurub",
+    "text": "The level 60 lists named crafted pieces nobody can make yet, like Flarecore Leggings and Bloodvine Boots: their materials drop only in raids WoW Forever has not opened. 67 pieces are out of the lists until their raid opens.",
+    "link": "/item/?v=best",
+    "linkText": "See the best gear"
+  },
+  {
+    "date": "2026-12-26",
+    "kind": "fix",
     "title": "Rares: 11 more on the map",
     "text": "Swiftmane and Brontus in the Barrens, Ironback in The Hinterlands and eight more were missing, because our list took them for friendly. They are on the page now, with the gear they drop.",
     "link": "/rares/?z=1413",

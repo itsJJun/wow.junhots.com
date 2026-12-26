@@ -55,6 +55,8 @@ jobs:
         run: python3 scripts/set2.py --check
       - name: Everything many players wear is in the gear lists
         run: python3 scripts/worn_known.py
+      - name: No list names a piece that needs a raid Forever has not opened
+        run: python3 scripts/closed_raids.py --check
   # The website and jj Gear give the same best gear (board 22 Dec): the jj Gear download carries this checkout's data,
   # every class, spec and side has a list, and the site's Best gear by level names the same item, score and source as
   # jj Gear's Best gear window in every slot (all specs and sides, levels 10-60 step 5, four filter sets).
