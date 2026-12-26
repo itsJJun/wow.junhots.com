@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-26",
+    "kind": "new",
+    "title": "Level route: shorter routes for every race and class",
+    "text": "All 56 routes were worked out again with the XP the game lists for each quest. By our own estimate they now take about 90 hours to level 60, 16 hours less than before; the time and XP per kill in it are assumed. Skyborne now start with the quests of their own isle. A dungeon run without quests waits until you have the dungeon's level, and quests that only told you their goal in words now have a step for it. If you are halfway through a route, you keep your place. Download jj Guide again to get the new routes in game.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
     "date": "2026-12-24",
     "kind": "new",
     "title": "Home shows the game's holidays",
@@ -166,14 +174,6 @@
     "text": "63 quests for both sides showed only one side's person: The Islander sent every warrior to Thunder Bluff, Mor'zul Bloodbringer sent Horde warlocks to Stormwind. Now you get your own side's, or both when you have no character loaded. Where someone in another city gives the same quest, the page names them, and the battleground officers stand in the capitals instead of at one battleground's gate. And 195 small pictures on quest pages showed another creature or none, now everyone has their own.",
     "link": "/quest/1718/the-islander",
     "linkText": "See The Islander"
-  },
-  {
-    "date": "2026-12-24",
-    "kind": "new",
-    "title": "Level route: shorter routes for every race and class",
-    "text": "All 56 routes were worked out again with the XP the game lists for each quest. By our own estimate they now take about 90 hours to level 60, 16 hours less than before; the time and XP per kill in it are assumed. Skyborne now start with the quests of their own isle. A dungeon run without quests waits until you have the dungeon's level, and quests that only told you their goal in words now have a step for it. If you are halfway through a route, you keep your place. Download jj Guide again to get the new routes in game.",
-    "link": "/level-route/",
-    "linkText": "See your route"
   },
   {
     "date": "2026-12-24",
