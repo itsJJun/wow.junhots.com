@@ -91,6 +91,7 @@
 .hq-rws:has(> .hq-rw:only-child) { grid-template-columns: minmax(0, 272px); }   /* one reward: as wide as the tooltip boxes on item pages */
 .hq-rw { position: relative; display: flex; gap: 10px; padding: 7px 8px; font-size: 13px; background: #0b0b10e6;
   border: 5px solid transparent; border-image: url(/assets/ui/hl-tip-dim.png) 7 / 5px stretch; }
+a.hq-rw { color: inherit; text-decoration: none; } a.hq-rw:hover { border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; }
 .hq-rw.best { border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; }
 .hq-rw > div { display: grid; gap: 1px; min-width: 0; align-content: start; color: var(--hink); }
 .hq-rw b[class^=q] { font-size: 13.5px; font-weight: 600; line-height: 1.25; margin-bottom: 1px; } .hq-rw b i { font-style: normal; color: var(--hquiet); font-weight: 400; }

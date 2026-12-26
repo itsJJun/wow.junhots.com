@@ -382,8 +382,9 @@
     var q = Q, h = '';
     function tile(r) {
       var stats = (r[6] || []).map(function (s) { return '<span' + (/^Equip|^Use|Spell Power|Healing|Hit|Crit|Defense|Attack Power|Mana per|Health per|Damage$/.test(s) && !/^\+\d+ (Stamina|Intellect|Spirit|Strength|Agility)$/.test(s) && !/Armor$/.test(s) ? ' class="hq-eq"' : '') + '>' + esc(s) + '</span>'; }).join('');
-      return '<div class="hq-rw">' + ic(r[3]) + '<div><b class="q' + (r[2] || 1) + 't">' + esc(r[1]) + (r[8] > 1 ? ' <i>×' + r[8] + '</i>' : '') + '</b>' +
-        (r[4] || r[5] ? '<span class="hq-q">' + esc([r[4], r[5]].filter(Boolean).join(' · ')) + '</span>' : '') + (r[7] ? '<span>' + esc(r[7].replace('|', ' dps · ') + ' speed') + '</span>' : '') + stats + '</div></div>';
+      var t = r[0] === 19182 ? 'div' : 'a';   // (the Darkmoon ticket has no page of its own)
+      return '<' + t + ' class="hq-rw"' + (t === 'a' ? ' href="/item/' + r[0] + '"' : '') + '>' + ic(r[3]) + '<div><b class="q' + (r[2] || 1) + 't">' + esc(r[1]) + (r[8] > 1 ? ' <i>×' + r[8] + '</i>' : '') + '</b>' +
+        (r[4] || r[5] ? '<span class="hq-q">' + esc([r[4], r[5]].filter(Boolean).join(' · ')) + '</span>' : '') + (r[7] ? '<span>' + esc(r[7].replace('|', ' dps · ') + ' speed') + '</span>' : '') + stats + '</div></' + t + '>';
     }
     if (q.rc) h += '<h2 class="hq-h2">Reward <span>' + (q.rc.length > 1 ? 'pick one' : '') + '</span></h2><div class="hq-rws">' + q.rc.map(tile).join('') + '</div>';
     if (q.rg) h += '<h2 class="hq-h2">' + (q.rc ? 'You also get' : 'Reward') + '</h2><div class="hq-rws">' + q.rg.map(tile).join('') + '</div>';

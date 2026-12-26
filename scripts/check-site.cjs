@@ -942,18 +942,30 @@ print(json.dumps([
     await pg.waitForTimeout(600);
     drawn && !miss.some(u => /1430/.test(u)) ? ok('sweep', '/quest/94337/', 'the Deadwind Pass hand-in shows its zone map') : fail('sweep', '/quest/94337/', JSON.stringify({ drawn, miss }));
     await pg.goto(BASE + 'item/16884/sturdy-junkbox', { waitUntil: 'load' });
-    const inside = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('h2, h3, .hd-bh, b')].some(e => /^Open it: has inside/.test(e.textContent.trim()))), 8000);
+    const inside = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('h2, h3, .hd-bh, b')].some(e => /^What's inside/.test(e.textContent.trim()))), 8000);
     const links = await pg.$$eval('a.hd-il', as => as.length);
     inside && links >= 10 ? ok('sweep', '/item/16884/', `Sturdy Junkbox lists what's inside (${links} item links)`) : fail('sweep', '/item/16884/', JSON.stringify({ inside, links }));
+    // 7. Dungeon Set 2 is Forever's own (26 Dec): the piece says who gives it and sells it, and when; a druid's hand-in lets you choose a box; Classic's piece sends you to Forever's
+    const textOf = async (p, re) => { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, async () => re.test(await pg.evaluate(() => document.body.innerText)), 8000); return pg.evaluate(() => document.body.innerText); };
+    const own2 = await textOf('item/226905/', /Just Compensation/), old2 = await textOf('item/22070/', /This is Classic's piece/), to2 = await pg.$$eval('a[href*="/item/"]', as => as.map(a => a.getAttribute('href')).filter(h => /\/item\/2269(0[5-9]|1[0-2])/.test(h)).length);
+    const box2 = await textOf('quest/84163/', /Gloves and Belt Set/), boxes = (box2.match(/[A-Z][a-z']+ Gloves and Belt Set/g) || []).filter((x, k, l) => l.indexOf(x) === k);
+    const bad2 = [/Just Compensation/.test(own2) || 'no quest on 226905', /Only after your last Dungeon Set 2 quest/.test(own2) && /\b2\s+vendors sell it/.test(own2) && !/Kor'kron Elite/.test(own2) && /Deathmist Raiment/.test(own2) || 'no seller on 226905', /This is Classic's piece/.test(old2) && !/Upgrade for you/.test(old2) && to2 > 0 || 'no way from 22070', boxes.length === 4 && /Feral DPS/.test(box2) && !!(await pg.$('a.hq-rw[href="/item/227337"]')) || 'boxes: ' + boxes].filter(x => x !== true);
+    // (board 26 Dec) a giver counts once, whatever number of quests he has; a quest's box is no "Junk"; Classic's pieces stand in no list beside Forever's of the same name
+    const IT = Object.assign({}, ...Array.from({ length: 100 }, (_, n) => JSON.parse(fs.readFileSync(path.join(ROOT, `item/data/i${String(n).padStart(2, '0')}.json`), 'utf8')))), QR = Object.assign({}, ...Array.from({ length: 100 }, (_, n) => JSON.parse(fs.readFileSync(path.join(ROOT, `quest/data/q${String(n).padStart(2, '0')}.json`), 'utf8'))));
+    const wrongG = Object.values(IT).filter(x => { const by = {}; ((x.src || {}).q || []).forEach(r => { const s = (QR[r[0]] || {}).s || {}; (by[r[1]] = by[r[1]] || []).push(s.n ? s.n + s.z : r[0]); }); return Object.entries(by).some(([k, l]) => l.length > 1 && ((x.gv || {})[k] || 0) < new Set(l).size); });
+    if (!/2 givers/.test(own2) || wrongG.length) bad2.push('givers: ' + (own2.match(/\d+ givers/) || 'none') + ', ' + wrongG.length + ' items wrong, e.g. ' + wrongG.slice(0, 3).map(x => x.n));
+    const ibox = await textOf('item/227337/', /Feralheart Girdle/); if (!/Quest box/.test(ibox) || /Junk|What it's for|Open it/.test(ibox) || !/What's inside/.test(ibox)) bad2.push('the box page: ' + ibox.slice(0, 200));
+    const twice = Object.values(IT).filter(x => x.fv && !(II[x.id] || [])[12]); if (twice.length || !(II[226905] || [])[8]) bad2.push(twice.length + " of Classic's pieces in the Items list"); const names2 = {}; Object.entries(II).forEach(([i, v]) => { if (!v[12] && /^Deathmist |^Feralheart /.test(v[0])) names2[v[0]] = (names2[v[0]] || 0) + 1; }); if (Object.keys(names2).length !== 40 || Object.values(names2).some(n => n > 1)) bad2.push('Deathmist and Feralheart in the Items list: ' + JSON.stringify(names2));
+    bad2.length ? fail('sweep', 'Dungeon Set 2', bad2.join('; ')) : ok('sweep', 'Dungeon Set 2', "Forever's piece has its quest and its sellers, a druid chooses one of 4 boxes, Classic's piece leads to Forever's");
     await pg.close();
   }
 
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
   console.log('quests: the Quests list, its filters and your done quests');
-  // on a phone the class names and zones of the list each stand on one line, and a long name keeps its class under it (23 Dec: 8 px in, "Elwynn / Forest" back under its dot)
+  // on a phone the class names and zones of the list each stand on one line, and a long name keeps its class under it (23 Dec: 8 px in, "Elwynn / Forest" back under its dot; a holiday stands before the classes while it is on)
   { const ph = await newPage({ viewport: { width: 390, height: 844 } }); await ph.goto(BASE + 'quest/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList td.nm em.cl').length > 9), 8000);
     const r = await ph.evaluate(() => { const L = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, bad = [], z = new Set();
-      document.querySelectorAll('#hqList tbody tr').forEach(t => { const a = t.querySelector('td.nm a'), c = t.querySelector('td.nm em.cl'), w = t.querySelector('td.zn'); if (!a || !w) return;
+      document.querySelectorAll('#hqList tbody tr').forEach(t => { const a = t.querySelector('td.nm a'), k0 = t.querySelector('td.nm em'), c = k0 && t.querySelector('td.nm em.cl') && k0, w = t.querySelector('td.zn'); if (!a || !w) return;
         if (c && Math.abs(L(c).left - L(a).left) > 0.6) bad.push(a.textContent + ': class ' + (L(c).left - L(a).left).toFixed(1) + ' px in'); if (c && L(c).top < L(a).bottom - 4) bad.push(a.textContent + ': class over the name');
         const g = document.createRange(); g.selectNodeContents(w.lastChild); [...g.getClientRects()].forEach(q => z.add(Math.round(q.left))); });
       z.add(Math.round(L(document.querySelector('#hqList th [data-s="w"]')).left)); if (z.size > 1) bad.push('zones start at ' + [...z].join(', ')); const k = [...document.querySelectorAll('#hqList tbody tr')].map(t => t.innerText + (t.querySelector('.hq-fd') || {}).className), tw = k.find((x, i) => k.indexOf(x) < i); if (tw) bad.push('twice: ' + tw); return bad; });
