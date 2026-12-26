@@ -717,7 +717,7 @@
     })));
     if (s.dt) out.push(box('Disenchanting', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.dt) + '</span></li></ul>'));
     if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + (s.tf[3] ? 'with a <a href="' + iurl(s.tf[3][0], s.tf[3][1]) + '">' + esc(s.tf[3][1]) + '</a>, Leatherworking 250' : s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2]) + '</span></li></ul>'));
-    if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + chance(s.ct, r); })));
+    if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + chance(s.ct, r) + (r[5] ? '<span class="hd-from">From ' + qlink([r[5][myFac() === 'A' ? 0 : 1], r[5][2], slugify(r[5][2])]) + '</span>' : ''); })));   // (r[5]: the quest that gives the box, scripts/set2.py)
     if (s.mk) {   // [profession, skill, [thing, how many]..., the quest that sends you to a trainer] (scripts/made_source.py)
       var mq = s.mk[3].length ? sortFac(oneQ(s.mk[3], x.gv), 5)[0] : null;
       out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a trainer</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));

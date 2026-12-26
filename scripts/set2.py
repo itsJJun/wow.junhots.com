@@ -66,13 +66,15 @@ def items(pages):
     was = {i: json.dumps(x) for i, x in pages.items()}
     for c, vs in D['v'].items():
         for v in vs:
-            for b, ids in zip(v.get('box') or [], v['p'][1:]):
-                x = pages.get(str(b))
+            for k, (b, ids) in enumerate(zip(v.get('box') or [], v['p'][1:]), 1):
+                x = pages.get(str(b)); qs = [D['q'][c]['A'][k], D['q'][c]['H'][k], NAME[k]]   # (the box's quest, so its pieces can say it: "vendor" alone read as "buy it at the end")
                 if not x: continue
                 if not x.get('in'): x['in'] = [[i, pages[str(i)]['n'], pages[str(i)]['q'], pages[str(i)]['ic'], None] for i in ids]
                 for i in ids:
                     s = pages[str(i)].setdefault('src', {})
                     if b not in [t[0] for t in s.get('ct') or []]: s.setdefault('ct', []).append([b, x['n'], x['q'], x['ic'], None])
+                    for t in s['ct']:
+                        if t[0] == b: t[5:] = [qs]
     S = rd('item/data/sets.json'); names = {i: setof(S, c) for c, vs in D['v'].items() for v in vs for p in v['p'] for i in p}
     last = {i: [D['q'][c]['A'][3], D['q'][c]['H'][3]] for c, vs in D['v'].items() for v in vs for p in v['p'] for i in p}
     for i in PIECES:   # who sells them does so only once your class's last hand-in is done (guides; the same two who take the quests)
@@ -97,6 +99,9 @@ def items(pages):
     for i in COPIES:
         x = pages[str(i)]; x['fv'] = [[j, pages[str(j)]['sl'], pages[str(j)]['n']] for j in byname[setof(S, cls[x['cm']]), slot(x)]]; x['fc'] = 1
     return sorted(int(i) for i, x in pages.items() if json.dumps(x) != was[i])
+
+
+def kinds(s): return (2 if 'q' in s else 0) | (8 if 'v' in s else 0) | (16 if 'ct' in s else 0)   # as db_pages.py's
 
 
 SETS = {'Druid': 1667, 'Hunter': 1669, 'Mage': 1671, 'Paladin': 1673, 'Priest': 1675, 'Rogue': 1676, 'Shaman': 1679, 'Warlock': 1681, 'Warrior': 1778}
@@ -179,6 +184,11 @@ def main(check=False):
     if no: say.append("Classic's pieces in the Items list: %d" % len(no))
     if no and not check:
         for i in no: ix['i'][i] = ix['i'][i] + [1]
+        dump(ix, 'item/data/index.json')
+    low = [i for i in PIECES if kinds((pages[str(i)].get('src') or {})) & ~ix['i'][str(i)][8]]   # (the Items list's filter: a piece of a box we opened had only "vendor")
+    if low: say.append('Items list, where it comes from: %s' % low)
+    if low and not check:
+        for i in low: ix['i'][str(i)][8] |= kinds(pages[str(i)]['src'])
         dump(ix, 'item/data/index.json')
     import best_gear   # the gear file: every piece with its class's quest on each side, none of Classic's
     G = {x['i']: x for x in best_gear.gear_db()['items']}
