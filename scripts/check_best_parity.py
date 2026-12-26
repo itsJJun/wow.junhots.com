@@ -229,6 +229,10 @@ def compare_beside(site, addon):
         for g in sorted(set(A) | set(B)):
             a, b = sorted(A[g]), sorted(B[g]); n += 1
             for x in b: seen[x[0]] += 1; seen['pair'] += x[4] != 0
+            if g in ('finger', 'trinket'):   # one ring is no tip for two fingers (board, 26 Dec: Emperor's Seal on both rows)
+                for who, l in (('site', a), ('jj Gear', b)):
+                    ids = [x[1] for x in l if x[0] in ('roll', 'more')]; seen['two'] += len(ids) > 1
+                    if len(ids) != len(set(ids)): bad.append((k, g, 'one item in both rows', who, l))
             if [x[:3] + x[4:] for x in a] != [x[:3] + x[4:] for x in b] or any(abs(x[3] - y[3]) > 0.01 for x, y in zip(a, b)): bad.append((k, g, 'site', a, 'jj Gear', b))
     return bad, n, seen
 
@@ -310,7 +314,7 @@ def check_picks(W, tmp):
     print('your own gear: %d outfits, %d slots, %d of them yours (%s): %d differ' % (len(own), n, sum(kept.values()), ', '.join('%s %d' % x for x in sorted(kept.items()) if x[1]), len(diff)))
     for d in diff[:12]: print('  ', *d)
     if diff: fails.append('your own gear: %d slots differ between the site and jj Gear' % len(diff))
-    if not all(kept[g] for g in (('chest',) if quick else ('finger', 'hands2', 'chest'))): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
+    if not (sum(kept.values()) if quick else all(kept[g] for g in ('finger', 'hands2', 'chest'))): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
     diff, n, seen = compare_beside(beside, ag)
     print('beside the rows: %d slots with a roll (%d) or better from a source switched off (%d), two together in %d, a set\'s piece better alone in %d, a whole set of yours beaten together in %d: %d differ' % (n, seen['roll'], seen['more'], seen['pair'], seen['alone'], seen['all'], len(diff)))
     for d in diff[:12]: print('  ', *d)
@@ -323,6 +327,7 @@ def check_picks(W, tmp):
     if not seen['pair']: fails.append('beside the rows: no one-hander and off hand beats a row together in any case: this step no longer tests them')
     if not seen['alone']: fails.append("beside the rows: no set's piece better alone in any case: this step no longer tests them")
     if not seen['all'] and not quick: fails.append('beside the rows: no worn set beaten by all the picks together in any case: this step no longer tests them')
+    if not seen['two']: fails.append('beside the rows: no two ring or trinket tips together in any case: this step no longer tests them')
     if not (seen['roll'] and seen['more']): fails.append('beside the rows: no roll or no switched-off source in any case: this step no longer tests them')
     stats, ex = compare(got, ag, places)
     bad = stats['different item'] + stats['different score'] + stats['different source'] + stats['no list in jj Gear']

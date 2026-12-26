@@ -17,6 +17,14 @@
   },
   {
     "date": "2026-12-26",
+    "kind": "fix",
+    "title": "Best gear: one ring for one finger",
+    "text": "With no prices or a source switched off, Best gear by level could name the same ring or trinket as the better one in both rows. Now it stands in one row only, on the website and in jj Gear 0.2.79.",
+    "link": "/item/?v=best",
+    "linkText": "See the best gear"
+  },
+  {
+    "date": "2026-12-26",
     "kind": "new",
     "title": "Gear for Undermine Reals and from Alterac Valley",
     "text": "Best gear by level and Gear upgrades know the 35 pieces Pix Xizzix in Booty Bay sells for Tarnished Undermine Reals, with their price, and the 33 pieces the Frostwolf and Stormpike sellers in Alterac Mountains have, with the standing each asks. So do 20 more pieces from dungeons, rares and Arathi Basin that people wear and no list named. jj Gear 0.2.77 has the same.",
