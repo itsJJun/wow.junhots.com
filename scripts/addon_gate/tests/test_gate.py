@@ -993,6 +993,30 @@ end)
     return bad
 
 
+def memory_cases(root):
+    """26 Dec: work cut into slices of a few ms after login (jj Travel's land) was weighed half done on a busy machine: 50 MB one time, 42 the next."""
+    src = """local f, held, n = CreateFrame("Frame"), {}, 0
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function() f:SetScript("OnUpdate", function()
+  local t = debugprofilestop()
+  while debugprofilestop() - t < 3 and n < 4000 do n = n + 1; local x = {}; for i = 1, 50 do x[i] = { n, i } end held[n] = x end
+  if n >= 4000 then held = nil; f:SetScript("OnUpdate", nil) end
+end) end)
+"""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import loadtest as LT
+    from gate import Report
+    d, was, got = make(os.path.join(root, 'memory_slices'), 'GateMem', {'Core.lua': src}), LT.GAME, []
+    real = 'G.debugprofilestop = function() return clock() * 1000 end'
+    for k in (1000, 30000):   # (the second: a machine thirty times as slow)
+        LT.GAME = was.replace(real, real.replace('1000', str(k)))
+        got.append(LT.memory_check(d, Report('memory_slices'))['login_kb'])
+    LT.GAME = was
+    ok = real in was and abs(got[0] - got[1]) < 100 and max(got) < 1000
+    print(('ok  ' if ok else 'FAIL') + ' memory_slices' + ('' if ok else f' {got}'))
+    return int(not ok)
+
+
 def mutrun_cases(root):
     """19 Dec (board, Gear 0.2.46-0.2.48): the mutation runner was given a test name that did not exist; python's
     "can't open file" exit counted as a catch, so every mutation of three releases read CAUGHT with no test run.
@@ -1646,6 +1670,7 @@ def main():
         bad += mutrun_cases(root)
         bad += on_demand_cases(root)
         bad += ways_cases(root)
+        bad += memory_cases(root)
         bad += bindheader_cases(root)
         bad += together_cases(root)
         bad += stop_cases(root)
@@ -1655,7 +1680,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + 5 + 3 + len(FIGHTS)
+    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + 5 + 3 + 1 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
