@@ -55,6 +55,9 @@ def quests(recs, card):
                     r.update(id=q, c=[c], o=copy.deepcopy(t['o']), ot=t['ot'].strip())
                     if not own: r['ot'] = r['ot'].replace(*(('Deliana', 'Mokvar') if f == 'H' else ('Mokvar', 'Deliana'))).replace(*(('Ironforge', 'Orgrimmar') if f == 'H' else ('Orgrimmar', 'Ironforge')))
                     r.pop('w', None); r.pop('tp', None); recs[q] = r
+                if not recs[q]['o']:   # (97413's record says nothing of the three pieces its words ask for: what the other side's asks)
+                    o = next((recs[l[k]]['o'] for l in sides.values() if l[k] in recs and recs[l[k]]['o']), None)
+                    if o: recs[q]['o'] = copy.deepcopy(o)
                 key, give = reward(c, k); spec = {b: v['spec'] for v in D['v'][c] for b in v.get('box') or []}   # (a box says whom it is for)
                 for r in [recs[q]] + own:
                     r.pop('rg', None); r.pop('rc', None); r[key] = [[*card(i), 1] if i not in spec else [*card(i)[:4], spec[i], *card(i)[5:], 1] for i in give]
@@ -153,7 +156,7 @@ def cards():
 
 
 def main(check=False):
-    import quest_official, quest_pages, quest_twins
+    import quest_items, quest_official, quest_pages, quest_twins
     S = rd('item/data/sets.json'); bad = sets(S); say = ['sets.json: %s' % bad] if bad else []
     if bad and not check: dump(S, 'item/data/sets.json')
     qf = {f: json.load(open(f, encoding='utf-8')) for f in shards('quest/data/q[0-9]*.json')}
@@ -179,7 +182,7 @@ def main(check=False):
     if ch: say.append('item pages: %d %s' % (len(ch), ch[:8]))
     if ch and not check:
         for n in {i % 100 for i in ch}: f = os.path.join(PUB, 'item/data/i%02d.json' % n); dump(pf[f], f)
-    if not check: quest_twins.main(); quest_twins.givers()
+    if not check: quest_twins.main(); quest_twins.givers(); quest_items.main(True)   # (the pieces you hand in say which quest needs them)
     ix = rd('item/data/index.json'); no = [i for d in pf.values() for i, x in d.items() if x.get('fv') and len(ix['i'][i]) < 13]   # (Classic's pieces: a page, but not in the lists beside Forever's of the same name)
     if no: say.append("Classic's pieces in the Items list: %d" % len(no))
     if no and not check:

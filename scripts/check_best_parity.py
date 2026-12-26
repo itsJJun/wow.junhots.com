@@ -99,6 +99,7 @@ CID = {'WARRIOR': 1, 'PALADIN': 2, 'HUNTER': 3, 'ROGUE': 4, 'PRIEST': 5, 'SHAMAN
 INV = {1: [1], 2: [2], 3: [3], 16: [15], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 13: [16], 21: [16], 17: [16],
        22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18]}
 LIMITS = json.load(open(os.path.join(HERE, 'data', 'limits.json')))
+DW = {'ROGUE': 10, 'WARRIOR': 20, 'HUNTER': 20}   # (nobody holds two weapons before Dual Wield: gear-score.js DUAL_WIELD_LEVEL)
 def worn_cases(W, quick):
     # one random outfit a case (always the same ones): what the class can wear at that level, about one slot in five empty; good
     # pieces often enough that yours win a slot now and then; one in three with the pieces of an item set on (its bonus counts),
@@ -128,6 +129,7 @@ def worn_cases(W, quick):
                 for L, turn in [(L, n) for L in ((30,) if quick else (18, 34, 58)) for n in range(int(os.environ.get('OUTFITS', 1)))]:
                     rnd, slots, two = random.Random('%s %s %d %d' % (c, s, side, L) + (' %d' % turn if turn else '')), collections.defaultdict(list), False
                     for i in can:
+                        if items[i]['inv'] == 22 and L < DW.get(c, 99): continue   # (the game puts no weapon in the off hand of a class that can't hold two: a warlock with one, 26 Dec)
                         if L - 15 <= (items[i].get('rl') or 0) <= L or (items[i].get('il') or 0) in range(L, L + 12) and (items[i].get('rl') or 0) <= L:
                             for g in INV[items[i]['inv']]: slots[g].append(i)
                     worn = {}
@@ -289,8 +291,8 @@ def check_picks(W, tmp):
     none = [k for k, rows in got.items() if not ':worn' in k and k.split(':')[0] in ('ROGUE', 'WARRIOR') and int(k.split(':')[3]) >= 20 and k.split(':')[4] == str(DEFAULT_SRC)
             and not any(NAME[r['name']] == 'ranged' and r['id'] for r in rows)]
     if none: fails.append('picks: no ranged weapon for %d rogue and warrior lists, e.g. %s' % (len(none), none[:3]))
-    # nobody gets a weapon for the off hand before Dual Wield (rogues 10, warriors and hunters 20: gear-score.js DUAL_WIELD_LEVEL)
-    dw, inv = {'ROGUE': 10, 'WARRIOR': 20, 'HUNTER': 20}, {int(i): x[7] for i, x in json.load(open(os.path.join(PUB, 'item/data/index.json')))['i'].items()}
+    # nobody gets a weapon for the off hand before Dual Wield
+    dw, inv = DW, {int(i): x[7] for i, x in json.load(open(os.path.join(PUB, 'item/data/index.json')))['i'].items()}
     early = [(k, r['id']) for k, rows in got.items() if not ':worn' in k and int(k.split(':')[3]) < dw.get(k.split(':')[0], 99)
              for r in rows if r['name'] == 'Off hand' and inv.get(r['id']) in (13, 22)]
     if early: fails.append('picks: a weapon in the off hand before Dual Wield in %d lists, e.g. %s' % (len(early), early[:3]))
