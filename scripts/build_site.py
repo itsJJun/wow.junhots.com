@@ -518,16 +518,14 @@ def build_home(updates):
     ngs = _count('gathering-map/data/nodes.json', 'd', _spots)
     try: nsp = sum(v[0] for v in json.load(open(os.path.join(PUB, 'class-spells/data/index.json'))).values())
     except Exception: nsp = 0
-    try: nwho = sum(sum(r) for r in json.load(open(os.path.join(PUB, 'census/data.json')))['lv']['all'])
-    except Exception: nwho = 0
     num = lambda n, w: '{:,} {}'.format(n, w) if n else ''
     FACT = {'crafted': 'Uses your own gear', 'talents': "Forever's own trees", 'route': 'Flights and dungeons too', 'dungeons': num(nd, 'dungeons'),
-            'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
+            'leveling': 'Uses AH prices', 'enchants': 'What players wear', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
             'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Vendors always pay', 'farm': 'At your level',
             'warlock': 'Level 1 to 60', 'demons': 'Which and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
     EXTRA = {'route': [('/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
-                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
+                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', 'About ' + num(round(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8] & 383)), -3), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
                        ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True),
                        ('/world-map/', icon_url('inv_misc_map08'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
@@ -543,7 +541,7 @@ def build_home(updates):
                         ('/priest-guide/', icon_url('classicon_priest'), 'Priest leveling', 'Shadow', 'Level 1 to 60', 'Priest leveling guide: your talent point, trainer, best wand, buffs and how to fight at every level.', True),
                         ('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
-                        ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
+                        ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', 'Counted every day', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     # own pages that go before a tool: Auction house first of the gold tools
     PRE = {'tailoring': [('/auction-house/', icon_url('inv_misc_coin_02'), 'Auction house', 'Every price, every house', 'New prices every hour',
                           'Everything on the auction house right now: its usual price, a 14 day line, the cheapest listings.', True)]}
@@ -642,11 +640,24 @@ def build_updates(updates):
     for u in fixes:
         if not days or days[-1][0] != u['date']: days.append((u['date'], []))
         days[-1][1].append(u)
+    # the newest 10 stand open, everything older folded by month: all of it was 32,000 px on a phone (designer, 26 Dec)
+    def months(rows):   # [(date, how many, html)] -> one fold a month
+        out, by = '', []
+        for d, n, h in rows:
+            if not by or by[-1][0] != d[:7]: by.append([d[:7], 0, ''])
+            by[-1][1] += n; by[-1][2] += h
+        for m, n, h in by:
+            out += '<details class="ws-umon"><summary>%s <span>%d</span></summary>%s</details>' % (datetime.date.fromisoformat(m + '-01').strftime('%B %Y'), n, h)
+        return out
+    cut, n = 0, 0   # whole days of fixes, until 10 are shown
+    while cut < len(days) and n < 10: n += len(days[cut][1]); cut += 1
+    new = ''.join(update_html(u, i > 2) for i, u in enumerate(feats[:10])) + months([(u['date'], 1, update_html(u, True)) for u in feats[10:]])
+    fix = ''.join(fix_html(d, us) for d, us in days[:cut]) + months([(d, len(us), fix_html(d, us)) for d, us in days[cut:]])
     body = (page_head(icon_url('inv_misc_pocketwatch_01'), 'Updates', 'What changed on the site, newest first.') +
             '<div class="ws-utabs"><input type="radio" name="ws-ut" id="ws-ut-new" checked><label for="ws-ut-new">New features <span>%d</span></label>'
             '<input type="radio" name="ws-ut" id="ws-ut-fix"><label for="ws-ut-fix">Fixes and tweaks <span>%d</span></label>'
             '<div class="ws-ups ws-ut-new">%s</div><div class="ws-fixes ws-ut-fix">%s</div></div>'
-            % (len(feats), len(fixes), ''.join(update_html(u, i > 2) for i, u in enumerate(feats)), ''.join(fix_html(d, us) for d, us in days)))
+            % (len(feats), len(fixes), new, fix))
     os.makedirs(os.path.join(PUB, 'updates'), exist_ok=True)
     open(os.path.join(PUB, 'updates/index.html'), 'w', encoding='utf-8').write(
         own_page('/updates/', 'Updates · WoW Forever · jjWoW', 'What changed on jjWoW, newest first.', body, active_top='updates', og='/assets/og/updates.jpg'))

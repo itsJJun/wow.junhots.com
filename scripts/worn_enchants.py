@@ -281,7 +281,8 @@ class Gear:
             by = collections.Counter()
             for (slot, i, side), c in self.item[g].items(): by[(slot, i)] += c
             for (slot, i), c in by.most_common():
-                if len(top.setdefault(slot, [])) < 15: top[slot].append([i, self.item[g][(slot, i, 'HORDE')], self.item[g][(slot, i, 'ALLIANCE')]])
+                if len(top.setdefault(slot, [])) < (60 if g[2] == 5 else 15):   # (level 60: long enough to add the trees up to the whole class)
+                    top[slot].append([i, self.item[g][(slot, i, 'HORDE')], self.item[g][(slot, i, 'ALLIANCE')]])
             sets = {}
             for (i, nm, k), c in sorted(self.set[g].items(), key=str): sets.setdefault('%s|%s' % (i, nm), {})[k] = c
             q = lambda v: [round(statistics.median(v), 2), round(statistics.quantiles(v, n=4)[2] if len(v) > 1 else v[0], 2)]
@@ -353,6 +354,22 @@ def most(rows):
     return out
 
 
+def wear(rows):
+    """the "Most wear" column of Best gear by level (public/assets/db.js), level 60 only: {class: [[tree or "", players, {slot: [[item, Horde, Alliance]]}]]},
+    "" = the whole class, items with 3 wearers and more, the 10 most worn of a slot"""
+    out, by = {}, collections.defaultdict(list)
+    for r in rows:
+        if r['band'] == '60': by[r['class']].append(r)
+    for c, rs in by.items():
+        for tree, some in [('', rs)] + [(r['treeName'], [r]) for r in rs if r['treeName'] and r['players'] >= 10]:
+            S = {}
+            for r in some:
+                for slot, l in r['items'].items():
+                    for i, h, a in l: x = S.setdefault(slot, {}).setdefault(i, [i, 0, 0]); x[1] += h; x[2] += a
+            out.setdefault(c, []).append([tree, sum(r['players'] for r in some), {k: v for k, v in ((k, sorted((x for x in d.values() if x[1] + x[2] > 2), key=lambda x: (-x[1] - x[2], x[0]))[:10]) for k, d in sorted(S.items())) if v}])
+    return out
+
+
 BAD = []
 
 
@@ -387,11 +404,11 @@ def count(tok, out, post=False):
         s = json.dumps({**head, **kw}, ensure_ascii=False, separators=(',', ':')); DONE.append((name, s)); open(os.path.join(out, name), 'w', encoding='utf-8').write(s); print(name, len(s) // 1024, 'KB')
     nest = lambda d: {'|'.join(map(str, k)): v for k, v in d.items()}
     write('worn.json', e=nest(cells(T('ench'))))
-    write('worn-gear.json', rows=G.gear())
+    gr = G.gear(); write('worn-gear.json', rows=gr); write('worn-wear.json', c=wear(gr))
     tal = G.talents(); write('worn-talents.json', **{'from': head['at']}, region='us, eu', rows=tal); write('worn-most.json', c=most(tal))
     s = json.dumps(G.fact, ensure_ascii=False, separators=(',', ':')); open(os.path.join(out, 'worn-items.json'), 'w', encoding='utf-8').write(s); print('worn-items.json', len(G.fact), 'of', len(G.ask), 'things asked for')
     if post:
-        for k, (_, s) in zip(('e', 'gear', 'talents', 'most'), DONE): send(k, s)
+        for k, (_, s) in zip(('e', 'gear', 'wear', 'talents', 'most'), DONE): send(k, s)
         if BAD: sys.exit('not sent: ' + ', '.join(BAD))
 
 

@@ -106,7 +106,7 @@
     const my = perTree(c, R), i = sum(my) ? at(my) : -1, own = i >= 0 && g.r.k[i] >= SHOW, num = counts(g.K, own ? g.r.b[i] : g.r.p), of = own ? g.r.k[i] : g.r.n, a = num(n);
     const who = (own ? c.tabs[i].name + ' ' : '') + many(c), rk = Array.from({ length: n.max }, (_, k) => num(n, k + 1) - num(n, k + 2)), top = at(rk) + 1;
     const d = document.createElement('div'); d.className = 'mp-t';
-    d.textContent = a ? (of < 100 ? a + ' of ' + of : (Math.round(a / of * 100) || 'Under 1') + '% of') + ' ' + who + ' take it' + (n.max > 1 ? ', most with ' + (top === n.max ? 'all ' + top + ' points' : top + (top === 1 ? ' point' : ' points')) : '') : 'None of the ' + nf(of) + ' ' + who + ' takes it';
+    d.textContent = a ? (of < 100 ? a + ' of ' + of : (Math.round(a / of * 100) || 'Under 1') + '% of') + ' ' + who + ' take it' + (n.max > 1 ? ', most with ' + (top === n.max ? (top === 2 ? 'both' : 'all ' + top) + ' points' : top + (top === 1 ? ' point' : ' points')) : '') : 'None of the ' + nf(of) + ' ' + who + ' takes it';
     const h = tip.querySelector('.tl-hint'); if (h) h.before(d); else tip.append(d);
     const r = tip.getBoundingClientRect(); if (r.bottom > innerHeight - 8) tip.style.top = Math.max(8, innerHeight - 8 - r.height) + 'px';
   }).observe(tip, { childList: true });

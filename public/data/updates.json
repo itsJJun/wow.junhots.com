@@ -8,6 +8,30 @@
     "linkText": "Open the Talent planner"
   },
   {
+    "date": "2026-12-26",
+    "kind": "new",
+    "title": "Best gear: what others at level 60 wear",
+    "text": "At level 60 the list now ends with \"Most wear\": what players of your class and talent tree really have on in each slot, and how many of them. Our pick stays first.",
+    "link": "/item/?v=best&lv=60",
+    "linkText": "Open Best gear"
+  },
+  {
+    "date": "2026-12-26",
+    "kind": "fix",
+    "title": "Craft finder and Updates start short",
+    "text": "Craft finder shows the first 30 recipes, then 30 more at a click; search and filters still look through all of them. Updates shows the newest 10 and folds older ones by month.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-26",
+    "kind": "fix",
+    "title": "Best enchant per slot, easier to read",
+    "text": "Every pick has its own row, with its skill and how many of 100 players of that class wear it. What most of them wear instead is the last line.",
+    "link": "/enchants/",
+    "linkText": "Open Enchants"
+  },
+  {
     "date": "2026-12-24",
     "kind": "new",
     "title": "Home shows the game's holidays",

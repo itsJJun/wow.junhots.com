@@ -336,6 +336,10 @@ html.ws-site[data-theme="light"] .ws-utabs > input:checked + label { color: var(
 .ws-fixes { gap: 4px; }
 .ws-fixes section { display: grid; grid-template-columns: 110px 1fr; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
 .ws-fixes section:first-child { border-top: 0; }
+/* Updates: older ones folded by month (26 Dec) */
+.ws-umon { display: grid; min-width: 0; } .ws-umon > summary { cursor: pointer; width: fit-content; min-height: 40px; line-height: 40px; font-size: 15px; font-weight: 600; color: var(--ink); } .ws-umon > summary:hover { color: var(--accent); }
+.ws-umon > summary span { margin-left: 4px; font-size: 12.5px; font-weight: 500; color: var(--muted); } .ws-umon > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ws-umon > .ws-up + .ws-up { margin-top: 10px; }
 .ws-fixes time { color: var(--muted); font-size: 12.5px; padding-top: 2px; }
 .ws-fixes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
 .ws-fixes li { color: color-mix(in srgb, var(--ink) 72%, var(--muted)); font-size: 13.5px; line-height: 1.45; }
@@ -619,7 +623,7 @@ html.ws-site .ws-pbtn { background: color-mix(in srgb, var(--hl-bronze) 16%, var
 html.ws-site :is(.pchip[aria-pressed="true"], .gp-sex button[aria-pressed="true"]) { border-color: var(--hl-bronze) !important; box-shadow: inset 0 0 0 1px var(--hl-bronze) !important; background: color-mix(in srgb, var(--hl-bronze) 14%, var(--panel)) !important; color: var(--ink) !important; }
 html.ws-site :is(.linkish, .sorth[data-dir], .gp-who .lvl, .tg.leg) { color: var(--ink) !important; }
 html.ws-site .tg.leg { background: none !important; }
-html.ws-site .meter .tr i { background: color-mix(in srgb, var(--hl-bronze) 85%, var(--ink)); }
+html.ws-site :is(.meter, .pop) .tr i { background: color-mix(in srgb, var(--hl-bronze) 85%, var(--ink)); }
 /* loading your files is the same action as the side panel's button: bronze, so the page's own mark stays the one gold thing */
 html.ws-site label.btn.primary[for] { background: color-mix(in srgb, var(--hl-bronze) 16%, var(--raised)) !important; color: var(--ink) !important; border-color: var(--hl-bronze) !important; }
 html.ws-site .wf-start li:first-child::before { background: color-mix(in srgb, var(--hl-bronze) 22%, var(--raised)); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hl-bronze); }

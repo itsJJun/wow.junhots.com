@@ -682,7 +682,7 @@ print(json.dumps([
     await pg.click('#who [data-v="60"]');
     await pg.selectOption('#bisClass', 'ROGUE'); await pg.fill('#bisLvl', '60'); const rog = await pg.evaluate(() => [document.getElementById('bisWho').textContent.replace(/\s/g, ' '), document.getElementById('bisOut').innerText.replace(/\s+/g, ' ')]);
     // Horde: 48 cells of 100 (no paladins), rogues of 60 are one of them, half wear Crusader: 1 of 100; at 60 one class of eight: 6 of 100
-    a.cru === '1 of 100' && a.sta === '20 of 100' && b.cru === '6 of 100' && b.sta === '20 of 100' && a.none[0] === '0 of 100' && /None of the 2,700 players/.test(a.none[1]) && /2,700 players in guilds, last 14 days/.test(a.src) && !a.borrowed && /100 Rogues at level 60$/.test(rog[0]) && /Crusader \(50\)|Crusader<?.*Worn by 50/.test(rog[1])
+    a.cru === '1 of 100' && a.sta === '20 of 100' && b.cru === '6 of 100' && b.sta === '20 of 100' && a.none[0] === '0 of 100' && /None of the 2,700 players/.test(a.none[1]) && /2,700 players in guilds, last 14 days/.test(a.src) && !a.borrowed && /100 Rogues at level 60 wear it$/.test(rog[0]) && /Crusader (skill \d+,? ?(hard to get)? ?50|\(50) of 100/.test(rog[1])
       ? ok('worn', '/enchants/', 'worn by 1 of 100, at level 60 by 6 of 100, by 50 of 100 rogues of 60; what nobody wears says so') : fail('worn', '/enchants/', JSON.stringify([a, b, rog]).slice(0, 1500));
     await pg.goto(BASE + 'tailoring-finder/?p=leatherworking', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.rec').length > 20), 15000);
     await pg.locator('input[type=search]').first().fill('Rugged Armor Kit'); const row = () => pg.evaluate(() => { const r = [...document.querySelectorAll('#rows tr.rec')].find(r => r.innerText.split('\n').some(l => l.trim() === 'Rugged Armor Kit')); if (r) r.click(); return !!r; }); await until(pg, row, 8000); let kit = ''; await until(pg, async () => !!(kit = await pg.evaluate(() => ((document.querySelector('.mvbox') || {}).innerText || '').split('\n').find(l => /players wear it/.test(l)) || '')), 8000);
@@ -5847,7 +5847,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const txt = `(e => e ? e.innerText.replace(/\\s+/g, ' ').trim() : '')`;
     {
       const p = 'tailoring-finder/', pg = await open(p);
-      await until(pg, () => pg.evaluate(id => !document.querySelector('.ws-wait') && !!(JSON.parse(localStorage.getItem('ws.site') || 'null') || {}).scan && !!document.querySelector('#rows tr[data-id="' + id + '"]') && !!document.querySelector('#rows tr.grp'), GOOD), 40000); await pg.waitForTimeout(600);
+      await until(pg, () => pg.evaluate(id => { const B = document.getElementById('moreRows'); let k = 0; while (B && !B.hidden && k++ < 60) B.click(); return !document.querySelector('.ws-wait') && !!(JSON.parse(localStorage.getItem('ws.site') || 'null') || {}).scan && !!document.querySelector('#rows tr[data-id="' + id + '"]') && !!document.querySelector('#rows tr.grp'); }, GOOD), 40000); await pg.waitForTimeout(600);
       const r = await pg.evaluate(([UN, zero, STUCK, GOOD, f]) => {
         const T = eval(f), R = [...document.querySelectorAll('#rows > tr')], at = id => R.findIndex(e => e.dataset.id === String(id)), g = R.findIndex(e => e.classList.contains('grp') && /May not sell/.test(e.innerText));
         const cell = id => T(document.querySelector('#rows tr[data-id="' + id + '"]')); (document.querySelector('#rows tr[data-id="' + UN + '"]') || document.body).click();
@@ -6043,7 +6043,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     const hr = ids.map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => (day - b) + ':' + P1 + ':' + P1 + ':50:::12.5' + (b ? '' : ':' + P1 + ':' + P1 + ':432:' + P1)).join(';')), bh = '#' + now + ',113,' + hr.length + '\n' + hr.join('\n') + '\n';
     const ALLP = ['tailoring-finder/', 'gear-upgrades/', 'profession-leveling/', 'mat-timing/', 'enchants/', 'vendor-flips/', 'farm-finder/', 'sell-spare-mats/', 'auction-house/', 'item/2589', 'recipe/2385', 'recipe/', 'gathering-map/', 'item/'];
     // what must stand on these pages without a price, and what may not
-    const PART = { 'tailoring-finder/': ['#rows tr.rec', 100, '#picks .pick, #rows .mg, #rows .mv'], 'gear-upgrades/': ['#topSec .upc, #doll [data-slot], #doll .slot, #doll button', 10, '#msSec, #favSec'], 'profession-leveling/': ['.pchip', 6, '#steps, #shopSec, #ribbon, .pchip .coin'], 'enchants/': ['#rows tr:not(.grp)', 60, '.mt .coin'], 'farm-finder/': ['#rows tr.mob', 30, '.nope'], 'item/': ['#hqList tbody tr', 60, '#hqList .coin'] };
+    const PART = { 'tailoring-finder/': ['#rows tr.rec', 30, '#picks .pick, #rows .mg, #rows .mv'], 'gear-upgrades/': ['#topSec .upc, #doll [data-slot], #doll .slot, #doll button', 10, '#msSec, #favSec'], 'profession-leveling/': ['.pchip', 6, '#steps, #shopSec, #ribbon, .pchip .coin'], 'enchants/': ['#rows tr:not(.grp)', 60, '.mt .coin'], 'farm-finder/': ['#rows tr.mob', 30, '.nope'], 'item/': ['#hqList tbody tr', 60, '#hqList .coin'] };
     const parts = (p, pg) => PART[p] ? pg.evaluate(([all, n, not]) => { const on = q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).length, a = on(all), b = on(not), sk = on('.ws-sk i, .ws-sk-g i');
       return (a < n ? ['only ' + a + ' rows without prices'] : []).concat(b ? [b + ' things that need prices'] : [], sk ? [sk + ' soft shapes'] : []); }, PART[p]) : [];
     const firsts = (p, pg) => PART[p] ? pg.evaluate(q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).slice(0, 12).map(e => e.innerText.slice(0, 40)).join('|'), PART[p][0]) : '';
@@ -6609,6 +6609,72 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     await ctx.close();
   } }));
   if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone and an 820 px tablet with 40 px taps');
+
+  // ---- sweep26: the designer's look round of 26 Dec: Home's numbers are the pages' own, long lists start short, one row for each best enchant,
+  //      whole words instead of Mats, Req and mobs, sources behind one word, no text under 11 px, square map marks ----
+  console.log('sweep26: the look round of 26 December');
+  {
+    const pg = await newPage(), J = async p => (await (await fetch(BASE + p)).json()), at = async (p, w) => { await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + p, { waitUntil: 'load' }); };
+    await at('', 1440);
+    const D = { quest: Object.keys((await J('quest/data/index.json')).q).length,    /* (its page counts what is on the auction house now too, so a round number) */ item: Object.values((await J('item/data/index.json')).i).filter(v => v[8] & 383).length, rares: Object.keys((await J('rares/data/rares.json')).r).length, recipe: Object.keys((await J('recipe/data/index.json')).r).length };
+    const h = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ws-tc')].map(a => [a.getAttribute('href').replace(/\//g, ''), a.innerText.replace(/\s+/g, ' ')])));
+    const off = Object.entries(D).filter(([k, n]) => !(h[k] || '').includes(' ' + (k === 'item' ? Math.round(n / 1000) * 1000 : n).toLocaleString('en-US') + ' ')).map(([k, n]) => k + ' ' + n + ': ' + h[k]);
+    !off.length && /Counted every day/.test(h.census) && /What players wear/.test(h.enchants) ? ok('sweep26', '/', 'the numbers on the tiles are the pages\' own') : fail('sweep26', '/', JSON.stringify([off, h.census, h.enchants]));
+    for (const w of [390, 1440]) {
+      await at('tailoring-finder/', w); await settled(pg); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.rec').length >= 30), 15000);
+      const c = await pg.evaluate(async () => { const n = () => document.querySelectorAll('#rows tr.rec').length, B = document.getElementById('moreRows'), q = document.getElementById('q'), type = v => { q.value = v; q.dispatchEvent(new Event('input', { bubbles: true })); }, r = { a: n(), t: B.textContent, h: document.documentElement.scrollHeight, m: document.querySelectorAll('#matTbl tbody tr').length };
+        const names = () => [...document.querySelectorAll('#rows .rname [data-item]')].map(e => e.textContent), last = () => { let k = 0; while (!B.hidden && k++ < 60) B.click(); return names(); };
+        B.click(); r.b = n(); document.querySelector('#rows [data-star]').click(); r.star = n(); document.querySelector('#rows [data-star]').click(); const L = last(); r.all = L.length; r.twice = L.length - new Set([...document.querySelectorAll('#rows tr.rec')].map(e => e.dataset.id)).size;
+        type(L[L.length - 1]); r.hit = names().includes(L[L.length - 1]); r.hid = B.hidden || n() === 30; type(''); r.back = n(); return r; });
+      c.a === 30 && c.b === 60 && c.star === 60 && c.all > 60 && !c.twice && c.hit && c.hid && c.back === 30 && c.m <= 30 && /^Show 30 more$/.test(c.t) && c.h < (w < 500 ? 20000 : 9000) ? ok('sweep26', '/tailoring-finder/ @' + w, '30 of ' + c.all + ' recipes first, a search looks through all') : fail('sweep26', '/tailoring-finder/ @' + w, JSON.stringify(c));
+      await at('updates/', w); const u = await pg.evaluate(() => { const v = s => [...document.querySelectorAll(s)].filter(e => e.offsetHeight).length, o = { n: v('.ws-ut-new > .ws-up'), m: v('.ws-ut-new > .ws-umon'), h: document.documentElement.scrollHeight, all: document.querySelectorAll('.ws-ut-new .ws-up').length }; document.getElementById('ws-ut-fix').click(); o.f = v('.ws-ut-fix > section'); o.fm = v('.ws-ut-fix > .ws-umon'); o.fh = document.documentElement.scrollHeight;
+        o.cnt = [...document.querySelectorAll('.ws-umon')].every(d => +d.querySelector('summary span').textContent === d.querySelectorAll('.ws-up, li').length); return o; });
+      u.n === 10 && u.m >= 1 && u.all > 60 && u.f >= 1 && u.fm >= 1 && u.cnt && u.h < 5000 && u.fh < 8000 ? ok('sweep26', '/updates/ @' + w, 'the newest 10, ' + u.m + ' months folded') : fail('sweep26', '/updates/ @' + w, JSON.stringify(u));
+      await at('enchants/', w); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#bisOut li').length > 3 && !!WORN), 15000);
+      const e = await pg.evaluate(() => { const bad = []; let n = 0; for (const c of D.classes) for (const s of c.specs) for (const L of [20, 40, 60]) { $('#bisClass').value = c.key; $('#bisClass').onchange(); $('#bisSpec').value = s.id; $('#bisLvl').value = L; renderBis();
+          const B = document.getElementById('bisOut'), k = B.children.length, cols = getComputedStyle(B).gridTemplateColumns.split(' ').length; if (cols > 2 && k % cols === 1) bad.push(c.key + s.id + L + ' one card alone, ' + k + ' in ' + cols); if (k === 8 && innerWidth > 1300 && cols !== 4) bad.push('8 cards in ' + cols);
+          for (const l of B.querySelectorAll('li')) { n++; const i = l.querySelector('i').getBoundingClientRect(), d = l.parentNode.getBoundingClientRect(); if (!/skill\s\d+/.test(l.textContent) || !/ of 100$/.test(l.textContent) || Math.abs(i.right - d.right) > 1) bad.push(c.key + s.id + L + ' ' + l.textContent); }
+          if (/Worn by/.test(B.textContent)) bad.push('Worn by'); }
+        const p = document.querySelector('#pop .tr i'), g = document.querySelector('.meter .tr i'); return { n, bad: bad.slice(0, 5), mats: /\bMats\b/.test(document.querySelector('main, .wrap, body').innerText.replace(/Mat timing/g, '').replace(/Sell spare mats/gi, '')), bar: [p, g].map(x => x && getComputedStyle(x).backgroundColor).join(' and ') }; });
+      e.n > 200 && !e.bad.length && !e.mats && (([a, b]) => a === b)(e.bar.split(' and ')) ? ok('sweep26', '/enchants/ @' + w, e.n + ' picks, a row each, the count at the right edge') : fail('sweep26', '/enchants/ @' + w, JSON.stringify(e));
+      const small = []; for (const p of ['profession-leveling/', 'census/']) { await at(p, w); if (p[0] === 'p') await settled(pg); else await until(pg, () => pg.evaluate(() => !!document.querySelector('.wh-grid td')), 15000);
+        small.push(...await pg.evaluate(() => { const o = new Set(), t = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (t.nextNode()) { const e = t.currentNode.parentElement; if (!t.currentNode.data.trim() || !e.offsetParent || e.closest('svg, script, style')) continue; const f = parseFloat(getComputedStyle(e).fontSize); if (f > 0 && f < 11) o.add(location.pathname + ' ' + (e.className || e.tagName) + ' ' + f); } return [...o]; })); }
+      small.length ? fail('sweep26', 'text @' + w, small.slice(0, 8).join('; ')) : ok('sweep26', 'text @' + w, 'nothing under 11 px on Profession leveling and Who plays');
+    }
+    await at('warlock-guide/', 1440); const g = await pg.evaluate(() => ({ mob: (document.body.textContent.match(/\bmobs?\b/g) || []).length, d: document.querySelector('footer details summary').textContent, open: document.querySelector('footer details').open, txt: [...document.querySelectorAll('footer > :not(details)')].length }));
+    !g.mob && g.d === 'Sources' && !g.open && !g.txt ? ok('sweep26', '/warlock-guide/', 'monsters, and the sources behind one word') : fail('sweep26', '/warlock-guide/', JSON.stringify(g));
+    await at('gear-upgrades/', 1440); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ring-empty')), 15000); const no = await pg.evaluate(() => (document.body.innerText.match(/No gear loaded/g) || []).length);
+    no === 1 ? ok('sweep26', '/gear-upgrades/', '"No gear loaded" once') : fail('sweep26', '/gear-upgrades/', '"No gear loaded" ' + no + ' times');
+    await at('rares/', 1440); await until(pg, () => pg.evaluate(() => !!document.querySelector('.rr-cl rect')), 15000); const rr = await pg.evaluate(() => { const r = document.querySelector('.rr-cl rect'); return [+r.getAttribute('rx'), +r.getAttribute('height')]; });
+    rr[0] < rr[1] * .2 ? ok('sweep26', '/rares/', 'square marks for rares close together') : fail('sweep26', '/rares/', rr.join(' of '));
+    await pg.context().close();
+  }
+
+  // ---- mostwear: Best gear by level, "Most wear" (Jun, 26 Dec): only at level 60, the last column; every number is of the players the head names, never an item the
+  //      chosen side can't have, the pick itself is "the same"; nothing cut, nothing sideways; a line under the item on a phone; an empty answer keeps the page's own count ----
+  console.log('mostwear: what others at level 60 wear beside the best gear');
+  {
+    const own = await (await fetch(BASE + 'item/data/wear.json')).json(), seen = [];
+    const go = async (q, w, body) => { const pg = await newPage(); await pg.setViewportSize({ width: w, height: 900 }); await pg.route('**/api/worn/wear', r => r.fulfill({ status: 200, contentType: 'application/json', body: body || '' }));
+      await pg.goto(BASE + 'item/?v=best&' + q, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hd-bt tbody tr').length > 10 && !document.querySelector('.hq-loading') && (!/lv=60/.test(location.search) || !!document.querySelector('.mw-n'))), 20000); return pg; };
+    const read = pg => pg.evaluate(() => ({ n: (document.querySelector('.mw-n') || {}).textContent, head: (document.querySelector('th.mw') || {}).textContent, over: document.documentElement.scrollWidth - innerWidth,
+      rows: [...document.querySelectorAll('.hd-bt tbody tr')].map(r => { const c = r.querySelector('td.mw'), a = c && c.querySelector('a'), id = e => e ? +e.getAttribute('href').match(/item\/(\d+)/)[1] : 0; return { slot: r.querySelector('.sl').textContent, mine: id(r.querySelector('td.nm .hd-la')), id: id(a), no: c && c.classList.contains('mw-no') ? c.textContent : '', same: !!(c && c.querySelector('.mw-s')), k: c && c.querySelector('b') ? +c.querySelector('b').textContent : 0, line: c && c.querySelector('.mw-p') ? c.querySelector('.mw-p').textContent : '' }; }),
+      cut: [...document.querySelectorAll('.hd-bt .mw a span, .hd-bt .src .hd-ql, .hd-bt .nm .hd-la span')].filter(e => e.offsetWidth && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'hidden' || e.getBoundingClientRect().right > e.closest('td').getBoundingClientRect().right + 1)).map(e => e.textContent) }));
+    { const pg = await go('cl=WARLOCK&sp=affliction&lv=60&fa=H', 1440), bad = []; let n = 0, cells = 0;
+      const S = await pg.evaluate(() => [...document.querySelectorAll('#hqFlt [data-cl]')].map(b => b.dataset.cl));
+      for (const cl of S) { await pg.click('#hqFlt [data-cl="' + cl + '"]'); for (const sp of await pg.evaluate(() => [...document.querySelectorAll('#hqFlt [data-sp]')].map(b => b.dataset.sp))) for (const fa of ['H', 'A']) {
+        await pg.evaluate(([sp, fa]) => { document.querySelector('#hqFlt [data-sp="' + sp + '"]').click(); const f = document.querySelector('#hqFlt [data-fa="' + fa + '"]'); if (f) f.click(); }, [sp, fa]); const r = await read(pg), at = cl + ' ' + sp + ' ' + fa, of = +(/^Most wear: (\d+) /.exec(r.n) || [])[1], T = own.c[cl].find(t => t[1] === of && (t[0] === '' ? !own.c[cl].some(x => x[0] && x[0].split(' ')[0].toLowerCase() === sp) : r.n.includes(t[0]))); n++;
+        if (!T || !/ at level 60, counted [A-Z][a-z]+ \d+$/.test(r.n) || r.head !== 'Most wearof ' + of) { bad.push(at + ' ' + r.n + ' ' + r.head); continue; }
+        if (r.cut.length || r.over > 0) bad.push(at + ' cut: ' + r.cut[0] + ' over ' + r.over);
+        for (const x of r.rows) { cells++; if (x.no) { if (!/^(none: two-handed weapon|all different)$/.test(x.no)) bad.push(at + x.no); continue; } const id = x.same ? x.mine : x.id, e = Object.values(T[2]).flat().find(v => v[0] === id && v[1] + v[2] === x.k); if (!e || !(e[fa === 'H' ? 1 : 2] > 0) || x.k < 3 || !x.same && x.id === x.mine) bad.push(at + ' ' + JSON.stringify(x)); }
+        const R = r.rows.filter(x => /Finger|Trinket/.test(x.slot) && !x.no).map(x => x.same ? x.mine : x.id); if (new Set(R).size !== R.length) bad.push(at + ' the same ring twice'); } }
+      n >= 40 && cells > 600 && !bad.length ? ok('mostwear', '/item/?v=best', n + ' mixes of class, spec and side, ' + cells + ' cells') : fail('mostwear', '/item/?v=best', n + ' ' + cells + ' ' + bad.length + ': ' + bad.slice(0, 4).join(' | '));
+      await pg.context().close(); }
+    { const pg = await go('cl=WARLOCK&sp=affliction&lv=55&fa=H', 1440), r = await read(pg); r.rows.length > 10 && !r.n && !r.head ? ok('mostwear', '/item/?v=best level 55', 'no column below 60') : fail('mostwear', '/item/?v=best level 55', String(r.n)); await pg.context().close(); }
+    { const c = JSON.parse(JSON.stringify(own)); c.at = '2026-12-31'; for (const t of c.c.WARLOCK) t[1] = 77; const pg = await go('cl=WARLOCK&sp=affliction&lv=60&fa=H', 390, JSON.stringify(c)), r = await read(pg), v = r.rows.filter(x => !x.no);
+      const h = await pg.evaluate(() => [...document.querySelectorAll('.mw-c')].filter(e => e.offsetHeight).map(e => Math.round(e.getBoundingClientRect().height)));
+      /^Most wear: 77 Affliction Warlocks at level 60, counted Dec 31$/.test(r.n) && r.over <= 0 && !r.cut.length && v.length > 8 && v.every(x => x.line === x.k + ' of 77 wear' + (x.same ? ' it too' : '')) && h.length === v.length && Math.max(...h) - Math.min(...h) <= 1 ? ok('mostwear', '/item/?v=best (phone)', 'the site\'s newest count, a line under each item, ' + h[0] + ' px') : fail('mostwear', '/item/?v=best (phone)', JSON.stringify([r.n, r.over, r.cut, h, v.slice(0, 2)])); await pg.context().close(); }
+  }
 
   // ---- tmost: Talent planner, "What other Warlocks play" (26 Dec): every build a button opens spends exactly its points and is then "exactly this build"
   //      or "what most take", never with arrows; arrows only with all points spent; the shares make 100; an empty or broken answer keeps the page's own count ----
