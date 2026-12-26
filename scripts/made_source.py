@@ -22,6 +22,18 @@ SKILL = {'182': 'Herbalism', '356': 'Fishing', '393': 'Skinning', '237': 'mage'}
 SEALED = {262888: 10, 262889: 20, 262890: 35}
 
 
+def together(read, out):
+    """what you right-click with others in your bags, and they become another: out['+id'] = every way, main() takes the first this site has everything of"""
+    eff = {r['ID']: r['SpellID'] for r in read('ItemEffect') if r['TriggerType'] == '0'}; by = {}
+    for r in read('ItemXItemEffect'):
+        if r['ItemEffectID'] in eff: by.setdefault(eff[r['ItemEffectID']], []).append(int(r['ItemID']))
+    rg = {r['SpellID']: [[int(r['Reagent_%d' % k]), int(r['ReagentCount_%d' % k])] for k in range(8) if r['Reagent_%d' % k] != '0'] for r in read('SpellReagents') if r['SpellID'] in by}
+    for r in read('SpellEffect'):
+        if r['Effect'] == '24' and r['SpellID'] in by and r['EffectItemType'] not in out:
+            need = dict(rg.get(r['SpellID'], [])); start = sorted(by[r['SpellID']]); start = [i for i in start if i in need][:1] or start   # (two things can carry the spell: Jang'thraze and an old copy of it)
+            for i in start: out.setdefault('+' + r['EffectItemType'], []).append([[i, need.get(i, 1)], *([k, n] for k, n in need.items() if k != i)])
+
+
 def table(src):
     read = lambda n: csv.DictReader(open(os.path.join(src, n + '.csv'), encoding='utf-8'))
     skill = {r['Spell']: r['SkillLine'] for r in read('SkillLineAbility') if r['SkillLine'] in SKILL}
@@ -33,15 +45,7 @@ def table(src):
         if r['Effect'] != '24' or s not in skill: continue
         if skill[s] == '237' and name[s] in ('Conjure Food', 'Conjure Water'): out[r['EffectItemType']] = ['mage', name[s], lv[s]]
         elif skill[s] != '237' and rg.get(s): out[r['EffectItemType']] = [SKILL[skill[s]], name[s], rg[s]]
-    # things you right-click with others in your bags, and they become another
-    eff = {r['ID']: r['SpellID'] for r in read('ItemEffect') if r['TriggerType'] == '0'}; by = {}
-    for r in read('ItemXItemEffect'):
-        if r['ItemEffectID'] in eff: by.setdefault(eff[r['ItemEffectID']], []).append(int(r['ItemID']))
-    rg = {r['SpellID']: [[int(r['Reagent_%d' % k]), int(r['ReagentCount_%d' % k])] for k in range(8) if r['Reagent_%d' % k] != '0'] for r in read('SpellReagents') if r['SpellID'] in by}
-    for r in read('SpellEffect'):
-        if r['Effect'] == '24' and r['SpellID'] in by and r['EffectItemType'] not in out:
-            need = dict(rg.get(r['SpellID'], [])); first = next((i for i in sorted(by[r['SpellID']]) if i in need), min(by[r['SpellID']]))
-            out.setdefault('+' + r['EffectItemType'], []).append([[first, need.pop(first, 1)], *([i, n] for i, n in need.items())])
+    together(read, out)
     # what a new character starts with
     race = {int(r['PlayableRaceBit']): r['Name_lang'] for r in read('ChrRaces') if r['PlayableRaceBit'] != '-1'}; cls = {r['ID']: r['Name_lang'] for r in read('ChrClasses')}
     lo = {r['ID']: (cls[r['ChrClassID']], *(race[b] for b in range(64) if (int(r['Racemask_0']) & 0xffffffff | int(r['Racemask_1']) << 32) >> b & 1)) for r in read('CharacterLoadout') if r['Purpose'] == '9'}

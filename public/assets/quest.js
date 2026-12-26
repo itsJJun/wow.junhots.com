@@ -991,7 +991,7 @@
         var tq = F.q.trim().toLowerCase(), go = function (q) { return function () { F = { q: q, fac: q ? '' : null, lo: 0, hi: 0, k: 0, z: '', c: q ? '' : null, hide: false, s: 'lv', d: 1, v: F.v }; shown = 100; controls(); draw(); var f1 = document.querySelector('#hqFlt .hq-find input'); if (f1 && !matchMedia('(pointer: coarse)').matches) f1.focus(); }; };
         wsNone(box.lastChild, { q: F.q, n: tq ? INDEX.filter(function (x) { return x.l.indexOf(tq) >= 0; }).length : 0, one: 'quest', many: 'quests', show: go(F.q), all: go('') }); return;
       }
-      box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Req', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
+      box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Needs', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
         lines.slice(0, shown).map(function (o) {
           var x = o.x; return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x, o.m) + '</td>' +
             '<td class="zn">' + (x.f ? '<i class="hq-fd ' + x.f + '" title="' + FAC[x.f] + ' only"></i>' : '<i class="hq-fd"></i>') + (x.w ? esc(x.w) : '<i class="hq-noz" title="We don\'t know where this one starts">—</i>') + '</td>' + lvCell(x) + '</td><td class="num rq">' + x.rl + '</td><td class="num xp">' + (x.xp ? nf(x.xp) : '') + '</td></tr>';
