@@ -21,7 +21,6 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 with open(os.path.join(REPO, 'site.json'), encoding='utf-8') as _f:   # the site's address, set in one place
     SITE = json.load(_f)['url'].rstrip('/')
 SITE_NAME = 'jjWoW'
-HOTS = 'https://junhots.com'
 SOCIAL = [('Twitch', 'https://www.twitch.tv/junhots_'), ('YouTube', 'https://www.youtube.com/@junhots'), ('Twitter', 'https://x.com/junhots_')]
 # Cloudflare Web Analytics site token (public, not a secret). Empty = no analytics script.
 CF_BEACON = os.environ.get('CF_BEACON', '')
@@ -126,6 +125,11 @@ DESC = {
 }
 
 
+# the thin line that links Jun's sites, the same on every one of them (27 Dec): the look is the itsjjun.com project's, not ours.
+# scripts/top_bar.py puts these pieces into every page that stands in public/
+from top_bar import BAR_HEAD, JJBAR, SISTERS
+
+
 def head_tags(title, desc, path, og=None):
     global BUILTIN_SCAN
     if BUILTIN_SCAN is None:
@@ -150,6 +154,7 @@ def head_tags(title, desc, path, og=None):
         '<meta name="theme-color" content="#141413">',
         '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
         '<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>',
+        BAR_HEAD,
         '<link rel="stylesheet" href="/assets/site.css">',
         '<script src="/assets/site.js" defer></script>',
         '<script src="/assets/npc.js" defer></script>',
@@ -227,8 +232,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
             '<div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div>'
             '<button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: '
             'auction prices, gear and recipes, bags and bank, quests done, flights">%s<span>Load game files</span></button>' % FILES_ICON +
-            '<div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div>'
-            '<div class="ws-srow"><a href="%s" title="Jun\'s Heroes of the Storm site">HotS site ↗</a>' % HOTS +
+            '<div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button>'
             '<button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>\n')
     # ---- phone top bar: the groups, then every page of the group you are in
     group = next(((c['id'], c['label'], group_pages(c)) for c in CATS if any(here(p[0]) for p in group_pages(c))), None)
@@ -248,16 +252,15 @@ def header(active_cat=None, active_tool=None, active_top=None):
             '<button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files">%s'
             '<span class="ws-dots"></span></button>' % FILES_ICON +
             '<button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button>'
-            '<a class="ws-btn" href="%s" title="Jun\'s Heroes of the Storm site">HotS</a>' % HOTS +
             '</div></div>%s</div>\n' % sub)
-    return side + head + '<div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>\n'
+    return JJBAR + side + head + '<div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>\n'
 
 
 def footer():
     social = ''.join('<a href="%s" rel="me noopener" target="_blank">%s</a>' % (u, n) for n, u in SOCIAL)
     return ('\n<div class="ws-foot" role="contentinfo"><div>'
             '<span>jjWoW is made by junhots for the WoW Forever realm.</span>'
-            '<a href="/updates/">Updates</a><a href="/about/">Data sources</a><button type="button" data-ws-feedback>Report a problem</button><a href="%s">Heroes of the Storm site</a>' % HOTS +
+            '<a href="/updates/">Updates</a><a href="/about/">Data sources</a><button type="button" data-ws-feedback>Report a problem</button>' + SISTERS +
             '<span class="ws-social">%s</span>' % social +
             '<span class="ws-legal">Fan-made and free. Not affiliated with or endorsed by Blizzard Entertainment. '
             'World of Warcraft and its game icons are trademarks and property of Blizzard Entertainment, Inc. '
@@ -386,7 +389,7 @@ BUILT_HEAD = re.compile(r'^(?:<style>@view-transition \{ navigation: auto; \}</s
                         r'|<meta property="og:[a-z:_]+" content="[^"]*">(?:<meta property="og:image:height" content="\d+">)?'
                         r'|<meta name="twitter:card" content="[^"]*">|<meta name="theme-color" content="[^"]*">'
                         r'|<link rel="icon" href="/favicon\.svg" type="image/svg\+xml">|<link rel="preload" href="/assets/fonts/inter\.woff2"[^>]*>'
-                        r'|<link rel="stylesheet" href="/assets/site\.css">|<script src="/assets/(?:site|npc)\.js" defer></script>'
+                        r'|<link rel="stylesheet" href="/assets/(?:site|jj-bar)\.css">|<script src="/assets/(?:site|npc|jj-bar)\.js" defer></script>'
                         r'|<script type="speculationrules">.*</script>|<script defer src="https://static\.cloudflareinsights\.com/beacon\.min\.js".*</script>)\n',
                         re.M)
 
