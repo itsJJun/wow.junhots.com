@@ -6,10 +6,13 @@
 
 The look belongs to the itsjjun.com project and is the same on all of Jun's sites: public/assets/jj-bar.* are its files, unchanged.
 A new site or name comes as a new jj-bar.html: put it in scripts/data/ (only WoW is marked as current) and run this.
-The page builder (build_site.py header(), head_tags(), footer()) writes the same pieces."""
+The page builder (build_site.py header(), head_tags(), footer()) writes the same pieces, taken from here: this file must run
+where the project's shared folder isn't (GitHub), so it never loads build_site.py."""
 import glob, os, re, sys
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
-from build_site import BAR_HEAD, JJBAR, PUB, SISTERS
+HERE = os.path.dirname(os.path.abspath(__file__)); PUB = os.path.join(os.path.dirname(HERE), 'public')
+JJBAR = open(os.path.join(HERE, 'data/jj-bar.html'), encoding='utf-8').read()
+BAR_HEAD = '<link rel="stylesheet" href="/assets/jj-bar.css">\n<script src="/assets/jj-bar.js" defer></script>'
+SISTERS = '<span class="ws-sites"><a href="https://poe2.junhots.com">jjPoE2</a><a href="https://junhots.com">JunHotS</a><a href="https://itsjjun.com">itsjjun.com</a></span>'
 CSS = '<link rel="stylesheet" href="/assets/site.css">'
 
 

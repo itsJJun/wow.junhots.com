@@ -21,7 +21,6 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 with open(os.path.join(REPO, 'site.json'), encoding='utf-8') as _f:   # the site's address, set in one place
     SITE = json.load(_f)['url'].rstrip('/')
 SITE_NAME = 'jjWoW'
-HOTS = 'https://junhots.com'
 SOCIAL = [('Twitch', 'https://www.twitch.tv/junhots_'), ('YouTube', 'https://www.youtube.com/@junhots'), ('Twitter', 'https://x.com/junhots_')]
 # Cloudflare Web Analytics site token (public, not a secret). Empty = no analytics script.
 CF_BEACON = os.environ.get('CF_BEACON', '')
@@ -128,9 +127,7 @@ DESC = {
 
 # the thin line that links Jun's sites, the same on every one of them (27 Dec): the look is the itsjjun.com project's, not ours.
 # scripts/top_bar.py puts these pieces into every page that stands in public/
-JJBAR = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data/jj-bar.html'), encoding='utf-8').read()
-BAR_HEAD = '<link rel="stylesheet" href="/assets/jj-bar.css">\n<script src="/assets/jj-bar.js" defer></script>'
-SISTERS = '<span class="ws-sites"><a href="https://poe2.junhots.com">jjPoE2</a><a href="%s">JunHotS</a><a href="https://itsjjun.com">itsjjun.com</a></span>' % HOTS
+from top_bar import BAR_HEAD, JJBAR, SISTERS
 
 
 def head_tags(title, desc, path, og=None):
