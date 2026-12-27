@@ -16,7 +16,9 @@ html { scrollbar-gutter: stable; }
 ::view-transition-group(ws-ind), ::view-transition-group(ws-tab) { animation-duration: .28s; animation-timing-function: cubic-bezier(.3, .7, .2, 1); }
 
 /* ---- layout: side panel on computers, top bar on phones ---- */
-:root { --ws-sw: 236px; }
+/* the thin line with Jun's sites on top of every page (jj-bar.css, the same file on all of them): it reaches past the side panel's room, and the
+   panel starts under it and rises as it scrolls away (--jjb-seen) */
+:root { --ws-sw: 236px; --jjb-left: var(--ws-sw); }
 /* jjWoW accent (jj and the "!" disc of the logo). Jun may switch it later: this line, plus ACCENT in build_site.py for the tab icon */
 :root { --jj: #4fa8e2; }
 /* the words "New" (new in WoW Forever) and "Changed", one color each on every page */
@@ -27,7 +29,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-head { display: none; }
 
 /* ---- side panel (the Hub's layout) ---- */
-.ws-side { position: fixed; inset: 0 auto 0 0; z-index: 50; width: var(--ws-sw); box-sizing: border-box; display: flex; flex-direction: column; view-transition-name: ws-side;
+.ws-side { position: fixed; inset: var(--jjb-seen, 0px) auto 0 0; z-index: 50; width: var(--ws-sw); box-sizing: border-box; display: flex; flex-direction: column; view-transition-name: ws-side;
   background: var(--panel); border-right: 1px solid var(--line); font: 14px/1.4 var(--body); color: var(--ink); }
 .ws-sbrand { display: flex; align-items: center; gap: 8px; padding: 14px 10px 10px 16px; }
 .ws-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; min-width: 0; }
@@ -123,7 +125,6 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-sri :is(img, svg) { width: 20px; height: 20px; border-radius: 4px; }
 .ws-snone { padding: 14px 10px; color: #a0947f; font-size: 13.5px; }
 /* narrow phones: Search joins the top bar, so the HotS link (also in the footer) steps aside to keep one row */
-@media (max-width: 440px) { .ws-acts a.ws-btn[href*="junhots.com"] { display: none; } }
 @media (max-width: 640px) { .ws-search { padding: 8px; } .ws-sbox { max-height: 86vh; } .ws-sr b { white-space: normal; line-height: 1.3; } .ws-sr i { max-width: 45%; white-space: normal; text-align: right; line-height: 1.3; } }   /* a phone: whole names, on two lines when they need it (24 Dec) */
 
 /* ---- phone top bar ---- */
@@ -160,7 +161,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-sub img { width: 18px; height: 18px; border-radius: 4px; margin-right: 7px; }
 
 /* ---- game files menu ---- */
-.ws-pop { position: fixed; box-sizing: border-box; width: min(442px, calc(100vw - 24px)); max-height: calc(100dvh - 84px); overflow-y: auto; z-index: 80; background: var(--panel); border: 1px solid var(--line2);
+.ws-pop { position: fixed; box-sizing: border-box; width: min(442px, calc(100vw - 24px)); max-height: calc(100dvh - 84px - var(--jjb-seen, 0px)); overflow-y: auto; z-index: 80; background: var(--panel); border: 1px solid var(--line2);
   border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); padding: 6px; font-size: 13px; }
 .ws-pop[hidden] { display: none; }
 .ws-frow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px; border-radius: 8px; }
@@ -213,8 +214,8 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
    jumped away (CLS 0.24 on most of these pages). Their body reaches the bottom of the first screen, so the footer starts just below it
    (minus its 28px gap, and on phones the 99px header above). Pages written in the HTML keep their footer where it was.
    start: a grid page keeps its rows packed at the top. */
-body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }
-@media (max-width: 899px) { body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
+body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 28px - var(--jjb-height, 0px)); min-height: calc(100svh - 28px - var(--jjb-height, 0px)); align-content: start; }
+@media (max-width: 899px) { body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 127px - var(--jjb-height, 0px)); min-height: calc(100svh - 127px - var(--jjb-height, 0px)); } }
 .ws-sep { visibility: hidden; }   /* site.js: a dot where its line breaks */
 .ws-foot { border-top: 1px solid var(--line); margin-top: 22px; font: 13px/1.5 var(--body); color: var(--muted); }
 .ws-foot > div { box-sizing: border-box; max-width: calc(1240px + 2 * var(--fx)); margin: 0 auto; padding: 18px var(--fx) 26px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; }
@@ -223,10 +224,11 @@ body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh 
 .ws-foot .ws-login { display: none; font-size: 12px; opacity: .85; }
 html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-foot .ws-legal { flex-basis: 100%; font-size: 12px; opacity: .85; }
+.ws-foot .ws-sites { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .ws-foot .ws-social { display: flex; gap: 14px; margin-left: auto; }
-/* one row while it fits, else the site next door starts the second row, with Twitch, YouTube and Twitter at its end (23 Dec: those three alone under the row at 1280 px) */
-@media (min-width: 1200px) and (max-width: 1339px) { .ws-foot > div { column-gap: 15px; } }
-@media (min-width: 1000px) and (max-width: 1274px) { .ws-foot > div::before { content: ""; flex-basis: 100%; order: 1; } .ws-foot a[href="https://junhots.com"], .ws-foot :is(.ws-social, .ws-legal, .ws-login) { order: 2; } }
+/* one row while it fits, else Jun's other sites start the second row, with Twitch, YouTube and Twitter at its end (23 Dec: those three alone under the row at 1280 px; 27 Dec: three sites, not one) */
+@media (min-width: 1340px) and (max-width: 1399px) { .ws-foot > div { column-gap: 15px; } }
+@media (min-width: 940px) and (max-width: 1339px) { .ws-foot > div::before { content: ""; flex-basis: 100%; order: 1; } .ws-foot :is(.ws-sites, .ws-social, .ws-legal, .ws-login) { order: 2; } }
 
 /* ---- home + updates ---- */
 .ws-main { max-width: 1240px; margin: 0 auto; padding: 34px 16px 10px; display: grid; gap: 30px; font: 14px/1.5 var(--body); color: var(--ink); }
@@ -570,8 +572,8 @@ html.ws-site .ws-nopx button:hover { border-color: var(--accent); }
 html.ws-site .ws-nopx button:disabled { color: var(--muted); cursor: default; border-color: var(--line2); }
 @media (pointer: coarse) { html.ws-site .ws-nopx button { min-height: 40px; } }
 @media (max-width: 899px) { html.ws-site .ws-nopx { flex-wrap: nowrap; justify-content: space-between; } html.ws-site .ws-nopx button { flex: none; } }
-html.ws-site body > .ws-wait { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }   /* (the footer waits below the screen too) */
-@media (max-width: 899px) { html.ws-site body > .ws-wait { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
+html.ws-site body > .ws-wait { min-height: calc(100vh - 28px - var(--jjb-height, 0px)); min-height: calc(100svh - 28px - var(--jjb-height, 0px)); align-content: start; }   /* (the footer waits below the screen too) */
+@media (max-width: 899px) { html.ws-site body > .ws-wait { min-height: calc(100vh - 127px - var(--jjb-height, 0px)); min-height: calc(100svh - 127px - var(--jjb-height, 0px)); } }
 html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
 /* Level route: your picks sit on the page, the stop you are on is the one raised block */
 html.ws-site section#you.card { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 12px; }
@@ -706,7 +708,7 @@ html.ws-site .trow .sub .wn { margin-left: 6px; }
 .ws-crest { width: 52px; height: 52px; flex: none; display: inline-grid; place-items: center;
   background: url(/assets/ui/hl-ring-in.png) center / 44px no-repeat, url(/assets/ui/hl-ring.png) center / 52px no-repeat; }
 .ws-crest img { width: 30px; height: 30px; border-radius: 50%; display: block; }
-.ws-headart { position: absolute; z-index: -1; top: 0; left: var(--ws-sw); right: 0; height: 230px; pointer-events: none;
+.ws-headart { position: absolute; z-index: -1; top: var(--jjb-height, 0px); left: var(--ws-sw); right: 0; height: 230px; pointer-events: none;
   background: var(--art) 78% 50% / cover no-repeat; opacity: .26; filter: saturate(.75);
   -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 62%, #000 86%, transparent);
   -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 62%, #000 86%, transparent); mask-composite: intersect; }

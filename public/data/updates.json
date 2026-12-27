@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-27",
+    "kind": "new",
+    "title": "All of Jun's sites one click away",
+    "text": "A thin line at the top of every page links PoE2, WoW and HotS, and shows when Jun is live on Twitch. It took the place of the link to the HotS site in the menu.",
+    "link": "/",
+    "linkText": "See it on Home"
+  },
+  {
     "date": "2026-12-26",
     "kind": "new",
     "title": "Level route: shorter routes for every race and class",
