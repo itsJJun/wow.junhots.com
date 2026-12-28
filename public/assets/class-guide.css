@@ -251,7 +251,7 @@
 /* a tab's content is not a box of its own: the game's divider sits above it, so cards are never nested */
 .cg-panel { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 22px 0 0;
   background: url(/assets/ui/hl-rule-l.png) left top / 9px 9px no-repeat, url(/assets/ui/hl-rule-r.png) right top / 9px 9px no-repeat, url(/assets/ui/hl-rule-m.png) left 9px top / calc(100% - 18px) 9px no-repeat; }
-.cg-h2 { color: var(--ink); font-size: 20px; font-weight: 400; }
+.cg .cg-h2 { color: var(--ink); font: 400 19px/1.2 var(--head); letter-spacing: .005em; }   /* the site's heading font, as on the Warlock guide (28 Dec) */
 /* one lit thing: card labels are quiet words, not coloured bars and capitals */
 .cg-card { border-top: 1px solid var(--line); }
 .cg-card .k, .cg-mini .when { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); }

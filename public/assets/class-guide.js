@@ -93,12 +93,12 @@
   }
 
   // ---------------------------------------------------------------- stats (our stat weights, in attack power)
-  var SN = { agi: ['Agility', 'spell_holy_blessingofagility'], str: ['Strength', 'spell_nature_strength'], atkpwr: ['Attack power', 'ability_warrior_battleshout'],
+  var SN = { agi: ['Agility', 'spell_holy_blessingofagility'], str: ['Strength', 'spell_nature_strength'], atkpwr: ['Attack Power', 'ability_warrior_battleshout'],
     critPct: ['Crit chance', 'ability_criticalstrike'], hitPct: ['Hit chance', 'ability_marksmanship'], sta: ['Stamina', 'spell_holy_wordfortitude'],
     int: ['Intellect', 'spell_holy_magicalsentry'], spi: ['Spirit', 'spell_holy_divinespirit'],
-    splpwr: ['Spell power', 'spell_nature_starfall'], spldmg: ['Spell damage', 'spell_fire_flamebolt'], splheal: ['Healing', 'spell_holy_flashheal'],
-    frosplpwr: ['Frost damage', 'spell_frost_frostbolt02'], firsplpwr: ['Fire damage', 'spell_fire_flamebolt'], arcsplpwr: ['Arcane damage', 'spell_nature_starfall'],
-    shasplpwr: ['Shadow damage', 'spell_shadow_shadowbolt'], natsplpwr: ['Nature damage', 'spell_nature_lightning'], holsplpwr: ['Holy damage', 'spell_holy_holybolt'],
+    splpwr: ['Spell Power', 'spell_nature_starfall'], spldmg: ['Spell Damage', 'spell_fire_flamebolt'], splheal: ['Healing', 'spell_holy_flashheal'],
+    frosplpwr: ['Frost Damage', 'spell_frost_frostbolt02'], firsplpwr: ['Fire Damage', 'spell_fire_flamebolt'], arcsplpwr: ['Arcane Damage', 'spell_nature_starfall'],
+    shasplpwr: ['Shadow Damage', 'spell_shadow_shadowbolt'], natsplpwr: ['Nature Damage', 'spell_nature_lightning'], holsplpwr: ['Holy Damage', 'spell_holy_holybolt'],
     manargn: ['Mana per 5 sec', 'spell_shadow_siphonmana'] };
   var CAST = false;   // set on load: a staff caster, whose weapon is worth its stats, not its DPS
   function spellW(w) { return !!(w.splpwr && !w.atkpwr && !w.rgdatkpwr); }   // a caster's weights: a stat is worth so much spell power
@@ -141,18 +141,19 @@
   }
   document.addEventListener('toggle', function (e) { var k = e.target.dataset && e.target.dataset.past; if (k) OPEN[k] = e.target.open; }, true);
   function roadAt(l) { var r = (D.road || {})[FAC] || [], c = -1; r.forEach(function (x, i) { if (x[0] <= l) c = i; }); return [r, c]; }
-  function wline(x) {   // [lv, id, name, icon, q, kind, where, dps, speed, stats, slug, score]
-    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).sort(function (a, b) { return CAST ? /spl/.test(b) - /spl/.test(a) : 0; }).map(function (k) { return (x[9][k] < 0 ? '' : '+') + x[9][k] + (/Pct$/.test(k) ? '%\u00a0' : '\u00a0') + SN[k][0].replace(/ /g, '\u00a0'); });   // a stat never breaks in two on a phone
-    if (CAST) return st.join(', ');
-    return x[7].toFixed(1) + ' DPS, ' + x[8].toFixed(1) + ' speed' + (st.length ? ', ' + st.join(', ') : '');
+  function wline(x, st1) {   // st1: a caster's staff, its stats alone. [lv, id, name, icon, q, kind, where, dps, speed, stats, slug, score]
+    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).sort(function (a, b) { return st1 ? /spl/.test(b) - /spl/.test(a) : 0; }).map(function (k) { return (x[9][k] < 0 ? '' : '+') + x[9][k] + (/Pct$/.test(k) ? '%\u00a0' : '\u00a0') + SN[k][0].replace(/ /g, '\u00a0'); });   // a stat never breaks in two on a phone
+    if (st1) return st.join(', ');
+    return x[7].toFixed(1) + ' DPS' + (D.roadName === 'wand' || D.wands ? '' : ', ' + x[8].toFixed(1) + ' speed') + (st.length ? ', ' + st.join(', ') : '');
   }
+  function from(x) { return esc(x[5]) + ': ' + esc(x[6]) + (x[12] ? '<span data-buy="' + x[1] + '"></span>' : x[12] === 0 ? ', enchanters only' + (x[13] ? '. Others: <a class="it q' + x[13][3] + '" href="/item/' + x[13][0] + '/' + esc(x[13][2]) + '">' + esc(x[13][1]) + '</a>, ' + (x[13][4] > 99 ? 'just' : x[13][4] + '%') + ' as good' : '') : ''); }   // (12: the auction house can have it, site.js wsBuy adds the price; 0: only its maker can wear it, 13: the next best)
   function cardWeapon() {
     var rc = roadAt(L), r = rc[0], c = rc[1];
     if (!r.length) return '';
-    var h = '<div class="cg-card" style="--c:var(--q3)"><span class="k">Best ' + esc(D.roadName) + ' now</span>';
+    var h = '<div class="cg-card" style="--c:var(--q3)"><span class="k">' + (D.roadName === 'wand' ? 'Your wand now' : 'Best ' + esc(D.roadName) + ' now') + '</span>';
     if (c < 0) h += '<div class="cg-big">' + img(D.roadIcon || 'inv_weapon_bow_02', 'l') + '<div><h3>Your starting ' + esc(D.roadName) + '</h3></div></div>';
     else { var x = r[c]; h += '<div class="cg-big">' + img(x[3], 'l') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a></h3><span class="r">From level ' + x[0] + '</span></div></div>' +
-      '<p class="desc"><b style="color:var(--ink)">' + esc(x[5]) + ':</b> ' + esc(x[6]) + '. ' + esc(wline(x)) + '</p>'; }
+      '<p class="desc"><b style="color:var(--ink)">' + esc(x[5]) + ':</b> ' + esc(x[6]) + (x[12] === 0 ? ', enchanters only' : '') + '. ' + esc(wline(x, CAST)) + '</p>'; }
     if (r[c + 1]) h += '<div class="cg-list"><div>' + img(r[c + 1][3], 's') + '<p>Next at ' + r[c + 1][0] + ': <a class="it q' + r[c + 1][4] + '" href="/item/' + r[c + 1][1] + '/' + esc(r[c + 1][10]) + '">' + esc(r[c + 1][2]) + '</a></p></div></div>';
     return h + '</div>';
   }
@@ -301,20 +302,22 @@
 
   // ---------------------------------------------------------------- Gear
   function drawGear() {
-    var rc = roadAt(L), r = rc[0], c = rc[1], w = weightsAt(L), base = (spellW(w) && w.splpwr) || w.rgdatkpwr || w.atkpwr || 1, unit = spellW(w) ? 'spell power' : (w.rgdatkpwr ? 'ranged ' : '') + 'attack power', el = document.getElementById('cg-gear');
-    var rows = earlier('road', r.map(function (x, i) {
+    var W1 = D.roadName === 'wand', w = weightsAt(L), base = (spellW(w) && w.splpwr) || w.rgdatkpwr || w.atkpwr || 1, unit = spellW(w) ? 'spell power' : (w.rgdatkpwr ? 'ranged ' : '') + 'attack power', el = document.getElementById('cg-gear');
+    var list = function (key, r, CAST, now, word) { var c = -1; r.forEach(function (x, i) { if (x[0] <= L) c = i; }); return earlier(key, r.map(function (x, i) {
       return '<div class="cg-r' + (i === c ? ' cur' : i < c ? ' past' : '') + '"><span class="lv">' + x[0] + '</span>' + img(x[3], 'm') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a>' +
-        (i === c ? '<span class="cg-pill lit">Best now</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + esc(x[5]) + ': ' + esc(x[6]) + '</p></div><div class="x">' + (CAST ? esc(wline(x).split(', ')[0]) + '<small>' + esc(wline(x).split(', ').slice(1).join(', ')) : x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', '))) + '</small></div></div>';
-    }), Math.max(c, 0), 'earlier weapon');
+        (i === c ? '<span class="cg-pill lit">' + now + '</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + from(x) + '</p></div><div class="x">' + (CAST ? esc(wline(x, 1).split(', ')[0]) + '<small>' + esc(wline(x, 1).split(', ').slice(1).join(', ')) : x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', '))) + '</small></div></div>';
+    }), Math.max(c, 0), word); }, best = '<a style="white-space:nowrap" href="/item/?v=best&cl=' + D.cls.toLowerCase() + '&sp=' + D.spec.key + '&lv=' + L + '&fa=' + FAC + '">Every slot at level ' + L + ' →</a></p>',
+      WANDS = '<p class="mut" style="font-size:12px">The steps worth getting, from Best gear by level: each is at least 20% better for you than the one before, stats included, and the last is its pick at 60. ', side = FAC === 'H' ? 'Horde' : 'Alliance';
     var pts = ['agi', 'str', 'sta', 'int', 'spi'].concat(spellW(w) ? ['manargn'] : []).filter(function (k) { return w[k] > 0.05; }).sort(function (a, b) { return w[b] - w[a]; });
     var pct = ['hitPct', 'critPct'].filter(function (k) { return w[k]; }).sort(function (a, b) { return w[b] - w[a]; });
     var mx = Math.max.apply(null, pts.map(function (k) { return w[k]; }));
     var stat = function (k, i, per) { var v = w[k] / base; return '<div class="cg-stat"><span class="no">' + (i + 1) + '</span>' + img(SN[k][1], 'm') + '<div><h3>' + SN[k][0] + '</h3><p>' + per + ' = <b style="color:var(--ink)">' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + '</b> ' + unit + '</p></div>' + (per === '1 point' ? '<div class="cg-sbar"><i style="width:' + (w[k] / mx * 100).toFixed(0) + '%"></i></div>' : '<span></span>') + '</div>'; };
-    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img(D.hero.tabs.gear, '') + 'Your ' + esc(D.roadName) + ', level by level</h2><span class="mut">' + (FAC === 'H' ? 'Horde' : 'Alliance') + ' · quests, dungeons and vendors</span></div>' + (window.wsRem ? wsRem(D.cls) : '') +
-      '<div class="cg-rows">' + rows + '</div><p class="mut" style="font-size:12px">Picked with the same scoring as Gear upgrades: a new line only when it is at least 5% better. ' +
-      '<a href="/item/?v=best&cl=' + D.cls.toLowerCase() + '&sp=' + D.spec.key + '&lv=' + L + '&fa=' + FAC + '">Every slot at level ' + L + ' →</a></p>' +
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img(D.hero.tabs.gear, '') + 'Your ' + esc(D.roadName) + ', level by level</h2><span class="mut">' + (W1 ? esc(D.spec.name) + ' · ' : '') + side + (W1 ? '' : ' · quests, dungeons and vendors') + '</span></div>' + (window.wsRem ? wsRem(D.cls) : '') +
+      '<div class="cg-rows">' + list('road', (D.road || {})[FAC] || [], CAST, W1 ? 'Now' : 'Best now', W1 ? 'earlier wand' : 'earlier weapon') + '</div>' + (W1 ? WANDS : '<p class="mut" style="font-size:12px">Picked with the same scoring as Gear upgrades: a new line only when it is at least 5% better. ') + best +
+      (D.wands ? '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_wand_01', '') + 'Your wand, level by level</h2><span class="mut">' + esc(D.spec.name) + ' · ' + side + '</span></div><div class="cg-rows">' + list('wands', D.wands[FAC] || [], false, 'Now', 'earlier wand') + '</div>' + WANDS + best : '') +
       '<div class="cg-ph"><h2 class="cg-h2">' + img(bestStat(L)[1], '') + 'What a stat is worth at ' + L + '</h2><span class="mut">From our own leveling sims</span></div>' +
       '<div class="cg-rows">' + pts.map(function (k, i) { return stat(k, i, '1 point'); }).join('') + pct.map(function (k, i) { return stat(k, pts.length + i, '1%'); }).join('') + '</div>';
+    if (window.wsBuy) wsBuy(el);
   }
 
   // ---------------------------------------------------------------- Dungeons

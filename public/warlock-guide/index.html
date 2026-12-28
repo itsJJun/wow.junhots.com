@@ -270,7 +270,7 @@ nav.tabs button[aria-selected="true"] img { filter: none; }
 .wand .lv { font-family: var(--display); color: var(--gold); font-size: 18px; text-align: center; }
 .wand h3 { font-size: 14px; }
 .wand p { font-size: 11px; color: var(--muted); }
-.wand .why { font-size: 12px; color: var(--ink); text-align: right; }
+.wand .why { font-size: 12px; color: var(--ink); text-align: right; } .wand .why small { display: block; font-size: 11px; color: var(--muted); }
 .wand.cur { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 .wand.past { opacity: .75; }
 .q2 { color: var(--q2); } .q3 { color: var(--q3); } .q4 { color: var(--q4); }
@@ -328,7 +328,7 @@ nav.tabs button[aria-selected="true"] img { filter: none; }
   .dscale > :first-child, .dscale > :last-child { display: none; }
   .dscale { grid-template-columns: 1fr; }
   .wand { grid-template-columns: 30px 34px 1fr; }
-  .wand .why { grid-column: 3; text-align: left; margin-top: -4px; }
+  .wand .why { grid-column: 3; text-align: left; margin-top: -4px; } .wand .why small { display: inline; margin-left: 8px; }
   .spr { grid-template-columns: 120px 1fr 45px; gap: 5px; }
   .nav-label { display: none; }
 }
@@ -1063,10 +1063,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </section>
 
   <section class="panel" data-tab="gear" id="wands" aria-labelledby="h-wands">
-    <div class="panel-head"><h2 id="h-wands" class="h2i"><img data-icon="inv_wand_04" alt="">Wand upgrades (Horde)</h2><span class="muted">Gold = your best wand now · ★ = worth going out of your way for</span></div>
+    <div class="panel-head"><h2 id="h-wands" class="h2i"><img data-icon="inv_wand_04" alt="">Your wand, level by level</h2><span class="muted" id="wandSide">Demonology · Horde</span></div>
     <div data-rem="WARLOCK"></div>
-    <p class="muted" style="font-size:14px">Until your 30s the wand is a big part of your damage, and it costs no mana. After that Drain Life takes over, so look for wands with Spell Power and stats rather than the highest DPS. Any drop that beats what you have is fine: you don't need to follow this list exactly.</p>
+    <p class="muted" style="font-size:14px">Until your 30s the wand is a big part of your damage, and it costs no mana. After that Drain Life takes over, so look for Spell Power and stats rather than the highest DPS.</p>
     <div class="wands" id="wandRows"></div>
+    <p class="muted" style="font-size:13px">The steps worth getting, from Best gear by level: each is at least 20% better for you than the one before, stats included, and the last is its pick at 60. <a id="wandBest" style="white-space:nowrap" href="/item/?v=best&cl=warlock">Every slot at your level →</a></p>
     <div class="box"><h3>Staves for your main hand</h3><p>Most Warlocks use a staff with spell damage. These come up in WoW Campfire's video, in rough level order. The Gear upgrades page scores exact items for you.</p><div class="items" id="staffRows"></div></div>
   </section>
 
@@ -1124,7 +1125,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
   <footer>
     <details class="srcs"><summary>Sources</summary>
-    <p><b>Updated 15 November 2026</b> for Demonology: talent order from WoW Campfire's video "Leveling a WARLOCK in WoW Forever? Watch This First!", compared with apienw's Demo video and its Talents Forever milestone builds (same 20/31/0 end build). Dungeon levels (including 50–60), wand upgrades, stat priority, consumables, campfire buffs, macros and Spell Power coefficients come from Mobalytics' Forever Warlock leveling guide (12 November). Alliance-only wands are left out. Forever-only wands with no public icon use a matching wand icon as a stand-in.</p>
+    <p><b>Updated 15 November 2026</b> for Demonology: talent order from WoW Campfire's video "Leveling a WARLOCK in WoW Forever? Watch This First!", compared with apienw's Demo video and its Talents Forever milestone builds (same 20/31/0 end build). Dungeon levels (including 50–60), stat priority, consumables, campfire buffs, macros and Spell Power coefficients come from Mobalytics' Forever Warlock leveling guide (12 November). The wands are our own Best gear by level's picks.</p>
     <p>Every talent is checked against the Forever talent tree, so each pick is allowed at the level listed. Blizzard hotfixes checked through 10 November (+15% base health for Imp, Voidwalker, Succubus and Incubus, not Felhunter). Spell levels are Forever's own. If something here doesn't match the game, trust the in-game tooltip.</p>
     <p>Sources: <a href="https://www.youtube.com/watch?v=7Q_1uWwGCq4">WoW Campfire: Leveling a Warlock in WoW Forever</a> · apienw's Demonology video and its <a href="https://talentsforever.com/warlock/60/05500020134-0015003231201301351--UYXbZedagC1hTijCBJGKI-12?b=70888h&amp;d=261113">level 60 build</a> · <a href="https://www.wowhead.com/forever/guide/classes/warlock/affliction/dps-leveling-tips">Wowhead Affliction leveling guide</a> · <a href="https://wowtbc.gg/warcraftforever/talent-calculator/warlock/">Forever talent calculator (wowtbc.gg)</a> · <a href="https://www.warcrafttavern.com/forever/guides/warlock-leveling/">Warcraft Tavern</a> · <a href="https://www.warcrafttavern.com/forever/guides/orc-racials/">Orc racials</a> · <a href="https://mobalytics.gg/wow-forever/classes/warlock-leveling-guide">Mobalytics</a> · <a href="https://www.method.gg/wow-forever/wow-forever-warlock-leveling-guide-and-talents">Method</a> · <a href="https://foreverspec.com/classes/warlock/affliction/">ForeverSpec</a> · <a href="https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-november-10-2026">Blizzard Forever hotfixes (6–10 Nov)</a> · <a href="https://allthings.how/wow-forever-hotfixes-patch-notes/">hotfix log</a>. Icons are World of Warcraft game art © Blizzard Entertainment.</p>
     </details>
@@ -1250,22 +1251,15 @@ function renderDungeons() {
   }
   document.getElementById('dgrid').innerHTML = html;
 }
-// Wand upgrades for a Horde Warlock (Mobalytics, Nov 2026). Alliance-only wands left out. q = item quality.
-const WANDS = [
-  [5, 'Lesser Magic Wand', 'inv_staff_02', 2, 'Enchanting or Auction House', '11 DPS. One of the biggest early upgrades.'],
-  [10, 'Branding Rod', 'inv_wand_05', 2, 'Quest: Isha Awak (Horde)', '21 DPS, +2 Intellect, +2 Spell Power'],
-  [13, 'Greater Magic Wand', 'inv_staff_07', 2, 'Enchanting or Auction House', '22 DPS, +2 Spell Power. Cheap and lasts a while.'],
-  [17, 'Cookie\'s Stirring Rod', 'inv_staff_02', 3, 'Cookie in the Deadmines', '22 DPS, +3 Spell Power'],
-  [18, 'Gravestone Scepter', 'inv_wand_04', 3, 'Quest: Blackfathom Villainy (Blackfathom Deeps)', '29 DPS, +3 Spirit, +6 Shadow damage. One of the best early wands.', 1],
-  [27, 'Wand of Mana Concentration', 'inv_wand_06', 3, 'Quest: Arcanic Enigma (City of Dalaran)', '31 DPS, +4 Intellect, 2 mana every 5 sec', 1],
-  [30, 'Necrotic Wand', 'inv_wand_04', 3, 'Azshir the Sleepless (Scarlet Monastery: Graveyard)', '33 DPS. Strong dungeon upgrade.'],
-  [37, 'Twisted Nether Wand', 'inv_wand_09', 2, 'Enchanting', '34 DPS, +6 Spell Power'],
-  [43, 'Dreambough Wand', 'inv_wand_12', 2, 'Enchanting', '39 DPS, +7 Spell Power'],
-  [49, 'Lesser Eternal Wand', 'inv_wand_01', 2, 'Enchanting', '45 DPS, +8 Spell Power'],
-  [55, 'Greater Eternal Wand', 'inv_wand_11', 2, 'Enchanting', '53 DPS, +9 Spell Power'],
-  [56, 'Stormrager', 'inv_wand_05', 3, 'Eastern Plaguelands quest', '62 DPS, +8 Stamina, +5 Intellect'],
-  [60, 'Torch of Light', 'inv_torch_lit', 4, 'Enchanting', '76 DPS, +11 Spirit, +6 Spell Power. A strong level 60 wand.']
-];
+// The wands worth getting, Best gear by level's own picks: scripts/guide_wands.cjs, put here by scripts/class_guides.py --gear.
+// [level, id, name, icon, quality, kind, where, dps, speed, stats, slug, score, 1 = the auction house can have it, 0 = only its maker can wear it, then the next best for others]
+const WANDSET = /*wands*/{"H":[[5,11287,"Lesser Magic Wand","inv_staff_02",2,"Crafted","Enchanting 10",11.3,1.5,{"splpwr":1},"lesser-magic-wand",31,1],[13,11288,"Greater Magic Wand","inv_staff_07",2,"Crafted","Enchanting 70",17.5,1.8,{"splpwr":2},"greater-magic-wand",52,1],[17,5198,"Cookie's Stirring Rod","inv_staff_02",3,"Dungeon","Cookie, The Deadmines",22.3,1.3,{},"cookies-stirring-rod",52],[24,7001,"Gravestone Scepter","inv_wand_04",3,"Quest","Blackfathom Villainy",29,1.5,{"spi":3,"shasplpwr":6},"gravestone-scepter",31],[37,10766,"Plaguerot Sprig","inv_wand_03",3,"Dungeon","Plaguemaw the Rotting, Razorfen Downs",39.4,1.6,{"shares":5,"splpwr":6},"plaguerot-sprig",32],[46,17745,"Noxious Shooter","inv_wand_04",3,"Dungeon","Noxxion, Maraudon: Orange",50,1.6,{"sta":5,"natres":5,"splpwr":5},"noxious-shooter",50],[55,249385,"Brilliant Wand","inv_wand_07",3,"Crafted","Enchanting 275",59.6,1.2,{"int":7,"splpwr":9},"brilliant-wand",35,0,[18301,"Lethtendris's Wand","lethtendriss-wand",3,93]],[60,13396,"Skul's Ghastly Touch","inv_misc_bone_elfskull_01",3,"Dungeon","Skul, Stratholme: Living",59.7,1.8,{"shasplpwr":14,"shares":3},"skuls-ghastly-touch",14]],"A":[[5,11287,"Lesser Magic Wand","inv_staff_02",2,"Crafted","Enchanting 10",11.3,1.5,{"splpwr":1},"lesser-magic-wand",31,1],[13,279896,"Deepblaze","inv_wand_11",3,"Quest","Old Ironforge Incursion",18.5,1.7,{"firres":3},"deepblaze",53],[17,5198,"Cookie's Stirring Rod","inv_staff_02",3,"Dungeon","Cookie, The Deadmines",22.3,1.3,{},"cookies-stirring-rod",52],[24,7001,"Gravestone Scepter","inv_wand_04",3,"Quest","Blackfathom Villainy",29,1.5,{"spi":3,"shasplpwr":6},"gravestone-scepter",31],[37,10766,"Plaguerot Sprig","inv_wand_03",3,"Dungeon","Plaguemaw the Rotting, Razorfen Downs",39.4,1.6,{"shares":5,"splpwr":6},"plaguerot-sprig",32],[46,17745,"Noxious Shooter","inv_wand_04",3,"Dungeon","Noxxion, Maraudon: Orange",50,1.6,{"sta":5,"natres":5,"splpwr":5},"noxious-shooter",50],[55,249385,"Brilliant Wand","inv_wand_07",3,"Crafted","Enchanting 275",59.6,1.2,{"int":7,"splpwr":9},"brilliant-wand",35,0,[18301,"Lethtendris's Wand","lethtendriss-wand",3,93]],[60,13396,"Skul's Ghastly Touch","inv_misc_bone_elfskull_01",3,"Dungeon","Skul, Stratholme: Living",59.7,1.8,{"shasplpwr":14,"shares":3},"skuls-ghastly-touch",14]]}/*end*/;
+const WSIDE = () => window.wsMySide ? wsMySide() : 'H';
+let WANDS = WANDSET.H || [];
+const WST = { splpwr: 'Spell Power', spldmg: 'Spell Damage', splheal: 'Healing', shasplpwr: 'Shadow Damage', firsplpwr: 'Fire Damage', frosplpwr: 'Frost Damage', int: 'Intellect', sta: 'Stamina', spi: 'Spirit', manargn: 'Mana per 5 sec', natres: 'Nature Resistance', shares: 'Shadow Resistance', firres: 'Fire Resistance' };
+const wandDps = w => w[7].toFixed(1) + ' DPS', wandStats = w => Object.keys(w[9]).filter(k => WST[k]).sort((a, b) => /res$/.test(a) - /res$/.test(b)).map(k => '+' + w[9][k] + '\u00a0' + WST[k].replace(/ /g, '\u00a0')).join(', ');
+const wandOr = w => w[12] ? `<span data-buy="${w[1]}"></span>` : w[12] === 0 ? ', enchanters only' + (w[13] ? `. Others: <a class="q${w[13][3]}" href="/item/${w[13][0]}/${w[13][2]}">${w[13][1]}</a>, ${w[13][4] > 99 ? 'just' : w[13][4] + '%'} as good` : '') : '';
+const wandImg = (w, c) => `<img class="ic ${c}" src="${ICON[w[3]] || 'https://wow.zamimg.com/images/wow/icons/medium/' + w[3] + '.jpg'}" alt="">`;
 const STAVES = [
   ['inv_staff_08', 'Staff of Orgrimmar', 'Hidden Enemies quest chain (ends in Ragefire Chasm)'],
   ['inv_staff_13', 'Emberstone Staff', 'Captain Greenskin in the Deadmines'],
@@ -1282,15 +1276,15 @@ function foldPast(box, rows, n, word) {
   d.firstChild.textContent = n + ' earlier ' + word + 's'; d.hidden = !n;
   d.lastChild.append(...rows.slice(0, n)); box.append(d, ...rows.slice(n));
 }
-const wandIdx = l => { let i = -1; WANDS.forEach((w, k) => { if (w[0] <= l) i = k; }); return i; };
+const wandIdx = l => { WANDS = WANDSET[WSIDE()] || []; let i = -1; WANDS.forEach((w, k) => { if (w[0] <= l) i = k; }); return i; };
 let wandsOpen = false;
 function renderWands() {
-  const ci = wandIdx(L);
+  const side = WSIDE(), ci = wandIdx(L); document.getElementById('wandSide').textContent = 'Demonology · ' + (side === 'A' ? 'Alliance' : 'Horde'); const wb = document.getElementById('wandBest'); wb.href = '/item/?v=best&cl=warlock&sp=demonology&lv=' + L + '&fa=' + side; wb.textContent = 'Every slot at level ' + L + ' →';
   document.getElementById('staffRows').innerHTML = STAVES.map(([ic, n, src]) => `<div class="item">${img(ic, 's')}<span><b>${n}</b>: ${src}</span></div>`).join('');
-  document.getElementById('wandRows').innerHTML = WANDS.map(([lv, n, ic, q, src, why, star], k) => `<div class="wand ${k === ci ? 'cur' : ''} ${k < ci ? 'past' : ''}" ${tipAttrs(n, 'Wand · level ' + lv, why, src)}>
-    <div class="lv">${lv}</div>${img(ic, 'm')}<div><h3 class="q${q}">${n}${star ? ' <span class="star" aria-label="worth going out of your way for">★</span>' : ''}${k === ci ? '<span class="pill">Best now</span>' : k === ci + 1 ? '<span class="pill next">Next</span>' : ''}</h3><p>${src}</p></div><div class="why">${why}</div></div>`).join('');
+  document.getElementById('wandRows').innerHTML = WANDS.map((w, k) => `<div class="wand ${k === ci ? 'cur' : ''} ${k < ci ? 'past' : ''}">
+    <div class="lv">${w[0]}</div>${wandImg(w, 'm')}<div><h3><a class="q${w[4]}" href="/item/${w[1]}/${w[10]}">${w[2]}</a>${k === ci ? '<span class="pill">Now</span>' : k === ci + 1 ? '<span class="pill next">Next</span>' : ''}</h3><p>${w[5]}: ${w[6]}${wandOr(w)}</p></div><div class="why">${wandDps(w)}<small>${wandStats(w)}</small></div></div>`).join('');
   const box = document.getElementById('wandRows'); foldPast(box, [...box.querySelectorAll('.wand')], ci, 'wand');
-  box.firstChild.open = wandsOpen; box.firstChild.ontoggle = e => { wandsOpen = e.target.open; };
+  box.firstChild.open = wandsOpen; box.firstChild.ontoggle = e => { wandsOpen = e.target.open; }; if (window.wsBuy) wsBuy(box);
 }
 const STATS = [
   ['spell_shadow_shadowpower', 'Spell Power', 'Your strongest stat. It raises the damage of almost all your spells, and on Forever it shows up even on low-level gear. Take it on every piece you can.'],
@@ -1508,11 +1502,11 @@ function renderNow() {
   }
 
   const wi = wandIdx(L), cw = document.getElementById('cWand');
-  if (wi < 0) cw.innerHTML = `<span class="k">Wand</span><div class="big">${img('ability_shootwand', 'xl')}<div><h3>Get a wand at 5</h3><div class="r">Lesser Magic Wand, Auction House or Enchanting</div></div></div>`;
+  if (wi < 0) cw.innerHTML = `<span class="k">Wand</span><div class="big">${img('ability_shootwand', 'xl')}<div><h3>Get a wand at ${WANDS[0][0]}</h3><div class="r">${WANDS[0][2]}, auction house or Enchanting</div></div></div>`;
   else {
     const w = WANDS[wi], nx = WANDS[wi + 1];
-    cw.innerHTML = `<span class="k">Best wand now</span><div class="big" ${tipAttrs(w[1], 'Wand · level ' + w[0], w[5], w[4])} tabindex="0">${img(w[2], 'xl')}<div><h3 class="q${w[3]}">${w[1]}</h3><div class="r">From level ${w[0]}</div></div></div>
-      <p class="muted" style="font-size:14px">${/^Quest:/.test(w[4]) ? GI('quest') : ''}<b style="color:var(--ink)">${w[4]}.</b> ${w[5]}</p>${nx ? `<div class="next-list"><div>${img(nx[2], 's')} Next at ${nx[0]}: <b class="q${nx[3]}" style="font-weight:600">${nx[1]}</b></div></div>` : ''}`;
+    cw.innerHTML = `<span class="k">Your wand now</span><div class="big">${wandImg(w, 'xl')}<div><h3><a class="q${w[4]}" href="/item/${w[1]}/${w[10]}">${w[2]}</a></h3><div class="r">From level ${w[0]}</div></div></div>
+      <p class="muted" style="font-size:14px"><b style="color:var(--ink)">${w[5]}: ${w[6]}${w[12] === 0 ? ', enchanters only' : ''}.</b> ${[wandDps(w), wandStats(w)].filter(Boolean).join(', ')}</p>${nx ? `<div class="next-list"><div>${wandImg(nx, 's')} Next at ${nx[0]}: <b class="q${nx[4]}" style="font-weight:600">${nx[2]}</b></div></div>` : ''}`;
   }
   const dn = dungeonsAt(L), cd = document.getElementById('cDun');
   cd.innerHTML = `<span class="k">Dungeons for you</span>` + (dn.length ? `<div class="dchips">${dn.map(([n, a, b]) => `<span>${img('inv_misc_bone_humanskull_01', 's')}${n} <em>${a === b ? a : a + '–' + b}</em></span>`).join('')}</div>`
@@ -1745,7 +1739,8 @@ let start = 10;
 // a shared link, then where you left the slider, unless you leveled up since: then your own level
 try { const me = myLv(), kept = +localStorage.getItem('wl-level'); start = +new URLSearchParams(location.search).get('l') || (me && +localStorage.getItem('wl-me') !== me ? me : kept || me) || 10; } catch (e) {}
 setLevel(start); levelInAddr = true;
-{ const follow = () => { const me = myLv(); if (me && +localStorage.getItem('wl-me') !== me) setLevel(me); }; addEventListener('ws-char', follow); if (window.WFCHAR) WFCHAR.on(follow); }   // a file loaded here or in another tab
+document.addEventListener('DOMContentLoaded', () => { renderNow(); renderWands(); });   // site.js is there now: your side's wands and today's prices
+{ const follow = () => { renderNow(); renderWands(); const me = myLv(); if (me && +localStorage.getItem('wl-me') !== me) setLevel(me); }; addEventListener('ws-char', follow); if (window.WFCHAR) WFCHAR.on(follow); }   // a file loaded here or in another tab
 let startTab = location.hash.slice(1);
 if (!TABS.includes(startTab)) { try { startTab = localStorage.getItem('wl-tab') || 'now'; } catch (e) { startTab = 'now'; } }
 showTab(startTab, false);

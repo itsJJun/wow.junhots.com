@@ -3594,6 +3594,38 @@ print(json.dumps([
     !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
     await pg.context().close();
   }
+  {   // (28 Dec) the wands worth getting stand on the Warlock's, Mage's and Priest's guide, the very ones Best gear by level picks (guide_wands.cjs), both
+    // sides; what the auction house can have says today's price, the usual one first when today is far above it
+    const WD = JSON.parse(require('child_process').execFileSync('node', [path.join(__dirname, 'guide_wands.cjs')], { encoding: 'utf8' })), bad = [];
+    for (const cl in WD) for (const f of ['H', 'A']) { const r = WD[cl][f]; if (r.length < 5 || r.length > 8) bad.push(`${cl} ${f}: ${r.length} rows`); r.forEach((x, i) => { if (!x[6] || !x[10] || /undefined|null/.test(x[6])) bad.push(cl + ' ' + x[2] + ' has no place'); if (i && x[0] <= r[i - 1][0]) bad.push(cl + ' out of order at ' + x[0]); }); }
+    const pg = await newPage({ viewport: { width: 390, height: 844 } }); let asked = 0;
+    await pg.route(/\/api\/bliz\?/, r => { asked++; r.fulfill({ status: 200, contentType: 'text/plain', body: `#${Math.round(Date.now() / 1000)},113,2\ni,11287,174,142,142,198\ni,217287,16969,4,4,2897\n` }); });
+    for (const [cl, box] of [['WARLOCK', '#wandRows .wand'], ['MAGE', '#cg-gear .cg-r'], ['PRIEST', '#cg-gear .cg-r']]) for (const f of ['H', 'A']) {
+      const page = cl.toLowerCase() + '-guide', want = WD[cl][f];
+      await pg.goto(BASE + `${page}/?l=20&f=${f}#gear`, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$(box)).length > 0, 10000);
+      if (cl === 'WARLOCK') await pg.evaluate(f => { window.wsMySide = () => f; dispatchEvent(new Event('ws-char')); }, f);
+      const see = () => pg.evaluate(box => { const id = e => +/item\/(\d+)/.exec(e.querySelector('h3 a').href)[1], r = [...document.querySelectorAll(box)].filter(e => / DPS/.test(e.textContent));
+        r.forEach(e => { const d = e.closest('details'); if (d) d.open = true; }); const e = r.find(e => e.querySelector('[data-buy]')); if (e) e.scrollIntoView({ block: 'center' });
+        return { ids: r.map(id), now: r.filter(e => /Now$/.test(e.querySelector('h3').textContent)).map(id),
+          buy: Object.fromEntries([...document.querySelectorAll('[data-buy]')].map(e => [e.dataset.buy, e.textContent.replace('\u200b', '')])), wide: document.documentElement.scrollWidth > innerWidth,
+          plain: [...document.querySelectorAll('main h2, #cg h2')].filter(e => e.offsetParent && !/^.?Marcellus/.test(getComputedStyle(e).fontFamily)).map(e => e.textContent) }; }, box);
+      let s = await see(); const buys = want.filter(x => x[12]).map(x => x[1]); await until(pg, async () => { s = await see(); return buys.every(id => s.buy[id]); }, 6000);
+      const say = { 11287: ', or buy one for 1s74c', 11288: ', none for sale now', 217287: ', or buy one, usually 28s97c (now 1g69s)' }, now = want.filter(x => x[0] <= 20).pop()[1];
+      if (String(s.ids) !== String(want.map(x => x[1]))) bad.push(`${page} ${f} shows ${s.ids}`);
+      if (String(s.now) !== String(now)) bad.push(`${page} ${f}: now ${s.now}, not ${now}`);
+      for (const id of buys) if (say[id] ? s.buy[id] !== say[id] : !s.buy[id]) bad.push(`${page} ${f}: ${id} "${s.buy[id]}"`);
+      if (s.wide) bad.push(page + ' wider than a phone'); if (s.plain.length) bad.push(page + ' headings in plain letters: ' + s.plain.slice(0, 2));
+    }
+    // (board) each row is what the Best gear by level page itself names at that level, the last one what it names at 60
+    for (const [cl, sp] of [['WARLOCK', 'demonology'], ['MAGE', 'frost'], ['PRIEST', 'shadow']]) for (const f of ['H', 'A']) { if (WD[cl][f].slice(-1)[0][0] !== 60) bad.push(cl + ' ' + f + ' ends before 60');
+      for (const x of WD[cl][f]) { await pg.goto(BASE + `item/?v=best&cl=${cl.toLowerCase()}&sp=${sp}&lv=${x[0]}&fa=${f}`, { waitUntil: 'load' }); let is = '';
+        await until(pg, async () => (is = await pg.evaluate(() => { const r = [...document.querySelectorAll('#hqList tr')].find(r => /^Ranged/.test(r.textContent)), a = r && r.querySelector('td.nm a'); return a ? (/item\/(\d+)/.exec(a.href) || [])[1] : ''; })) !== '', 8000);
+        if (+is !== x[1]) bad.push(`${cl} ${f} ${x[0]}: Best gear names ${is}, the guide ${x[1]}`); } }
+    // nobody pays for the prices (a big download) before a wand you can buy comes into view
+    asked = 0; await pg.goto(BASE + 'warlock-guide/?l=60#now', { waitUntil: 'load' }); await pg.waitForTimeout(600); if (asked) bad.push('prices loaded with no wand in view');
+    !bad.length && !pg.errs.length ? ok('cguide', 'wands', `Warlock ${WD.WARLOCK.H.length}, Mage ${WD.MAGE.H.length}, Priest ${WD.PRIEST.H.length} wands, Best gear's own picks for both sides, with today's price`) : fail('cguide', 'wands', bad.concat(pg.errs).slice(0, 5).join(' | '));
+    await pg.context().close();
+  }
   {   // (19 Dec) the Warlock guide's two tree views on the game's art too, with its 8 prerequisite arrows each
     const pg = await newPage();
     await pg.goto(BASE + 'warlock-guide/', { waitUntil: 'load' });

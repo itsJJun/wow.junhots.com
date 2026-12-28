@@ -10,6 +10,8 @@ What the page shows and where it comes from:
   trainer by level, costs, spell text public/class-spells/data/<class>.json (Forever game files)
   best ranged weapon by level         public/item/data (the Items pages' Best gear by level data) and our stat weights
                                       (w.json), scored like /assets/gear-score.js; quests, dungeons and vendors only
+  wands (Warlock, Mage, Priest)       scripts/guide_wands.cjs: Best gear by level's own picks, only the real steps up;
+                                      the Warlock's go into public/warlock-guide/index.html between /*wands*/ and /*end*/
   stat values                         our stat weights for the spec (w.json), per level band
   dungeons                            public/dungeons/data/dungeons.json
   pet skills and who teaches them     public/hunter-pets/data/pets.json
@@ -21,7 +23,7 @@ shown at. Anything that breaks a rule stops the build.
 Run: python3 scripts/class_guides.py --gear [--check]   stats and weapon lists only, from the committed gear scores (after every new w.json)
      python3 scripts/class_guides.py   (needs the project files for the talents and racials; CI does not run it)
 """
-import collections, json, os, re, sys
+import collections, json, os, re, subprocess, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
@@ -45,7 +47,7 @@ ROAD = {'HUNTER': {'name': 'ranged weapon', 'inv': (15, 26), 'sub': (2, 3, 18), 
         'MAGE': {'name': 'staff', 'inv': (17,), 'sub': (10,), 'icon': 'inv_staff_08', 'melee': True, 'cast': True},
         'ROGUE': {'name': 'main-hand weapon', 'inv': (13, 21), 'sub': (0, 4, 7, 13), 'icon': 'inv_sword_04', 'melee': True},
         'SHAMAN': {'name': 'two-handed weapon', 'inv': (17,), 'sub': (1, 5, 10), 'icon': 'inv_hammer_04', 'melee': True},
-        'PRIEST': {'name': 'wand', 'inv': (15, 26), 'sub': (19,), 'icon': 'inv_wand_01'}}
+        'PRIEST': {'name': 'wand', 'icon': 'inv_wand_01'}}   # (its rows: guide_wands.cjs)
 TRAIN_LEVEL = 10   # /assets/gear-score.js TRAIN_LEVEL
 BASE = {'*': {'Attack': 'ability_meleedamage'}, 'HUNTER': {'Auto Shot': 'ability_whirlwind'}, 'PRIEST': {'Shoot': 'ability_shootwand'}}   # every character has these at 1
 RACE_LINE = {'Human': 754, 'Orc': 125, 'Dwarf': 101, 'Night Elf': 126, 'Undead': 220, 'Tauren': 124, 'Gnome': 753, 'Troll': 733,
@@ -206,8 +208,23 @@ def racials(cls):
     return out
 
 
+_WANDS = None
+def wands():   # the wands worth getting, for the Warlock, Mage and Priest guides: Best gear by level's own picks (28 Dec)
+    global _WANDS
+    if _WANDS is None: _WANDS = json.loads(subprocess.run(['node', os.path.join(REPO, 'scripts/guide_wands.cjs')], capture_output=True, text=True, check=True).stdout)
+    return _WANDS
+
+
+def wand_page(write):   # the Warlock guide is a page of its own: the rows stand in it
+    p = os.path.join(PUB, 'warlock-guide/index.html'); t = open(p, encoding='utf-8').read()
+    new = re.sub(r'(?<=/\*wands\*/)[^\n]*(?=/\*end\*/)', lambda m: json.dumps(wands()['WARLOCK'], separators=(',', ':'), ensure_ascii=False), t)
+    if write and new != t: open(p, 'w', encoding='utf-8').write(new)
+    return new == t and '/*wands*/' in t
+
+
 def road(cls, spec):
     if cls not in ROAD: return {}
+    if cls == 'PRIEST': return wands()[cls]
     R = ROAD[cls]
     g, ix, W = load('item/data/g.json'), load('item/data/index.json')['i'], load('item/data/w.json')['W']
     bands = W[cls][spec]['b']
@@ -369,7 +386,7 @@ def build(cls):
         'text': dict(text, **{n['n']: n['d'] for t in trees for n in t['nodes'] if n['n'] in learned_tal}, **{x[0]: x[2] for r in races for x in r[3]},
                      **{a[1]: a[3][0][1] for a in abil if a[3]}),
         'bands': g['bands'], 'keep': g.get('keep', []), 'two': two, 'pack': pack, 'milestones': {str(k): v for k, v in g['milestones'].items()}, 'tips': g['tips'],
-        'road': road(cls, g['spec']['key']), 'roadName': ROAD.get(cls, {}).get('name', ''), 'roadIcon': ROAD.get(cls, {}).get('icon', ''), 'roadCast': bool(ROAD.get(cls, {}).get('cast')),
+        **({'wands': wands()[cls]} if cls == 'MAGE' else {}), 'road': road(cls, g['spec']['key']), 'roadName': ROAD.get(cls, {}).get('name', ''), 'roadIcon': ROAD.get(cls, {}).get('icon', ''), 'roadCast': bool(ROAD.get(cls, {}).get('cast')),
         'stats': stats(cls, g['spec']['key']), 'dungeons': dungeons(), 'races': races, 'macros': macros,
         'pets': {'abil': abil, 'fams': fams, 'note': g.get('pet_note', '')} if abil else None,
         'sources': g['sources'], 'updated': g['updated'],
@@ -386,16 +403,18 @@ def gear(write):   # only what comes from the gear scores: runs alone on the com
     bad = []
     for cls in T.CLASSES:
         p = os.path.join(PUB, '%s-guide' % cls.lower(), 'data', 'guide.json'); d = json.load(open(p)); key = T.CLASSES[cls]['spec']['key']
-        new = json.loads(json.dumps({'road': road(cls, key), 'stats': stats(cls, key)}))
-        old = {k: d[k] for k in new}
+        new = json.loads(json.dumps({'road': road(cls, key), 'stats': stats(cls, key), **({'wands': wands()[cls]} if cls == 'MAGE' else {})}))
+        old = {k: d.get(k) for k in new}
         if new == old: continue
         for side in new['road']:
             a, b = [x[2] for x in old['road'].get(side, [])], [x[2] for x in new['road'][side]]
             if a != b: bad.append('%s %s weapons: + %s, - %s' % (NAME[cls], side, ', '.join(x for x in b if x not in a) or 'none', ', '.join(x for x in a if x not in b) or 'none'))
         if new['stats'] != old['stats']: bad.append('%s stats: level 60 %s, was %s' % (NAME[cls], new['stats'][-1][1], old['stats'][-1][1]))
+        elif new.get('wands') != old.get('wands'): bad.append('%s wands' % NAME[cls])
         elif new['road'] != old['road'] and not any(b.startswith(NAME[cls]) for b in bad): bad.append('%s weapon scores' % NAME[cls])
         d.update(new)
         if write: json.dump(d, open(p, 'w'), separators=(',', ':'), ensure_ascii=False)
+    if not wand_page(write): bad.append('Warlock wands')
     print('\n'.join(bad + [('%d parts of the class guides ' % len(bad)) + ('taken from the gear scores again' if write else 'are not what the gear scores say (run class_guides.py --gear)')])); return not bad
 
 
