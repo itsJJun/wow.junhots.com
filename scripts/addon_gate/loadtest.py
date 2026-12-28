@@ -723,7 +723,18 @@ function GAME.SetPlayer(done, log, level)
   for i, r in ipairs(log or {}) do LOG[i] = r end
   if level then GAME.level = level end
 end
-local function logIndex(q) for i, r in ipairs(LOG) do if r.id == q then return i end end return nil end
+-- (one look, not a walk through the log: the game answers IsOnQuest at once, and an addon may ask for every quest it knows. The list
+-- is made again when the log is another one)
+local IDX, idxN, idxA, idxZ = {}, -1, nil, nil
+local function logIndex(q)
+  local n, i = #LOG, IDX[q]
+  if n ~= idxN or LOG[1] ~= idxA or LOG[n] ~= idxZ or i and LOG[i].id ~= q then
+    IDX, idxN, idxA, idxZ = {}, n, LOG[1], LOG[n]
+    for k = n, 1, -1 do IDX[LOG[k].id] = k end
+    i = IDX[q]
+  end
+  return i
+end
 G.C_QuestLog = {
   GetNumQuestLogEntries = function() return #LOG, #LOG end,
   GetInfo = function(i) local r = LOG[i]; if not r then return nil end
