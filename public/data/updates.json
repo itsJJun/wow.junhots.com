@@ -2,6 +2,14 @@
   {
     "date": "2026-12-28",
     "kind": "new",
+    "title": "Camping: the best camp items for your level",
+    "text": "What each camp item gives you at your level, the three that help your class most, who can place them, and what one costs to make on your auction house today. The three campfires and the 24 bigger items are there too.",
+    "link": "/camping/",
+    "linkText": "Open Camping"
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "new",
     "title": "Warlock, Mage and Priest guides: which wands to get",
     "text": "A short list from level 5 to 60 with only the wands that are a real step up, where each comes from, and what a crafted one costs on your auction house today. Picked by Best gear by level, for both factions.",
     "link": "/warlock-guide/#gear",
