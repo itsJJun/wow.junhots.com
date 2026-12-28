@@ -690,6 +690,20 @@
     var c = low && window.wsCurve(id, BOOK && BOOK.items[id] && !own ? 0 : low);
     return c ? window.wsPay(c, n > 0 ? n : 1) / (n > 0 ? n : 1) : low;
   };
+  // wsBuy(el): every <span data-buy="item id"> inside el gets what one costs on your auction house now, once it comes into view (the prices
+  // are a big download: a folded row or a section nobody scrolls to costs none). The guides' wands, 28 Dec
+  var BUY = null, bcoin = function (v) { var G = Math.floor(v / 1e4), S = Math.floor(v / 100) % 100, C = v % 100, u = function (n, k) { return n ? '<span class="' + k + '">' + n + '<span class="u">' + k + '</span></span>' : ''; };
+    return '<span class="coin" style="white-space:nowrap">' + u(G, 'g') + u(S, 's') + (G ? '' : u(C, 'c')) + '</span>'; };
+  function buyFill(e) {
+    window.wsRaw().then(function (b) { if (!b) return;
+      var c = b.items[e.dataset.buy], v = c && c[0], us = b.usual && b.usual[e.dataset.buy];
+      e.innerHTML = !v ? ', none for sale now' : us && v > 2 * us ? ', or buy one, usually ' + bcoin(us) + ' (now ' + bcoin(v) + ')' : ', or buy one for ' + bcoin(v);
+    }).catch(function () {});
+  }
+  window.wsBuy = function (el) {
+    if (!BUY && window.IntersectionObserver) BUY = new IntersectionObserver(function (l) { l.forEach(function (x) { if (x.isIntersecting) { BUY.unobserve(x.target); buyFill(x.target); } }); }, { rootMargin: '300px' });
+    [].forEach.call((el || document).querySelectorAll('[data-buy]'), function (e) { e.innerHTML = '&#8203;'; if (BUY) BUY.observe(e); else buyFill(e); });   // (an empty span has no size to see)
+  };
   // wsLevel(id, book, hist) -> where its price stands today, for "vs usual", trends and what yours will bring: the middle one of today's usual
   // price, yesterday's, and the price at the 100th piece now. A lone cheap listing moves none of two of them, a real fall moves both
   window.wsLevel = function (id, book, hist) {

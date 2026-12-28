@@ -5,6 +5,10 @@ rings said "Not rated: no stats for this one in our gear data" under a list of t
   python3 scripts/page_stats.py [--check]    # after new_items.py, rep_sellers.py and pvp_gear.py; db_pages.py calls main() on a rebuild
   python3 scripts/page_stats.py --same       # how the numbers read here stand to our gear data's, on every item both know
 
+First the spell power of 32 caster weapons whose page lacked it (scripts/data/caster-weapons.json: [spell power] or [spell damage, healing]). The game
+doesn't print it as a stat: it follows from the item's flags (ItemSparse Flags_4 0x100 with 0x200 or 0x400) and RandPropPoints at its item level and
+quality, b: spell power 2b, or healing 3.762b and a third of it as spell damage. The rule gives the number shown on all 63 pages that had one.
+
 Only things with a known source and an id of Forever's (over 200,000): older pieces the gear data leaves out are left out here too."""
 import glob, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +41,17 @@ def numbers(x):
     return st, w, sure
 
 
+CW = {i: [(v[0], 'Spell Power')] if len(v) == 1 else [(v[0], 'Spell Damage'), (v[1], 'Healing')] for i, v in read(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'caster-weapons.json')).items()}
+
+
+def caster_lines(x):
+    """the lines a caster weapon still lacks, after its last stat -> True when there were any"""
+    new = [['+%d %s' % l, 'g', '', 'Worked out from the item level, the way the game does it'] for l in CW.get(str(x['id']), [])]
+    if not new or any(re.match(r'\+\d+ (Spell Power|Spell Damage|Healing)$', l[0]) for l in x['tt']): return False
+    at = max(k for k, l in enumerate(x['tt']) if re.match(r'\+\d+ |\([\d.]+ damage per second', l[0])) + 1
+    x['tt'][at:at] = new; return True
+
+
 def pages():
     return {f: read(f) for f in sorted(glob.glob(os.path.join(PUB, 'item/data/i[0-9][0-9].json')))}
 
@@ -45,6 +60,7 @@ def main(write):
     ip = os.path.join(PUB, 'item/data/index.json'); ix, F, bad = read(ip), pages(), []
     for d in F.values():
         for i, x in d.items():
+            if caster_lines(x): bad.append(x['n'])
             if int(i) < 200000 or x.get('c') not in (2, 4) or not x.get('inv') or x.get('fv') or x.get('sod') or not x.get('src') or x.get('st') and not x.get('rd'): continue
             st, w, sure = numbers(x)
             if not set(st) - {'armor'}: continue
