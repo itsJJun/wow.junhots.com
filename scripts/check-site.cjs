@@ -1548,6 +1548,7 @@ print(json.dumps([
       const bad = [], near = (a, b) => Math.abs(a - b) <= 1;
       if (!m) bad.push('no page head (.ws-ph)');
       else { const X = ph ? { t: [74, 154, 26], i: [16, 154, 44], x: 16, g: 20 } : { t: [330, 42, 32], i: [260, 44, 54], x: 260, g: 24 };
+        { const b = await pg.evaluate(() => document.getElementById('jjbar').offsetHeight); m.ti[1] -= b; m.ic[1] -= b; if (m.fy) m.fy -= b; if (m.logo) m.logo[1] -= b; }   // (counted from under the line with Jun's sites, 27 Dec)
         if (!m.ti.every((v, k) => near(v, X.t[k]))) bad.push('title at ' + m.ti.map(Math.round) + ', not ' + X.t); if (!m.ic.every((v, k) => near(v, X.i[k]))) bad.push('icon at ' + m.ic.map(Math.round) + ', not ' + X.i);
         if (!near(m.ln[0], X.t[0])) bad.push('line at x ' + Math.round(m.ln[0])); if (m.cut) bad.push('the title or its line is cut'); if (m.lines > (ph ? 2 : 1)) bad.push('line takes ' + m.lines + ' lines');
         if (m.fy && !near(m.gap, X.g)) bad.push('first row ' + Math.round(m.gap) + ' px under the head, not ' + X.g); if (m.fy && !ph && !near(m.fy, 124)) bad.push('first row at ' + Math.round(m.fy) + ', not 124'); if (!near(m.fx, X.x)) bad.push('first row at x ' + Math.round(m.fx));
@@ -6037,13 +6038,30 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     bad.length ? fail('links', 'all', bad.length + ': ' + bad.slice(0, 8).join('; ')) : ok('links', 'all', L.size + ' links on ' + P.length + ' pages, ' + ds.length + ' dungeons');
   }
 
+  // ---- topbar: the thin line with Jun's sites on top of every page (27 Dec) ----
+  console.log("topbar: the line with Jun's sites, on every page");
+  { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'top_bar.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('topbar', 'all', g.stdout.trim()) : fail('topbar', 'all', (g.stdout + g.stderr).trim().slice(-300));
+    const old = fs.readdirSync(ROOT).filter(d => fs.existsSync(path.join(ROOT, d, 'index.html')) && /HotS site ↗|>Heroes of the Storm site</.test(fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'))); if (old.length) fail('topbar', 'all', 'the old link to the HotS site beside the line: ' + old.slice(0, 5));
+    // edge to edge at every width, the panel under it, both up as you scroll; the marks where they stand on Jun's other sites
+    for (const w of [1920, 1280, 1024, 768, 390, 360]) { const pg = await newPage({ viewport: { width: w, height: 800 } }), bad = []; let live = false;
+      await pg.route('https://junhots.com/api/live', r => live ? r.fulfill({ json: { live: true }, headers: { 'access-control-allow-origin': '*' } }) : r.abort()); await pg.route('https://itsjjun.com/**', r => r.abort());
+      const H = w <= 600 ? 44 : 40, see = () => pg.evaluate(() => { const R = q => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+        return { bar: R('#jjbar'), side: R('.ws-side'), head: R('.ws-head'), logo: R('.jjb-logo')[0], first: R('.jjb-list a')[0], tw: R('.jjb-twitch')[2], body: Math.round(document.body.getBoundingClientRect().right), wide: document.documentElement.scrollWidth > innerWidth, here: [...document.querySelectorAll('#jjbar [aria-current]')].map(e => e.textContent).join(), t: document.querySelector('.jjb-twitch b').textContent }; });
+      for (const u of ['', 'enchants/', 'item/13468', 'world-map/']) { await pg.goto(BASE + u, { waitUntil: 'load' }); await pg.waitForTimeout(400); const a = await see();
+        if (a.bar.join() !== [0, 0, a.body, H].join() || a.wide || a.here !== 'WoW' || a.logo !== 16 || w > 600 && a.first !== 84 || a.tw > a.body || a.t !== 'Twitch' || (w >= 900 ? !a.side || a.side[1] !== H || a.side[3] !== 800 : !a.head || a.head[1] !== H)) bad.push('/' + u + ' ' + JSON.stringify(a)); }
+      if (w >= 900) { await pg.goto(BASE + 'enchants/', { waitUntil: 'load' }); await pg.waitForTimeout(600); for (const [y, top] of [[15, H - 15], [600, 0], [0, H]]) { await pg.evaluate(y => scrollTo(0, y), y); await pg.waitForTimeout(150); const s = (await see()).side; if (s[1] !== top || s[3] !== 800) bad.push('scrolled ' + y + ': the side panel ' + s); }
+        await pg.click('.ws-min'); await pg.waitForTimeout(400); const m = await see(); if (m.bar[0] !== 0 || m.bar[2] !== m.body || m.first !== 84) bad.push('small panel: ' + JSON.stringify(m)); await pg.click('.ws-min'); }
+      live = true; await pg.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('jjbar:')).forEach(k => localStorage.removeItem(k))); await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await see()).t === 'Live', 5000); const l = await see(); if (l.t !== 'Live' || l.wide || l.tw > l.body) bad.push('streaming: ' + JSON.stringify(l));
+      !bad.length && !pg.errs.length ? ok('topbar', '/', w + 'px: edge to edge, nothing wider, the side panel starts under it and rises with it') : fail('topbar', '/', w + 'px: ' + [...bad.slice(0, 3), ...pg.errs].join(' | ')); await pg.context().close(); }
+  }
+
   // ---- narrow: beside the open side menu on a small laptop or a tablet on its side nothing passes the edge (23 Dec, board: Talent planner
   // 41 px too wide at 900; Recipes lost its profit at 1024) ----
   console.log('narrow: every page fits at 900, 960 and 1024 px, beside the open menu, and on the smallest phone (320 px)');
   { const p = await newPage(), bad = []; await p.goto(BASE + 'quest/', { waitUntil: 'load' });   // the footer: Twitch, YouTube and Twitter never stand on a row of their own (23 Dec, 1280 px)
-    for (const w of [1024, 1200, 1260, 1280, 1300, 1366, 1440]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(80);
+    for (const w of [1024, 1200, 1260, 1280, 1300, 1345, 1366, 1440]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(80);
       const t = await p.evaluate(() => [...document.querySelectorAll('.ws-foot a[href="https://junhots.com"], .ws-foot .ws-social')].map(e => Math.round(e.getBoundingClientRect().top))); if (t.length !== 2 || Math.abs(t[0] - t[1]) > 1) bad.push(w + ' px: ' + t); }
-    bad.length ? fail('narrow', 'footer', bad.join('; ')) : ok('narrow', 'footer', 'its links stand together at 7 widths'); await p.context().close(); }
+    bad.length ? fail('narrow', 'footer', bad.join('; ')) : ok('narrow', 'footer', 'its links stand together at 8 widths'); await p.context().close(); }
   {
     const P = ['', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/?v=best', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'tailoring-finder/', 'talent-planner/', 'vendor-flips/', 'waylaid-crates/', 'world-map/', 'warlock-guide/', 'updates/', 'setup/', 'about/', 'downloads/'], q = P.slice(), bad = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
@@ -7145,12 +7163,12 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     const far = [], top = {}, links = new Set();
     for (const p in ROW) {
       await pg.goto(BASE + p, { waitUntil: 'load' }); let y = null;
-      await until(pg, async () => (y = await pg.evaluate(q => { const e = [...document.querySelectorAll(q)].find(x => x.getBoundingClientRect().height > 0); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; }, ROW[p])) !== null, 20000);
+      await until(pg, async () => (y = await pg.evaluate(q => { const e = [...document.querySelectorAll(q)].find(x => x.getBoundingClientRect().height > 0); return e ? Math.round(e.getBoundingClientRect().top + scrollY - document.getElementById('jjbar').offsetHeight) : null; }, ROW[p])) !== null, 20000);
       top[p || 'home'] = y; if (y === null || y > 720) far.push((p || 'home') + ' ' + y);
       (await pg.evaluate(() => [...document.querySelectorAll('.ws-own')].map(e => e.textContent.trim().replace(/ and bags$/, '')))).forEach(t => links.add(t));
       const old = await pg.evaluate(() => [...document.querySelectorAll('label[for="file"]')].filter(e => !e.classList.contains('ws-own') && e.offsetHeight).map(e => e.textContent.trim())); if (old.length && p !== 'gear-upgrades/') far.push(p + ' has another button: ' + old[0]);
     }
-    await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.mp-c') && !!document.querySelector('.tree'))); const tr = await pg.evaluate(() => Math.round(document.querySelector('.tree').getBoundingClientRect().top + scrollY));
+    await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.mp-c') && !!document.querySelector('.tree'))); const tr = await pg.evaluate(() => Math.round(document.querySelector('.tree').getBoundingClientRect().top + scrollY - document.getElementById('jjbar').offsetHeight));   // (both from under the line with Jun's sites, 27 Dec)
     if (tr > 844) far.push('talent-planner/: the first tree ' + tr);   // (since 26 Dec the first row is what other players of your class play, a build each; the trees still begin on the first screen)
     !far.length ? ok('answerfirst', BASE, Object.keys(ROW).length + ' pages at 390: the first useful row at most ' + Math.max(...Object.values(top)) + ' px down') : fail('answerfirst', BASE, far.join(', '));
     [...links].join() === 'Load my own prices' ? ok('answerfirst', BASE, 'your own prices: the same words everywhere') : fail('answerfirst', BASE, 'words: ' + [...links].join(', '));
