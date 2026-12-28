@@ -1001,6 +1001,8 @@ html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(
 /* full rows at every width: ten are 5 or 2 a row, six are 3 or 2, three are 3 or 1 */
 @container ws-page (min-width: 480px) { .ws-tcs.c5, .ws-tcs.c6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ws-tcs.c3 { grid-template-columns: minmax(0, 1fr); } }
 @container ws-page (min-width: 760px) { .ws-tcs.c3, .ws-tcs.c6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container ws-page (min-width: 480px) { .ws-tcs.c7 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ws-tcs.c7 > :first-child { grid-column: span 2; } }   /* seven: the first is two wide, so every row is full */
+@container ws-page (min-width: 980px) { .ws-tcs.c7 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container ws-page (min-width: 1090px) { .ws-tcs.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .ws-tc::before { transition: none; } .ws-tc:hover::before, .ws-tc:focus-visible::before { transform: none; } }
 /* ==== One page frame (22 Dec, Jun: "everything to align and organized"; designer's ruling design-lead/line-up-1222/SPEC.md).

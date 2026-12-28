@@ -271,12 +271,13 @@
   // a camping thing gives more at a higher level (24 Dec): each step, your own marked
   function byAt(x, lv) { var o = null; (x.by || []).forEach(function (r) { if (lv >= r[0]) o = r; }); return o; }
   function byLevel(x) {
-    if (!x.by) return '';
+    var camp = (x.tt || []).some(function (l) { return /camping features|camp features/.test(l[0]); }) ? '<p class="hd-foot"><a href="/camping/">The best camp items for your level</a></p>' : '';
+    if (!x.by) return camp;
     var own = byAt(x, window.WSLV ? WSLV.me() : 0);
     return '<div class="hd-by"><span class="hd-k">What it gives, by level</span><ul>' + x.by.map(function (r, i) {
       var to = x.by[i + 1] ? x.by[i + 1][0] - 1 : 60;
       return '<li' + (r === own ? ' class="on" title="Your level"' : '') + '><span>' + (to === r[0] ? r[0] : r[0] + ' to ' + to) + '</span><b>' + esc(r[2]) + '</b></li>';
-    }).join('') + '</ul></div>';
+    }).join('') + '</ul></div>' + camp;
   }
 
   // ------------------------------------------------------------------ price panel with a 14 day line
@@ -1779,6 +1780,11 @@
   if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
     if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: function () { return prices(); }, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
       houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });
+    return;
+  }
+  if (/^\/camping\//.test(location.pathname)) {   // Camping (camping.js) draws with these helpers
+    if (window.wsCamping) wsCamping({ root: root, esc: esc, coin: coin, ic: ic, prices: function () { return prices(); }, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac, houseName: houseName, ago: ago, game: game,
+      siteChar: siteChar, me: mySpec, clsName: function (c) { return CNAME[CLS[c]]; }, specName: specName });
     return;
   }
   if (!mm) { listPage(); return; }
