@@ -731,6 +731,9 @@ def main():
     open(os.path.join(PUB, 'recipe/data/index.json'), 'w').write(json.dumps({'v': 1, 'r': rindex, 'p': profs}, ensure_ascii=False, separators=(',', ':')))
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof'], 'startw': GDB['startw'], 'wtrain': GDB['wtrain']}, separators=(',', ':')))
     import new_items; new_items.main(True)       # things only the players who wear them tell us about, raid loot too (26 Dec)
+    import rep_sellers; rep_sellers.main(True)   # who sells what a standing opens
+    import pvp_gear; pvp_gear.main(True)         # the Premier sets and where Classic's rank gear leads
+    import page_stats; page_stats.main(True)     # the numbers of Forever's own gear, from the lines above
     import quest_given; quest_given.main(True)   # "Comes with a quest"
     import made_source; made_source.main(True)   # camping things, Craftsman's Writs, Waylaid Crates, what a mage conjures
     import source_tidy; source_tidy.main(True)   # monsters and chests without a place or with a stand-in level

@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import best_gear
 PUB = best_gear.PUB
 PEOPLE = {'Bryanna Embreeze': [263569, 'Bryanna Embreeze', '55']}   # quartermasters of Forever our vendor list lacks: id, level (QuestieDB)
+GIVEN = {93269: [260308]}   # both of Top of the Post's rewards: Blizzard's list has the Satchel only (buyboost, conquestcapped; 28 Dec)
 REP = {4: 'Friendly', 5: 'Honored', 6: 'Revered', 7: 'Exalted'}
 rd = lambda p: json.load(open(os.path.join(PUB, p), encoding='utf-8'))
 shards = lambda p: sorted(glob.glob(os.path.join(PUB, p)))
@@ -30,6 +31,7 @@ def rewards(recs, card):
         if isinstance(o, list):
             for v in o: walk(v)
     walk(rd('dungeons/data/dungeons.json'))
+    for q, i in GIVEN.items(): dun.setdefault(q, {'rw': i})
     given, out = collections.defaultdict(set), {}
     for q, r in recs.items():
         for c in (r.get('rg') or []) + (r.get('rc') or []): given[c[0]].add(q)

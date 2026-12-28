@@ -139,7 +139,7 @@ def main(write):
             if n: bad += n; save(f, d)
             for i, x in d.items() if kind == 'item' else ():   # the list's "found in a chest" mark
                 r = idx['i'].get(i)
-                if r and r[8] & 64 and not {'o', 'f', 'cj', 'st', 'bg'} & set(x.get('src') or {}): r[8] -= 64; m += 1; bad.append('index ' + i)
+                if r and r[8] & 64 and not {'o', 'f', 'cj', 'st', 'bg', 'tk', 'up', 'dc', 'se', 'qh'} & set(x.get('src') or {}): r[8] -= 64; m += 1; bad.append('index ' + i)
         if m: save(ip, idx)
     for f in shards('quest'):
         d = json.load(open(f, encoding='utf-8')); n = 0

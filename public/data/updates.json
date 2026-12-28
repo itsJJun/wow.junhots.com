@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-12-28",
+    "kind": "new",
+    "title": "Farm finder: E'ko from Winterspring",
+    "text": "If you have the Cache of Mau'ari, turn on E'ko: Winterspring's monsters then count the E'ko they drop. The button is there from level 53.",
+    "link": "/farm-finder/",
+    "linkText": "See what pays"
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "new",
+    "title": "Item pages: over 700 more say where to get it",
+    "text": "Forever's PvP gear shows its vendor, the Honor and the marks. Raid tokens and Onyxia's loot show their boss, mage scrolls show what they turn into, and faction recipes and rings show their seller. Classic's PvP rank gear can't be bought here, so its pages lead to the Forever piece. \"Upgrade for you?\" now rates Forever's PvP gear too.",
+    "link": "/item/",
+    "linkText": "Look up an item"
+  },
+  {
     "date": "2026-12-27",
     "kind": "new",
     "title": "All of Jun's sites one click away",

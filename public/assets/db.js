@@ -58,6 +58,7 @@
     if (!c[3] && /^Item \d+$/.test(c[1])) return '<span class="hd-il q' + c[2] + 't">' + ic(c[3], 'hd-ic s', c[2]) + nameOf(c[1], extra) + '</span>';
     return '<a class="hd-il q' + c[2] + 't" href="' + iurl(c[0], slugify(c[1])) + '">' + ic(c[3], 'hd-ic s', c[2]) + nameOf(c[1], extra) + '</a>';
   }
+  function inl(c) { return '<a href="' + iurl(c[0], slugify(c[1])) + '">' + esc(c[1]) + '</a>'; }   // an item in the middle of a sentence
   function qlink(q) { return '<a class="hd-ql" href="/quest/' + q[0] + '/' + q[2] + '">' + esc(q[1]) + '</a>'; }
   function fdot(f) { return '<i class="hq-fd ' + (f === 'A' || f === 'H' ? f : '') + '"' + (FAC[f] ? ' title="' + FAC[f] + '"' : '') + '></i>'; }
   function tip(label, card) { return '<span class="hq-hv" tabindex="0"><span class="hq-hn">' + label + '</span><span class="hq-card" role="tooltip">' + card + '</span></span>'; }
@@ -559,6 +560,8 @@
   function asks(x) { return x.nr ? esc(x.nr[1]) + ' with ' + esc(x.nr[0]) : 'PvP rank ' + x.pr[0] + ', ' + esc(x.pr[1]); }   // what the game asks for first (scripts/item_needs.py)
   // what a seller asks who takes no gold (scripts/vendor_ask.py): cu = [how many (0 = not known), coin's item id (0 = Merchant's Favor), its name, standing he asks]
   function takes(c) { return (c[0] ? 'Costs <b>' + nf(c[0]) + '</b> ' : 'Costs ') + '<a href="' + (c[1] ? '/item/' + c[1] : '/waylaid-crates/') + '">' + esc(c[2]) + (c[1] && c[0] > 1 ? 's' : '') + '</a>'; }
+  // PvP gear (scripts/pvp_gear.py): hp = [Honor, marks, whose, the mark's item, PvP rank]
+  function honor(h) { return '<p class="hd-foot"><b class="hd-hon">' + nf(h[0]) + '</b> Honor' + (h[1] ? ' and <b class="hd-hon">' + h[1] + '</b> <a href="/item/' + h[3] + '">' + h[2] + ' marks</a>' : '') + '. ' + (h[4] ? 'Needs PvP\u00a0rank\u00a0' + h[4] : 'No PvP rank needed') + '</p>'; }
   function hub(c) { return c && c[3] ? '<p class="hd-foot">Needs ' + (c[3] > 1 ? 'Honored' : 'Friendly') + ' with Durotar Supply and Logistics (Horde) or the Azeroth Commerce Authority (Alliance)</p>' : ''; }
   function box(title, count, body, more, cls, right, order) {
     return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">best first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
@@ -693,13 +696,13 @@
     }), '', 'hd-boss');
   }
   function sources(x) {
-    var s = x.src || {}, out = [];
+    var s = x.src || {}, out = []; if (x.fv && x.pr) return out;   // (Classic's rank gear: its vendors have Forever's own instead)
     if (s.c) out.push(box('Crafted', '', rowsOf(s.c, craftedRow)));
     if (s.b) { var bd = bosses(s.b, s.d, s.o); if (bd.l.length) out.push(bossBox(bd.l)); if (s.d) { s = Object.assign({}, s, { d: bd.left, dn: (s.dn || s.d.length) - s.d.length + bd.left.length }); if (!bd.left.length) delete s.d; } }
     if (s.q) { var sq = sortFac(oneQ(s.q, x.gv), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.gq) { var gq = sortFac(oneQ(s.gq, x.gv), 5); out.push(box('Comes with a quest', gq.length > 1 ? gq.length : '', rowsOf(gq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">when you take it · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
-      out.push(soldBy(s.v, s.vn, (x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : '') + hub(x.cu), x.buy ? costs(x.buy, x.bs) : x.cu ? takes(x.cu) : '',
+      out.push(soldBy(s.v, s.vn, (x.hp ? honor(x.hp) : x.nr || x.pr ? '<p class="hd-foot">Needs ' + asks(x) + '</p>' : '') + hub(x.cu), x.buy ? costs(x.buy, x.bs) : x.cu ? takes(x.cu) : '',
         x.vq ? '<p class="hd-foot hd-first">Only after your last Dungeon Set 2 quest, ' + qlink([x.vq[myFac() === 'A' ? 0 : 1], 'Saving the Best for Last', 'saving-the-best-for-last']) + '</p>' : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
@@ -725,6 +728,15 @@
       var mq = s.mk[3].length ? sortFac(oneQ(s.mk[3], x.gv), 5)[0] : null;
       out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a trainer</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));
     }
+    if (s.tk) out.push(box('Raid token', '', '<ul class="hd-rows hd-tk"><li><span class="hd-il q4t">' + ic(s.tk[1], 'hd-ic s', 4) + nameOf(s.tk[0]) + '</span><span class="hd-rt">' + '<span>' + esc(s.tk[2]) + ',</span> <span>' + esc(s.tk[3]) + '</span>' + '</span></li>' +   // [token, icon, boss, raid, quest, where it goes] (scripts/new_items.py)
+      '<li><img class="hd-pi" src="/assets/ui/hl-quest.png" alt=""><span class="hd-np0">' + esc(s.tk[4]) + '</span><span class="hd-rt">' + s.tk[5].map(function (n) { return '<span>' + dunLink(n) + '</span>'; }).join(' and ') + '</span></li></ul>',
+      '<p class="hd-foot">Give the token to <span class="hd-np" data-npc="268044" tabindex="0">Loren Ravenlock</span> on Mount Hyjal, then do the quest</p>'));
+    if (s.up) out.push(box('Made from', '', '<ul class="hd-rows"><li><span class="hd-il q1t">' + ic('inv_scroll_11', 'hd-ic s', 1) + nameOf(s.up[0]) + '</span><span class="hd-rt">rare</span></li><li>' + ilink(s.up[1]) + '</li></ul>',
+      '<p class="hd-foot">Use the scroll on the weapon. A mage finds it, with luck, by reading untranslated scrolls at Comprehension ' + s.up[2] + '</p>'));
+    if (s.se) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.se[0]) + '<span class="hd-rt">' + nf(s.se[8]) + ' Honor, ' + s.se[9] + ' marks</span></li><li><span class="hd-np0 hd-noic">Premier Emboldened ' + s.se[1] + ' Seal</span><span class="hd-rt">' + nf(s.se[2]) + ' Honor, PvP\u00a0rank\u00a0' + s.se[3] + '</span></li></ul>',
+      '<p class="hd-foot">Buy both from ' + npcName([s.se[4], s.se[6], '', 0, '', '', s.se[5]]) + ', ' + esc(s.se[7]) + '</p>'));
+    if (s.qh) out.push(box('The quest says how', '', '<p class="hd-foot hd-say">' + esc(s.qh[3]) + '</p>'));   // (scripts/quest_item_source.py; the quest itself stands under "Needed for quests")
+    if (s.dc) out.push(box('A mage reads it from these', '', rowsOf(s.dc[1], function (r) { return ilink(r); }), '<p class="hd-foot">Which scroll you get is luck</p>', '', 'Comprehension ' + s.dc[0]));
     if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/?c=mage&amp;s=' + slugify(s.cj[0]) + '">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
     if (s.pt) out.push(box('Made from', '', rowsOf(s.pt, function (r) { return ilink(r) + (r[4] > 1 ? '<span class="hd-rt">×' + r[4] + '</span>' : ''); }, 8), '<p class="hd-foot">' + (s.pt.length > 1 ? 'Carry ' + (['', '', 'both', 'all three', 'all four', 'all five', 'all six', 'all seven', 'all eight'][s.pt.length] || 'all') + ', then right-click ' + esc(s.pt[0][1]) : s.pt[0][4] > 1 ? 'Carry ' + s.pt[0][4] + ', then right-click one' : 'Right-click it') + '</p>'));
     if (s.bg) out.push(box('Battleground', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.bg[0]) + '</span><span class="hd-rt">' + ({ f: 'for fighting there', w: 'for winning a battle', l: 'for a battle your side lost' })[s.bg[1]] + '</span></li></ul>', '<p class="hd-foot">From the item\'s own text</p>'));
@@ -744,6 +756,8 @@
     if (x.in) out.push((onlyIn(x) ? inBare : box)(onlyIn(x) ? '' : insideWords(x), x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + chance(x.in, r); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' listed</p>' : ''));   // (a box's own page, 12 Dec sweep)
     if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + dash(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.cr) out.push(box('Fill it with one of these', '', rowsOf(u.cr, function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), '<p class="hd-foot"><a href="/waylaid-crates/">The cheapest today, and where to hand it in</a></p>'));   // (a material crate)
+    if (u.se) out.push(box('A seal makes it epic', '', '<ul class="hd-rows"><li>' + ilink(u.se[0]) + '<span class="hd-rt">PvP\u00a0rank\u00a0' + u.se[3] + '</span></li></ul>', '<p class="hd-foot">The Premier Emboldened ' + u.se[1] + ' Seal costs <b class="hd-hon">' + nf(u.se[2]) + '</b> Honor, at the same vendor</p>'));
+    if (u.dc) out.push(box('A mage turns it into one of these', u.dc.length, rowsOf(u.dc, function (r) { return ilink(r); }, 8), u.dr ? '<p class="hd-foot">Or, rarely, the ' + esc(u.dr[0]) + ', which turns a ' + inl(u.dr[1]) + ' into ' + inl(u.dr[2]) + '</p>' : ''));   // (an untranslated scroll)
     if (u.pt) out.push(box(u.pt.length > 1 ? 'Part of one of these' : 'Part of', '', rowsOf(u.pt, function (r) { return ilink(r); }, 10)));   // (put together by right-clicking: Sulfuras, a Darkmoon deck)
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q, x.gv), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
@@ -797,7 +811,7 @@
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
   }
   function glance(x) {   // what this item is about, in one row of chips (each jumps to its section)
-    var s = x.src || {}, u = x.use || {}, c = [];
+    var s = x.src || {}, u = x.use || {}, c = []; if (x.fv && x.pr) return '';
     var add = function (n, label, img, id) { if (n) c.push('<a class="hd-gl" href="#' + id + '"><img src="' + img + '" alt="">' + (n > 1 ? '<b>' + nf(n) + '</b> ' : '') + label + '</a>'); };
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     var bs = bosses(s.b, s.d, s.o), nb = bs.l.filter(function (b) { return b[1] !== 'Trash Drops'; }).length, nm = (s.dn || 0) - (s.d || []).length + bs.left.length, tr = bs.l.length > nb;
@@ -808,6 +822,10 @@
     add(s.pt ? 1 : 0, 'You put it together', '/assets/ui/profession.png', 'hd-get');
     add(s.st ? 1 : 0, 'New characters start with it', '/assets/ui/hl-quest.png', 'hd-get');
     add(s.bg ? 1 : 0, 'From a battleground', ICON + 'inv_bannerpvp_02.jpg', 'hd-get');
+    add(s.tk ? 1 : 0, 'From a raid token', '/assets/ui/skull.webp', 'hd-get');
+    add(s.up ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
+    add(s.se ? 1 : 0, 'Made with a seal', ICON + 'inv_bannerpvp_02.jpg', 'hd-get');
+    add(s.dc ? 1 : 0, 'A mage reads it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.cj ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
@@ -908,7 +926,7 @@
   }
   // where the recipe item itself comes from (its own page's data, scripts/recipe_source.py `from_item`)
   function wdLv(w) { return (w[2] > w[1] + 1 ? 'mostly level ' : 'level ') + (w[1] === w[2] ? w[1] : w[1] + '–' + w[2]); }   // (the levels of nine in ten of them: world_drops.py near())
-  function worldDrop(s) { return '<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, ' + wdLv(s.wd) + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.'; }
+  function worldDrop(s) { return '<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, ' + wdLv(s.wd).replace(/\d+–\d+/, '<span style="white-space:nowrap">$&</span>') + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.'; }
   function noSource(h) { return !(h.v || h.d || h.dn || h.b || h.q || h.o || h.ct || h.c || h.rep); }
   function craftedRow(r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + dash(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; }
   function learnPanel(r) {
