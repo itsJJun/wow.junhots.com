@@ -102,6 +102,7 @@
 .hd-lim { font-weight: 600; color: #ff9a4d; cursor: help; }
 .hd-more { all: unset; justify-self: start; margin-top: 2px; cursor: pointer; font-size: 12.5px; color: var(--hquiet); text-decoration: underline dotted; text-underline-offset: 3px; }
 .hd-more:hover { color: var(--hink); }
+.hd-foot.hd-say { font-size: 13.5px; color: var(--hbody); max-width: 70ch; } .hd-hon { font-weight: 600; color: var(--hbody); } .hd-tk .hd-rt { min-width: min-content; } .hd-tk .hd-rt span { white-space: nowrap; }
 .hd-foot { margin: 0; font-size: 12px; color: var(--hquiet); } .hd-first { padding: 6px 0 5px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 45%, transparent); }
 .hd-wd { margin: 0 0 2px; font-size: 13.5px; color: var(--hbody); } .hd-wd b { color: var(--hink); }
 .hd-il { display: inline-flex; align-items: center; gap: 7px; min-width: 0; text-decoration: none; font-weight: 500; }

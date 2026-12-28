@@ -792,7 +792,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
         list.push({ id: +id, it, ch: Math.min(100, exp * 100), lo: 1, hi: 1, exp, w: worth(+id), skin, cnt: rec[id], n, mine: 1 });
       });
     };
-    add(m[7], R && R.i, R ? R.n || 0 : 0, 0);
+    add(S.eko && m[10] ? m[7].concat(m[10]) : m[7], R && R.i, R ? R.n || 0 : 0, 0);
     if (S.skin) add(m[8], R && R.s, R ? R.sn || 0 : 0, 1);
     list.forEach(y => { y.pk = y.exp * y.w.each; });
     if (R && R.cn && R.c) list.push({ coin: 1, exp: 1, pk: R.c / R.cn, ch: 100, n: R.cn, w: { each: R.c / R.cn } });
@@ -821,7 +821,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (S.a === undefined) { S.a = L ? Math.max(1, L - 5) : 1; S.b = L ? Math.min(63, L + 2) : 60; }
   }
   function chips() {
-    const C = [['skin', 'I skin'], ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares', 'Adds rares and monsters that stand in one place only, and puts the most gold first, rare drops included']];
+    const C = [['skin', 'I skin'], ...(S.b >= 53 ? [['eko', "E'ko", "You have the Cache of Mau'ari in your bags: Winterspring's monsters drop E'ko then"]] : []), ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares', 'Adds rares and monsters that stand in one place only, and puts the most gold first, rare drops included']];
     $('chips').innerHTML = C.map(c => '<button class="chip' + (S[c[0]] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + !!S[c[0]] + '"' + (c[2] ? ' title="' + c[2] + '"' : '') + '>' + c[1] + '</button>').join('');
   }
   // stands in one place only (quest leaders and named ones): you wait minutes for each kill, so it is not one to farm. Shown with Rares.
@@ -843,7 +843,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (z[2] && !S.dun) return false;
     if (S.q) {
       const q = S.q.toLowerCase();
-      const R = recOf(m), ids = m[7].concat(m[8]).map(d => d[0]).concat(R ? Object.keys(R.i || {}).map(Number) : []);
+      const R = recOf(m), ids = m[7].concat(m[8], m[10] || []).map(d => d[0]).concat(R ? Object.keys(R.i || {}).map(Number) : []);
       if (m[1].toLowerCase().indexOf(q) < 0 && !ids.some(id => itemOf(id) && itemOf(id)[0].toLowerCase().indexOf(q) >= 0)) return false;
     }
     return true;
@@ -901,6 +901,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const notes = [];
     if (m[9] & 1) notes.push('Also drops random green and blue gear (not counted).');
     if (!S.skin && m[8].length) notes.push('Skinnable: turn on "I skin" to add the leather.');
+    if (!S.eko && m[10]) notes.push('With the <a href="/quest/975/cache-of-mauari">Cache of Mau\'ari</a> in your bags it also drops ' + m[10].map(d => esc(itemOf(d[0])[0])).join(' and ') + ': turn on "E\'ko" to add it.');
     if (hidden) notes.push(hidden + (hidden === 1 ? ' rare drop' : ' rare drops') + ' not shown, but counted (' + coin(hiddenPk) + ' per kill).');
     const dun = z[2] ? '<a href="/dungeons/">Dungeons page</a>' : '';
     return '<tr class="det"><td colspan="3"><div class="dgrid"><div>' +
