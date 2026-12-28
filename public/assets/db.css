@@ -503,3 +503,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 }
 .hd-rows:not(:has(.hq-fd:not([class="hq-fd "]))) :is(.hd-fds, .hq-fd) { display: none; }   /* no row says a side: no empty place for its dot */
 h1 .hd-tw { display: inline-block; text-wrap: balance; }
+.hd-np0.hd-noic { padding-left: 27px; }   /* (no icon of its own: its name starts under the one above) */

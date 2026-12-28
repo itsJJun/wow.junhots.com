@@ -821,7 +821,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (S.a === undefined) { S.a = L ? Math.max(1, L - 5) : 1; S.b = L ? Math.min(63, L + 2) : 60; }
   }
   function chips() {
-    const C = [['skin', 'I skin'], ...(S.b >= 53 ? [['eko', "E'ko", "You have the Cache of Mau'ari in your bags: Winterspring's monsters drop E'ko then"]] : []), ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares', 'Adds rares and monsters that stand in one place only, and puts the most gold first, rare drops included']];
+    const C = [['skin', 'I skin'], ...(S.b >= 53 ? [['eko', "E'ko", "E'ko are traded for Juju buffs. Winterspring's monsters drop them when you have the Cache of Mau'ari in your bags"]] : []), ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares', 'Adds rares and monsters that stand in one place only, and puts the most gold first, rare drops included']];
     $('chips').innerHTML = C.map(c => '<button class="chip' + (S[c[0]] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + !!S[c[0]] + '"' + (c[2] ? ' title="' + c[2] + '"' : '') + '>' + c[1] + '</button>').join('');
   }
   // stands in one place only (quest leaders and named ones): you wait minutes for each kill, so it is not one to farm. Shown with Rares.

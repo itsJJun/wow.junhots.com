@@ -733,7 +733,7 @@
       '<p class="hd-foot">Give the token to <span class="hd-np" data-npc="268044" tabindex="0">Loren Ravenlock</span> on Mount Hyjal, then do the quest</p>'));
     if (s.up) out.push(box('Made from', '', '<ul class="hd-rows"><li><span class="hd-il q1t">' + ic('inv_scroll_11', 'hd-ic s', 1) + nameOf(s.up[0]) + '</span><span class="hd-rt">rare</span></li><li>' + ilink(s.up[1]) + '</li></ul>',
       '<p class="hd-foot">Use the scroll on the weapon. A mage finds it, with luck, by reading untranslated scrolls at Comprehension ' + s.up[2] + '</p>'));
-    if (s.se) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.se[0]) + '</li><li><span class="hd-np0">Premier Emboldened ' + s.se[1] + ' Seal</span><span class="hd-rt">' + nf(s.se[2]) + ' Honor, PvP\u00a0rank\u00a0' + s.se[3] + '</span></li></ul>',
+    if (s.se) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.se[0]) + '<span class="hd-rt">' + nf(s.se[8]) + ' Honor, ' + s.se[9] + ' marks</span></li><li><span class="hd-np0 hd-noic">Premier Emboldened ' + s.se[1] + ' Seal</span><span class="hd-rt">' + nf(s.se[2]) + ' Honor, PvP\u00a0rank\u00a0' + s.se[3] + '</span></li></ul>',
       '<p class="hd-foot">Buy both from ' + npcName([s.se[4], s.se[6], '', 0, '', '', s.se[5]]) + ', ' + esc(s.se[7]) + '</p>'));
     if (s.qh) out.push(box('The quest says how', '', '<p class="hd-foot hd-say">' + esc(s.qh[3]) + '</p>'));   // (scripts/quest_item_source.py; the quest itself stands under "Needed for quests")
     if (s.dc) out.push(box('A mage reads it from these', '', rowsOf(s.dc[1], function (r) { return ilink(r); }), '<p class="hd-foot">Which scroll you get is luck</p>', '', 'Comprehension ' + s.dc[0]));
@@ -824,7 +824,7 @@
     add(s.bg ? 1 : 0, 'From a battleground', ICON + 'inv_bannerpvp_02.jpg', 'hd-get');
     add(s.tk ? 1 : 0, 'From a raid token', '/assets/ui/skull.webp', 'hd-get');
     add(s.up ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
-    add(s.se ? 1 : 0, 'A seal makes it', ICON + 'inv_bannerpvp_02.jpg', 'hd-get');
+    add(s.se ? 1 : 0, 'Made with a seal', ICON + 'inv_bannerpvp_02.jpg', 'hd-get');
     add(s.dc ? 1 : 0, 'A mage reads it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.cj ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');

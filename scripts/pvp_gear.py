@@ -12,7 +12,7 @@ Classic's own rank gear is in the game's files, but of 4,537 characters read on 
 and the vendors' windows do not have it: its pages lead to Forever's own (as Classic's Dungeon Set 2 does, scripts/set2.py).
 
 src.v = the vendor, hp = [Honor, marks, whose marks, the mark's item, PvP rank or 0]
-src.se = [the blue piece, slot, Honor for the seal, PvP rank, the vendor's id, 1 = has a card, name, where]    use.se = [the epic, slot, Honor, PvP rank]    fv = Forever's own"""
+src.se = [the blue piece, slot, Honor for the seal, PvP rank, the vendor's id, 1 = has a card, name, where, the blue piece's Honor, its marks]    use.se = [the epic, slot, Honor, PvP rank]    fv = Forever's own"""
 import glob, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from recipe_skill import PUB, dump, read
@@ -43,7 +43,7 @@ def want(P):
         rank = (re.match(r"Premier (.+?)'s ", x['n']) or [0, ''])[1]
         if x['c'] == 4 and x.get('cmn') and x['q'] == 3:
             k = x['cmn'], x['n'].split()[1]; s, e, seal = side[k], epic[(*k, slot(x))], SEAL[slot(x)]; sold(x, 'armor', s, ARMOR[slot(x)])
-            out[x['id']]['use'] = {'se': [card(e), *seal]}; out[e['id']] = {'src': {'se': [card(x), *seal, *SELL['armor', s][:3:2], SELL['armor', s][1], HALL[s]]}}
+            out[x['id']]['use'] = {'se': [card(e), *seal]}; out[e['id']] = {'src': {'se': [card(x), *seal, *SELL['armor', s][:3:2], SELL['armor', s][1], HALL[s], *ARMOR[slot(x)][:2]]}}
         elif rank in ('Grand Marshal', 'High Warlord'):
             sold(x, 'weapon', SIDE[rank], (22500, 20, AV) if x['inv'] == 17 else (10500, 10, DSI) if x['inv'] in (14, 23) else (12000, 10, DSI), 14)
         elif x['inv'] == 16: sold(x, 'rest', 'AH', ARMOR[16], 3)
