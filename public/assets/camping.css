@@ -18,9 +18,9 @@
 .cmpg tr.b td { background: color-mix(in srgb, var(--gold) 7%, transparent); }
 .cmpg tr.gh td { padding: 13px 8px 5px; font-size: 13px; color: var(--muted); background: none !important; } .cmpg tr.gh.g td { color: var(--gold); font-weight: 600; }
 .cp-g { white-space: nowrap; } .cp-no { color: var(--muted); cursor: help; }
-.cp-more { margin-top: 18px; } .cp-more summary { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--ink); cursor: pointer; list-style: none; } .cp-more summary::-webkit-details-marker { display: none; }
+.cp-more { margin: 18px 0 -6px; } .cp-more summary { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--ink); cursor: pointer; list-style: none; } .cp-more summary::-webkit-details-marker { display: none; }
 .cp-more summary::before { content: "▸"; color: var(--muted); } .cp-more[open] summary::before { transform: rotate(90deg); } .cp-more summary:hover { color: var(--gold); }
-.cp-asof { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); min-height: 18px; }
+.cp-asof { margin: 18px 0 0; font-size: 12.5px; color: var(--muted); } .cp-asof:empty { display: none; }
 @media (max-width: 760px) {
   .cmpg table { table-layout: auto; } .cmpg :is(th, td):is(.gv, .sm, .fr) { display: none; } .cmpg th:first-child { width: auto; } .cmpg .hq-tbl th.num { display: table-cell; width: 1%; white-space: nowrap; } .cmpg td.nm { width: 100%; max-width: 0; } .cmpg td.pr { vertical-align: top; }   /* the long last line runs on under the price */
   .cmpg td { padding: 9px 4px; } .cmpg .hq-tbl th:not(:has(button)) { padding: 6px 8px 6px 4px; } .cmpg tr.gh td { padding: 13px 4px 5px; }
