@@ -6701,7 +6701,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   {
     const pg = await newPage(), J = async p => (await (await fetch(BASE + p)).json()), at = async (p, w) => { await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + p, { waitUntil: 'load' }); };
     await at('', 1440);
-    const D = { quest: Object.keys((await J('quest/data/index.json')).q).length,    /* (its page counts what is on the auction house now too, so a round number) */ item: Object.values((await J('item/data/index.json')).i).filter(v => v[8] & 383).length, rares: Object.keys((await J('rares/data/rares.json')).r).length, recipe: Object.keys((await J('recipe/data/index.json')).r).length };
+    const D = { quest: Object.keys((await J('quest/data/index.json')).q).length,    /* (its page counts what is on the auction house now too, so a round number) */ item: Object.values((await J('item/data/index.json')).i).filter(v => v[8] & 383 && !v[12]).length, rares: Object.keys((await J('rares/data/rares.json')).r).length, recipe: Object.keys((await J('recipe/data/index.json')).r).length };
     const h = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ws-tc')].map(a => [a.getAttribute('href').replace(/\//g, ''), a.innerText.replace(/\s+/g, ' ')])));
     const off = Object.entries(D).filter(([k, n]) => !(h[k] || '').includes(' ' + (k === 'item' ? Math.round(n / 1000) * 1000 : n).toLocaleString('en-US') + ' ')).map(([k, n]) => k + ' ' + n + ': ' + h[k]);
     !off.length && /Counted every day/.test(h.census) && /What players wear/.test(h.enchants) ? ok('sweep26', '/', 'the numbers on the tiles are the pages\' own') : fail('sweep26', '/', JSON.stringify([off, h.census, h.enchants]));
