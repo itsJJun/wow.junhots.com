@@ -4196,7 +4196,7 @@ print(json.dumps([
         o.tap = [...new Set([...document.querySelectorAll('.st-skip, .ys-lt')].filter(seen).map(e => { const c = getComputedStyle(e); return [Math.round(e.offsetHeight), c.fontSize, c.fontWeight, c.borderRadius].join(' '); }))];
         o.arrow = [...document.querySelectorAll('#startSec .wf-fold path, #nextCard .nhd .wf-fold path')].filter(seen).concat(document.querySelector('#nbody .st-skip')).map(e => Math.round(e.getBoundingClientRect().right));
         // the longest zone name in the place under the stop's name: none of its words lies under "Skip" (board, 28 Dec: "level 36" did)
-        o.under = [...document.querySelectorAll('.stop .st-skip')].filter(seen).map(b => { const p = b.closest('.stop').querySelector('.where'), old = p.textContent; p.textContent = 'Stranglethorn Vale 48.6, 55.6 · level 36'; const k = b.getBoundingClientRect(),
+        o.under = [...document.querySelectorAll('.stop .st-skip')].filter(seen).map(b => { const p = b.closest('.stop').querySelector('.where'), old = p.textContent; p.textContent = 'Stranglethorn Vale 48.6, 55.6 · level\u00a036'; const k = b.getBoundingClientRect(),
           hit = [...box(p)].some(c => c.right > k.left && c.left < k.right && c.bottom > k.top && c.top < k.bottom); p.textContent = old; return hit; });
         return o; });
       g.under.length && !g.under.includes(true) && g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 && g.start.length === 1 && g.tap.length === 1 && parseInt(g.tap[0]) >= 44 && g.arrow.length === 3 && Math.max(...g.arrow) - Math.min(...g.arrow) <= 2 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
@@ -4967,7 +4967,7 @@ print(json.dumps([
       Object.keys(P).length ? fail('search', '/item/', 'raid tokens and scrolls: ' + JSON.stringify(P).slice(0, 600)) : ok('search', '/item/', 'raid tokens, Onyxia, mage swords and scrolls say where they come from'); await pg.context().close(); }
     // (28 Dec) Forever's PvP gear, its sellers for a standing, and what a quest says about its thing: about 700 pages said "We don't know a source", and Classic's rank gear, which nobody can get, led nowhere
     { const P = {}, pg = await newPage(); await pg.setViewportSize({ width: 360, height: 800 });
-      for (const s of ['pvp_gear', 'rep_sellers', 'quest_item_source', 'farm_eko']) { const r = require('child_process').spawnSync('python3', [path.join(__dirname, s + '.py'), '--check'], { encoding: 'utf8' }); if (r.status) P[s] = (r.stdout + r.stderr).trim().split('\n').pop().slice(0, 200); }
+      for (const s of ['pvp_gear', 'rep_sellers', 'quest_item_source', 'farm_eko', 'page_stats']) { const r = require('child_process').spawnSync('python3', [path.join(__dirname, s + '.py'), '--check'], { encoding: 'utf8' }); if (r.status) P[s] = (r.stdout + r.stderr).trim().split('\n').pop().slice(0, 200); }
       for (const [i, want] of [[272739, /Captain Dirgehammer.*9,350.*15 .*Arathi Basin/], [272761, /Made with a seal.*Premier Beasthide Tunic\s*9,350 Honor, 15 marks.*Premier Emboldened Chest Seal/], [272604, /PvP\srank\s14/], [16476, /Premier /], [18437, /Premier /], [276939, /Vayn Moongaze/], [275983, /Nelanna Keeneye/], [6718, /The quest says how\s*.*[Ff]ish/]]) {
         await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq.hd') && !document.querySelector('.hq-loading')), 8000);
         P[i] = await pg.evaluate(() => (document.documentElement.scrollWidth > innerWidth + 1 ? 'too wide: ' : '') + document.querySelector('.hq.hd').textContent.replace(/[ \n]+/g, ' ')); if (want.test(P[i]) && !/^too wide|We don't know/.test(P[i])) delete P[i]; else P[i] = P[i].slice(-300); }
@@ -7007,7 +7007,8 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: (\+\d+% better than|big upgrade over) Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: (\+\d+% better than|big upgrade over) Combatant Claymore$/],
       ['yours goes over to the off hand', ONE, [790, "Forester's Axe"], /^▲With your Prison Shank in the off hand: \+\d+% better than Prison Shank alone$/],
       ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+%\)$/],
-      ['a page the gear file does not have, with a chance on hit (26 Dec)', TRI, [278304, 'Prism of Duality'], /^Effect not counted\. By its stats alone, \d+% less than Briarwood Reed/]];
+      ['a page the gear file does not have, with a chance on hit (26 Dec)', TRI, [278304, 'Prism of Duality'], /^Effect not counted\. By its stats alone, \d+% less than Briarwood Reed/],
+      ["Forever's own PvP gear, which the gear file doesn't have (28 Dec: \"Not rated\")", ONE, [272604, "Premier High Warlord's Greatsword"], /^▲(\+\d+% better than|Big upgrade over) Prison Shank/i], ["a ring of The Watchers (28 Dec: \"Not rated\")", TRI, [275977, "Watcher's Signet of Brilliance"], /^▲Fills an empty slot/]];
     const pg = await newPage(); let last = null, pairGain = 0;
     for (const [what, f, it, re] of cases) {
       await pg.goto(BASE + 'item/' + it[0], { waitUntil: 'load' });
