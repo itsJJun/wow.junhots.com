@@ -1531,11 +1531,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   if (!S.cls) {
     if (S.gear && S.gear.cls) { S.cls = S.gear.cls; S.race = S.gear.race || S.race; }
     else if (legacy) { S.cls = "WARLOCK"; S.race = S.race || 2; if (S.gear) S.gear.cls = "WARLOCK"; }
-    else S.cls = "WARRIOR";
+    else { S.cls = "WARRIOR"; S.spec = "arms"; }   // (nobody known: the character this page opens on)
   }
   // "My character", shared with the other pages (theme.py WFCHAR): it wins at start, and every save updates it
   const CH = window.WFCHAR ? WFCHAR.get() : {};
-  if (CH.cls) { const same = CH.cls === S.cls; if (!same) S.got = {}; S.cls = CH.cls; S.spec = CH.spec || (same ? S.spec : null); }
+  if (CH.cls) { const same = CH.cls === S.cls; if (!same) S.got = {}; S.cls = CH.cls; S.spec = CH.spec || (same && store.cls ? S.spec : null); }
   if (CH.race) S.race = CH.race;
   if (CH.level) S.level = CH.level;
   if (CH.tailoring != null) S.skill.tailoring = CH.tailoring;
@@ -1551,13 +1551,14 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   // ---------- classes, specs, races (Forever Leveling BiS Player.lua) ----------
   const CLASSES = [[1, "WARRIOR", "Warrior"], [2, "PALADIN", "Paladin"], [3, "HUNTER", "Hunter"], [4, "ROGUE", "Rogue"], [5, "PRIEST", "Priest"], [7, "SHAMAN", "Shaman"], [8, "MAGE", "Mage"], [9, "WARLOCK", "Warlock"], [11, "DRUID", "Druid"]];
   const SPECS = { WARRIOR: ["arms", "fury", "protection"], PALADIN: ["holy", "protection", "retribution"], HUNTER: ["beastmastery", "marksmanship", "survival", "survivalmelee"], ROGUE: ["assassination", "combat", "subtlety"], PRIEST: ["discipline", "holy", "shadow"], SHAMAN: ["elemental", "enhancement", "restoration"], MAGE: ["arcane", "fire", "frost"], WARLOCK: ["affliction", "demonology", "destruction"], DRUID: ["balance", "feral", "bear", "restoration"] };
+  const LEVELS_AS = { WARRIOR: "protection", PALADIN: "retribution", HUNTER: "beastmastery", ROGUE: "combat", PRIEST: "shadow", SHAMAN: "enhancement", MAGE: "frost", WARLOCK: "demonology", DRUID: "feral" };   // no spec known: the class guide's (site.js wsSpec)
   const SPEC_LABEL = { beastmastery: "Beast Mastery", survival: "Survival (ranged)", survivalmelee: "Survival (melee)", feral: "Feral (cat)", bear: "Feral (bear)" };
   const specLabel = k => SPEC_LABEL[k] || (k ? k[0].toUpperCase() + k.slice(1) : "");
   const CLASS_COLOR = { WARRIOR: "#c79c6e", PALADIN: "#f58cba", HUNTER: "#abd473", ROGUE: "#fff569", PRIEST: "#e8e8e8", SHAMAN: "#0070de", MAGE: "#69ccf0", WARLOCK: "#9482c9", DRUID: "#ff7d0a" };
   const P = {};
   function fixProfile() {
     let c = CLASSES.find(x => x[1] === S.cls); if (!c) { c = CLASSES[0]; S.cls = c[1]; }
-    if (!SPECS[S.cls].includes(S.spec)) S.spec = SPECS[S.cls][0];
+    if (!SPECS[S.cls].includes(S.spec)) S.spec = LEVELS_AS[S.cls];
     const ok = DB.races.filter(r => r.cl.includes(c[0]));
     let r = ok.find(x => x.id === +S.race);
     if (!r) { const was = DB.races.find(x => x.id === +S.race); r = (was && ok.find(x => x.f === was.f)) || ok.find(x => x.f === "Horde") || ok[0]; S.race = r.id; }  // Horde first: the built-in prices are a Horde auction house

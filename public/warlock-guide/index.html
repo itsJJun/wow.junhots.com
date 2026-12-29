@@ -288,7 +288,7 @@ nav.tabs button[aria-selected="true"] img { filter: none; }
 
 /* Boxes and item lists */
 .cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(206px, 100%), 1fr)); gap: 7px; }
-#campCards { grid-template-columns: repeat(auto-fit, minmax(min(258px, 100%), 1fr)); }
+#campRows { grid-template-columns: minmax(0, 1fr); }
 #cDun { grid-column: 1 / -1; }
 .dchips { display: flex; flex-wrap: wrap; gap: 5px; }
 .dchips span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px 2px 2px; }
@@ -1085,7 +1085,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <div class="panel-head"><h2 id="h-camp" class="h2i"><img data-icon="spell_fire_fire" alt="">Professions and campfire buffs</h2></div>
     <div class="cards" id="profCards"></div>
     <p class="muted" style="font-size:14px"><b style="color:var(--ink)">Campfires are new on Forever.</b> Anyone with Cooking can build one. Up to three players with the right professions can each add one piece to it. Sit or craft next to the fire for 60 seconds to get the buffs. A camp buff and the matching class buff (for example Fish Bowl and Blessing of Kings) don't stack.</p>
-    <div class="cards" id="campCards"></div>
+    <div class="wands" id="campRows"></div>
+    <p class="muted" style="font-size:13px">The three that help you most at your level. <a id="campAll" style="white-space:nowrap" href="/camping/?c=warlock&amp;s=demonology">All camp items and what they cost →</a></p>
   </section>
 
   <section class="panel" data-tab="demons" id="pets" aria-labelledby="h-pets">
@@ -1326,14 +1327,6 @@ const PROFS = [
   ['trade_engraving', 'Enchanting', 'Pairs with Tailoring', 'Makes the Lesser (5) and Greater (13) Magic Wands, and most later wands. Disenchant the gear you craft and the greens you find.'],
   ['spell_holy_sealofsacrifice', 'First Aid', 'Secondary, take it', 'Bandages from cloth heal you and your demon between fights. Keep it leveled as you go.']
 ];
-const CAMP = [
-  ['inv_misc_pelt_wolf_01', 'Camp Chair', 'Skinning', '+2% spell crit. Your DoTs can crit, so this is good for you.', 'Same as Moonkin Form'],
-  ['inv_banner_03', 'Faction Banner', 'Tailoring', 'More Spirit, so more mana from Life Tap. You can place this one.', 'Same as Divine Spirit'],
-  ['inv_misc_candle_01', 'Incense Candle', 'Herbalism', 'More Intellect, so a bigger mana pool.', 'Same as Arcane Intellect'],
-  ['spell_nature_manaregentotem', 'Mana Well', 'Alchemy', 'Gives mana every 5 sec, on top of your drains and Life Tap.', 'Same as Blessing of Wisdom'],
-  ['trade_fishing', 'Fish Bowl', 'Fishing', '+8% to all stats. Very useful while leveling.', 'Same as Blessing of Kings'],
-  ['trade_leatherworking', 'Camp Tent', 'Leatherworking', 'Builds rested experience, up to 5% of a level. Does nothing if you already have more stored.', '']
-];
 const UTIL = [
   ['spell_shadow_possession', 'Fear', 'Makes one enemy run away in fear. Damage can break it, so let DoT ticks do the work.'],
   ['spell_shadow_deathscream', 'Howl of Terror', 'Fears every enemy close to you. Run into melee range and press it when a pull goes wrong.'],
@@ -1362,11 +1355,13 @@ const SPC = [
   ['spell_shadow_haunting', 'Drain Soul', 50, 'per tick 10%'], ['spell_shadow_requiem', 'Siphon Life', 50, 'Affliction'],
   ['spell_fire_soulburn', 'Searing Pain', 42.9, ''], ['spell_shadow_deathcoil', 'Death Coil', 21.4, '']
 ];
+function renderCamp() {   // the best three at your level, the same as on /camping/
+  const at = L; document.getElementById('campAll').href = '/camping/?c=warlock&s=demonology&l=' + L; if (window.wsCamp) wsCamp('WARLOCK', 'demonology', at, WSIDE()).then(R => { if (at === L) document.getElementById('campRows').innerHTML = R.map((x, i) => `<div class="wand"><div class="lv">${i + 1}</div>${wandImg([0, 0, 0, x.ic], 'm')}<div><h3><a href="${x.url}">${x.n}</a></h3><p>Placed with ${x.p}. Doesn't stack with ${x.no}</p></div><div class="why">${x.g.split(', ')[0]}<small>${x.g.split(', ').slice(1).join(', ')}</small></div></div>`).join(''); });
+}
 function renderGear() {
   document.getElementById('statRows').innerHTML = STATS.map(([ic, n, t], i) => `<div class="stat"><div class="no">${i + 1}</div>${img(ic, 'm')}<div><h3>${n}</h3><p>${t}</p></div></div>`).join('');
   document.getElementById('consBoxes').innerHTML = CONS.map(([h, p, items]) => `<div class="box"><h3>${h}</h3><p>${p}</p><div class="items">${items.map(([ic, t]) => `<div class="item">${img(ic, 's')}<span>${t}</span></div>`).join('')}</div></div>`).join('');
   document.getElementById('profCards').innerHTML = PROFS.map(([ic, n, w, t], i) => `<div class="mini ${i === 0 ? 'active' : ''}" style="--c:${i === 2 ? 'var(--muted)' : 'var(--gold)'}">${img(ic, 'l')}<span class="when">${w}</span><h3>${n}</h3><p>${t}</p></div>`).join('');
-  document.getElementById('campCards').innerHTML = CAMP.map(([ic, n, prof, t, same]) => `<div class="mini ${prof === 'Tailoring' ? 'active' : ''}" style="--c:var(--dest)">${img(ic, 'l')}<span class="when">From ${prof}</span><h3>${n}</h3><p>${t}${same ? ` <span style="opacity:.75">${same}, so they don't stack.</span>` : ''}</p></div>`).join('');
   const max = 400;
   document.getElementById('spc').innerHTML = SPC.map(([ic, n, v, note]) => `<div class="spr" ${tipAttrs(n, v + '% of Spell Power', note ? note.replace('learned late', 'A late spell, not part of your leveling rotation').replace(/^Affliction$/, 'An Affliction talent, not in your Demonology build') : '', '')}><span class="nm">${img(ic, 's')}${n}${note === 'learned late' ? ' <small>(late)</small>' : note === 'Affliction' ? ' <small>(not in your build)</small>' : ''}</span><span class="sbar"><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><span class="v">${v}%</span></div>`).join('');
   document.getElementById('utilCards').innerHTML = UTIL.map(([ic, n, t]) => `<div class="mini" style="--c:var(--aff)">${img(ic, 'l')}<span class="when">Utility</span><h3>${n}</h3><p>${t}</p></div>`).join('');
@@ -1689,7 +1684,7 @@ function setLevel(v) {
   L = Math.max(1, Math.min(60, Math.round(+v) || 1));
   document.getElementById('lvl').value = L;
   document.getElementById('lvlNum').value = L;
-  renderNow(); renderTrees(); renderRoad(); renderMarks(); renderDungeons(); renderWands();
+  renderNow(); renderTrees(); renderRoad(); renderMarks(); renderDungeons(); renderWands(); renderCamp();
   try { localStorage.setItem('wl-level', L); localStorage.setItem('wl-me', myLv()); } catch (e) {}
   if (levelInAddr) { const q = new URLSearchParams(location.search); q.set('l', L); history.replaceState(history.state, '', location.pathname + '?' + q + location.hash); }   // a copied link opens at the same level (as on the other class guides)
 }
@@ -1739,8 +1734,8 @@ let start = 10;
 // a shared link, then where you left the slider, unless you leveled up since: then your own level
 try { const me = myLv(), kept = +localStorage.getItem('wl-level'); start = +new URLSearchParams(location.search).get('l') || (me && +localStorage.getItem('wl-me') !== me ? me : kept || me) || 10; } catch (e) {}
 setLevel(start); levelInAddr = true;
-document.addEventListener('DOMContentLoaded', () => { renderNow(); renderWands(); });   // site.js is there now: your side's wands and today's prices
-{ const follow = () => { renderNow(); renderWands(); const me = myLv(); if (me && +localStorage.getItem('wl-me') !== me) setLevel(me); }; addEventListener('ws-char', follow); if (window.WFCHAR) WFCHAR.on(follow); }   // a file loaded here or in another tab
+document.addEventListener('DOMContentLoaded', () => { renderNow(); renderWands(); renderCamp(); });   // site.js is there now: your side's wands and today's prices
+{ const follow = () => { renderNow(); renderWands(); renderCamp(); const me = myLv(); if (me && +localStorage.getItem('wl-me') !== me) setLevel(me); }; addEventListener('ws-char', follow); if (window.WFCHAR) WFCHAR.on(follow); }   // a file loaded here or in another tab
 let startTab = location.hash.slice(1);
 if (!TABS.includes(startTab)) { try { startTab = localStorage.getItem('wl-tab') || 'now'; } catch (e) { startTab = 'now'; } }
 showTab(startTab, false);

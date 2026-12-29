@@ -56,8 +56,11 @@
       $('#cpLv').value = LV; var s = $('#cpCls'); s.value = CL ? CL + ' ' + SP : ''; if (s.options[0].value === '' && CL) s.remove(0);
     }
     function setL(v) { LV = Math.max(1, Math.min(60, Math.round(+v) || LV)); controls(); draw(); }
-    // your character: the loaded file first, then My character. A new one wins over what you looked at here
+    // your character: the loaded file first, then My character. A new one wins over what you looked at here; a link from a class guide
+    // (?c=warlock&s=demonology&l=57&f=H) opens with its own, so both pages say the same
+    var Q = new URLSearchParams(location.search), qc = String(Q.get('c') || '').toUpperCase(), linked = false;
     function follow() {
+      if (!linked && D.best[qc]) { linked = true; var m0 = A.me(D.best) || {}; cur = [m0.cls, m0.spec, m0.cls ? m0.lv : A.siteChar().level, A.myFac()].join(); CL = qc; SP = wsSpec(qc, Q.get('s') || ''); if (!D.best[CL][SP]) SP = Object.keys(D.best[CL])[0]; LV = Math.max(1, Math.min(60, Math.round(+Q.get('l')) || 20)); controls(); draw(); return; }
       var m = A.me(D.best) || {}, c = A.siteChar(), k = [m.cls, m.spec, m.cls ? m.lv : c.level, A.myFac()].join(); if (k === cur) { draw(); return; }
       cur = k; CL = m.cls || ''; SP = m.spec || ''; LV = Math.max(1, Math.min(60, +(m.cls ? m.lv : c.level) || 20)); controls(); draw();
     }

@@ -329,4 +329,4 @@ html.ws-site:not([data-theme="light"]) .cg-tree { background: #231e19; }
 .cg-past { display: grid; } .cg-past > summary { cursor: pointer; width: fit-content; padding: 6px 8px; font-size: 13px; color: var(--muted); } .cg-past > summary:hover { color: var(--ink); }
 .cg-past[open] > summary { margin-bottom: 4px; }
 /* a second title in a tab stands with its own list, not with the note above it */
-.cg-panel > * + .cg-ph { margin-top: 24px; }
+.cg-panel > * + .cg-ph { margin-top: 24px; } #cg-camp .cg-ph { margin: 24px 0 8px; } #cg-camp > .mut { margin-top: 8px; }
