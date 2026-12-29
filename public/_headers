@@ -26,6 +26,9 @@
   Cache-Control: no-store
   X-Robots-Tag: noindex
 
+/bring/*
+  X-Robots-Tag: noindex
+
 /assets/i/*
   Cache-Control: public, max-age=31536000, immutable
 

@@ -823,7 +823,7 @@ def build_setup():
             '<li><b>Bags and bank:</b> open your bank and mailbox, then <code>/reload</code>.</li></ul>'
             '<h2>3. Load them on this site</h2>'
             '<p><b>Load game files</b>, then <b>Pick WTF folder</b>: <code>World of Warcraft\\_forever_\\WTF</code>. Files stay in your browser.</p>'
-            '<p><a class="ws-cta" href="#" data-ws-open-files>Load game files</a></p></div>' % rows)
+            '<p><a class="ws-cta" href="#" data-ws-open-files>Load game files</a></p>%s</div>' % (rows, BRING_SETUP))
     os.makedirs(os.path.join(PUB, 'setup'), exist_ok=True)
     open(os.path.join(PUB, 'setup/index.html'), 'w', encoding='utf-8').write(
         own_page('/setup/', 'Set up once · WoW Forever · jjWoW', 'Which addons to install and how to load your WoW Forever files into the tools.', body, active_top='setup'))
@@ -994,6 +994,26 @@ def build_ah():
     open(os.path.join(PUB, 'auction-house/index.html'), 'w').write(add_art(page, CAT_OF.get('tailoring')))
 
 
+# The hand-over between the site's two addresses (the move to wow.itsjjun.com, 29 Dec): saved settings stay with the address they were
+# saved on, so /bring/ passes them on (public/bring/bring.js tells how). A light page of its own: no menu, no site.js, no analytics.
+BRING_SETUP = ('<section id="wsBring" class="ws-bring" hidden><h2>Used the site before at wow.junhots.com?</h2>'
+               '<p>Your character, gear and choices from there can come here. They replace what you set here.</p>'
+               '<p><button type="button" class="own-btn own-alt" data-ws-bring>Bring my settings over</button></p></section>')
+
+
+def build_bring():
+    os.makedirs(os.path.join(PUB, 'bring'), exist_ok=True)
+    open(os.path.join(PUB, 'bring/index.html'), 'w', encoding='utf-8').write(
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<title>Bringing your settings over · jjWoW</title>\n<meta name="robots" content="noindex">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
+        '<style>html { color-scheme: dark; background: #110e0b; color: #ece2cc; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; } '
+        'body { min-height: 90vh; margin: 0; display: grid; place-content: center; text-align: center; padding: 0 20px; } p { margin: 0 0 6px; } '
+        'a { color: %s; } .w { opacity: 0; animation: w 0s 5s forwards; } @keyframes w { to { opacity: 1; } }</style>\n</head>\n<body>\n'
+        '<p>Bringing your settings over…</p>\n<p class="w"><a id="go" href="/">Go on without them</a></p>\n'
+        '<noscript><p>This needs JavaScript. <a href="/">Open jjWoW</a></p></noscript>\n'
+        '<script src="/bring/bring.js"></script>\n</body>\n</html>\n' % ACCENT)
+
+
 def build_404():
     body = page_head('/assets/icons/inv_misc_map08.webp', 'Page not found', 'That page does not exist (any more). <button type="button" class="ws-lk" data-ws-search>Search the site</button> or <a href="/">go to all tools</a>.')
     old = os.path.join(PUB, '404.html')   # "Did you mean" and its script (23 Dec) are kept as they stand in the page
@@ -1058,6 +1078,7 @@ def main():
     build_setup()
     build_admin()
     build_404()
+    build_bring()
     build_quest()
     build_db()
     build_gather()

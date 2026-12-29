@@ -74,6 +74,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..', 'public');
+const SITE = JSON.parse(fs.readFileSync(path.join(__dirname, '../site.json'), 'utf8')).url;   // the site's address (it moves: never type it in here)
 // the Guide's people whose real spot is off their zone map (out at sea): may sit past the map's edge; "seaspots" checks them
 const SEA = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/guide-npc-spots.json'), 'utf8'))).filter(k => !k.startsWith('_')));
 const fails = [];
@@ -248,7 +249,7 @@ async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Da
 function pages() {
   const out = [''];
   for (const d of fs.readdirSync(ROOT)) {
-    if (['assets', 'data', 'downloads', 'admin'].includes(d)) continue;
+    if (['assets', 'data', 'downloads', 'admin', 'bring'].includes(d)) continue;   // (bring: a page that only passes you on, block bring)
     if (fs.existsSync(path.join(ROOT, d, 'index.html'))) out.push(d + '/');
   }
   return out;
@@ -358,6 +359,68 @@ print(json.dumps([
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
   }
 
+  // ---- bring: the two addresses and the page that carries saved settings from the old one to the new one (29 Dec, the move) ----
+  // A small stand-in for Cloudflare's forward: browsers that weren't sent over yet go through /bring/, everyone else straight to the same page.
+  if (!process.env.BASE) {
+    console.log('bring: saved settings come along to wow.itsjjun.com');
+    const bad = [], hits = [], O = 'http://' + 'wow.junhots.com', N = 'http://' + 'wow.itsjjun.com'; let fwd = true;
+    const srv2 = http.createServer((q, r) => {
+      const host = q.headers.host.split(':')[0], u = q.url; hits.push(host + u);
+      const from = fwd && host === 'wow.junhots.com' ? N : '';
+      if (from && !/^\/(bring|api)\//.test(u)) {
+        const via = !/ws_moved=1/.test(q.headers.cookie || '') && q.headers['x-visitor'];   // (Cloudflare looks at Sec-Fetch-Dest: document, which browsers send on https only)
+        r.writeHead(302, { location: via ? from + '/bring/?to=' + u : from + u }); return r.end();
+      }
+      const f = /^\/bring\/(\?|$)/.test(u) ? 'bring/index.html' : u.startsWith('/bring/bring.js') ? 'bring/bring.js' : null;
+      r.writeHead(200, { 'content-type': f && /js$/.test(f) ? 'text/javascript' : 'text/html', 'referrer-policy': 'strict-origin-when-cross-origin' });
+      r.end(f ? fs.readFileSync(path.join(ROOT, f)) : '<!doctype html><title>page</title>page');
+    });
+    await new Promise(res => srv2.listen(0, '127.0.0.1', res));
+    const at = '127.0.0.1:' + srv2.address().port;
+    const b2 = await chromium.launch({ args: [`--host-resolver-rules=MAP wow.junhots.com:80 ${at}, MAP wow.itsjjun.com:80 ${at}, MAP elsewhere.test:80 ${at}`, '--no-proxy-server', `--unsafely-treat-insecure-origin-as-secure=${O},${N}`] });
+    const SAVED = { 'wf-char': '{"level":42,"cls":"WARLOCK"}', 'wf-theme': 'light', 'ws.side': 'mini', 'route.done': '[1,2,3]', 'na\u00efve \u2603': 'tau\u00dfend \ud83d\udc7b', empty: '' };
+    const OWN = { 'wf-ah': 'x'.repeat(5000), 'ws.files': '{"snap":{"name":"GearSnapshot.lua"}}', 'ws.dir': 'WTF', 'ws.owner': '1', 'ws.fbseen': '5', 'ws.fed./x.snap': '1' };
+    const store = pg => pg.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
+    const fill = (pg, o) => pg.evaluate(o => { for (const k in o) localStorage.setItem(k, o[k]); }, o);
+    const person = async (old, neu) => { const c = await b2.newContext({ extraHTTPHeaders: { 'x-visitor': '1' } }), pg = await c.newPage(); fwd = false;
+      if (old) { await pg.goto(O + '/x'); await fill(pg, old); } if (neu) { await pg.goto(N + '/x'); await fill(pg, neu); } fwd = true; hits.length = 0; return pg; };
+    const land = async (pg, url, want) => { await pg.goto(url).catch(() => {}); if (!await until(pg, () => pg.url() === want, 15000)) bad.push(url + ' ended on ' + pg.url().slice(0, 90) + ', want ' + want); await pg.waitForLoadState(); };
+    const same = (got, want, what) => { for (const k in want) if (got[k] !== want[k]) bad.push(what + ': ' + k + ' is ' + String(got[k]).slice(0, 40)); };
+    {   // an old link with ? and #: the same page, every setting as it was, the owner's mark and game files stay behind
+      const pg = await person({ ...SAVED, ...OWN }), p = '/item/6550/x?a=1&b=%2Fc#top'; await land(pg, O + p, N + p);
+      const s = await store(pg); same(s, SAVED, 'carried'); for (const k in OWN) if (k in s) bad.push(k + ' came along');
+      const m = JSON.parse(s['ws.moved'] || '{}'); if (m.n !== 6 || m.files !== 1) bad.push('ws.moved says ' + s['ws.moved']);
+      hits.length = 0; await land(pg, O + '/setup/?x=1', N + '/setup/?x=1'); if (hits.some(h => /bring/.test(h))) bad.push('the second old link went through /bring/ again');
+      if (await pg.evaluate(() => sessionStorage.length)) bad.push('something is left in the tab: ' + await pg.evaluate(() => JSON.stringify(sessionStorage)));
+      // the forward is off again (undo): the old address still has everything, and can be asked the other way round
+      fwd = false; await fill(pg, { fresh: 'made here' }); await pg.goto(O + '/x'); same(await store(pg), { ...SAVED, ...OWN }, 'undo');
+      await land(pg, O + '/bring/?to=/back', O + '/back'); same(await store(pg), { ...SAVED, ...OWN, fresh: 'made here' }, 'the other way round'); await pg.context().close(); }
+    {   // choices made at the new address win, unless the button on Set up once was pressed
+      const pg = await person(SAVED, { 'wf-theme': 'dark' }); await land(pg, O + '/x', N + '/x'); same(await store(pg), { ...SAVED, 'wf-theme': 'dark' }, 'newer choice');
+      await pg.evaluate(() => sessionStorage.setItem('ws.bringall', '1')); await land(pg, N + '/bring/', N + '/setup/'); same(await store(pg), SAVED, 'the button'); await pg.context().close(); }
+    {   // nobody else can put anything in: no number, a wrong number, a made-up page
+      const pg = await person(null), junk = 'p' + Buffer.from('{"d":{"evil":"1"}}').toString('base64url');
+      let sm = 5381; for (const c of junk) sm = (sm * 33 ^ c.charCodeAt(0)) >>> 0; const id = junk.length.toString(36) + '-' + sm.toString(36);   // (a link that is right in every way but the number)
+      for (const h of [`#ws1.00.0.1.${id}.${junk}`, `#ws1.0123456789abcdef.0.1.${id}.${junk}`, '#ws1.', '#ws1.zz']) { await land(pg, 'about:blank', 'about:blank'); await land(pg, N + '/bring/' + h, N + '/'); }
+      for (const to of ['//elsewhere.test/', '/\\elsewhere.test/', 'http://elsewhere.test/', 'javascript:alert(1)', '/bring/']) { await land(pg, 'about:blank', 'about:blank'); await land(pg, N + '/bring/?to=' + to, N + '/'); }
+      if ('evil' in await store(pg)) bad.push('a link from elsewhere wrote into the saved settings');
+      const el = await pg.context().newPage(); await el.goto('http://elsewhere.test/bring/?to=/a'); await until(el, () => el.url().endsWith('/a')); if (!el.url().startsWith('http://elsewhere.test/a')) bad.push('another address (a preview) was sent to ' + el.url());
+      await pg.context().close(); }
+    {   // search engines and link previews get the plain forward
+      const r = await new Promise(res => http.get({ host: '127.0.0.1', port: srv2.address().port, path: '/item/1', headers: { host: 'wow.junhots.com' } }, res)); if (r.headers.location !== N + '/item/1') bad.push('a search engine is sent to ' + r.headers.location); r.resume(); }
+    {   // a very big save (random text, so it hardly packs) comes in parts, whole; a browser without the packer sends it plain
+      let x = 7, big = ''; while (big.length < 2.2e6) { x = (x * 48271) % 2147483647; big += x.toString(36); }
+      const pg = await person({ big, small: 's' }); await land(pg, O + '/x', N + '/x'); const s = await store(pg); if (s.big !== big || s.small !== 's') bad.push('a 2.2 MB save came as ' + (s.big || '').length);
+      if (hits.filter(h => /^wow\.junhots\.com\/bring\/\?n=/.test(h)).length < 2) bad.push('the big save was not split'); await pg.context().close();
+      const pl = await person({ ...SAVED }); await pl.addInitScript(() => { delete window.CompressionStream; }); await land(pl, O + '/x', N + '/x'); same(await store(pl), SAVED, 'without the packer'); await pl.context().close(); }
+    // the rest of the site: not in the page list, search engines keep out, and the button stays hidden on the old address
+    const bh = fs.readFileSync(path.join(ROOT, 'bring/index.html'), 'utf8'); if (!/noindex/.test(bh) || /site\.js|beacon/.test(bh)) bad.push('bring/index.html: wants noindex, and no site.js or analytics');
+    if (/\/bring\//.test(fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8'))) bad.push('sitemap.xml lists /bring/');
+    if (!/<section id="wsBring" class="ws-bring" hidden>.*data-ws-bring/.test(fs.readFileSync(path.join(ROOT, 'setup/index.html'), 'utf8'))) bad.push('setup/: the hidden "Bring my settings over" is gone');
+    await b2.close(); srv2.close();
+    bad.length ? fail('bring', '/bring/', bad.slice(0, 6).join(' | ')) : ok('bring', '/bring/', 'same page, every setting, both ways; newer choices win; nothing gets in from elsewhere; 2.2 MB comes whole');
+  }
+
   // ---- address: the site's address is set once, in site.json (23 Dec), so a move to another address is a small change ----
   // Scripts and jobs read it there; the Worker's route and every address in the built pages must be the same one.
   {
@@ -368,7 +431,7 @@ print(json.dumps([
     if (!read('wrangler.jsonc').includes('{ "pattern": "' + host + '", "custom_domain": true }')) bad.push('wrangler.jsonc: no route for ' + host);
     // code and jobs: no address of ours typed in (whole-line comments may name it)
     const walkA = d => fs.readdirSync(path.join(REPO, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkA(d + '/' + e.name) : /\.(js|cjs|mjs|py|yml)$/.test(e.name) ? [d + '/' + e.name] : []);
-    const typed = new RegExp('https?://' + host.replace(/\./g, '\\.') + '(?![\\w.-])');
+    const typed = new RegExp('https?:(?:\\\\?/){2}' + host.replace(/\./g, '\\\\?\\.') + '(?![\\w.-])');   // (inside a pattern too: https:\/\/wow\.…)
     for (const f of [...walkA('src'), ...walkA('scripts'), ...walkA('.github/workflows')])
       read(f).split('\n').forEach((l, i) => { if (typed.test(l) && !/^\s*(#|\/\/|\*)/.test(l)) bad.push(f + ':' + (i + 1) + ': the address is typed in, read site.json instead'); });
     // the built pages: canonical and link preview addresses, the page list, robots.txt
@@ -458,7 +521,7 @@ print(json.dumps([
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
     const names = [...src.split('export const AI_BOTS = [')[1].split('];')[0].matchAll(/^  '([^']+)',$/gm)].map(m => m[1]);
     const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
-    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && /Sitemap: https:\/\/wow\.junhots\.com\/sitemap\.xml/.test(robots);
+    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && robots.includes('Sitemap: ' + SITE + '/sitemap.xml');
     const head = robots.split('Disallow: /\n')[0], missing = names.filter(n => !head.includes('User-agent: ' + n + '\n'));
     for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Bytespider', 'Meta-ExternalAgent', 'ChatGPT-User', 'Claude-User', 'Perplexity-User']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
     // search engines, link previews and AI search indexers (Jun 16 Dec: AI search results may list the site, not read it)
@@ -1702,7 +1765,7 @@ print(json.dumps([
     // the player count behind "of requests" says its day; on the live site it is the daily one, 4 days old at most (Mat timing uses the same)
     if (w === 390) { const d = await pg.evaluate(() => ({ day: D.census, note: document.querySelector('#popnote').textContent })), age = (Date.now() - Date.parse(d.day)) / 864e5;
       const at = new Date(d.day + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      d.note.includes('counted ' + at) && (srv || !/wow\.junhots\.com/.test(BASE) || age < 4) ? ok('edges', '/enchants/ @' + w, 'player count of ' + d.day + ', the day is on the page') : fail('edges', '/enchants/ @' + w, 'player count of ' + d.day + ': ' + d.note.slice(0, 60)); }
+      d.note.includes('counted ' + at) && (srv || !BASE.startsWith(SITE) || age < 4) ? ok('edges', '/enchants/ @' + w, 'player count of ' + d.day + ', the day is on the page') : fail('edges', '/enchants/ @' + w, 'player count of ' + d.day + ': ' + d.note.slice(0, 60)); }
     // Enchants: a formula's AH price is today's cheapest one, and none listed says so (they stood still from 15 Nov to 22 Dec)
     if (w === 390) { await pg.goto(BASE + 'enchants/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr').length > 100), 15000); await settled(pg);
       const r = await pg.evaluate(() => { const p = {}; for (let i = 0; i < 2100; i++) p[9e6 + i] = [1, 1]; const L = D.ench.filter(e => e.f.kind === 'drop' && e.f.pid).slice(0, 2); p[L[0].f.pid] = [123456, 3]; applyAH({ p, at: 1 }); all();
@@ -4952,8 +5015,8 @@ print(json.dumps([
   console.log('share: every page has its own link picture, 1200 by 630, and words that fit');
   { const { CARDS } = require('./og.cjs'), jpg = f => { const b = fs.readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return b.readUInt16BE(i + 7) + 'x' + b.readUInt16BE(i + 5); i += 2 + n; } return ''; };
     const none = ['about', 'admin'];   // (site pages: the logo)
-    const pages = fs.readdirSync(ROOT).filter(d => fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];
-    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = g(/property="og:image" content="https:\/\/wow\.junhots\.com([^"?]*)/), ds = g(/name="description" content="([^"]*)/);
+    const pages = fs.readdirSync(ROOT).filter(d => d !== 'bring' && fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];   // (bring: nobody stays there or shares it)
+    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = (u => u.startsWith(SITE + '/') ? u.slice(SITE.length) : '')(g(/property="og:image" content="([^"?]*)/)), ds = g(/name="description" content="([^"]*)/);
       if (!im || !fs.existsSync(path.join(ROOT, im)) || jpg(path.join(ROOT, im)) !== '1200x630' || fs.statSync(path.join(ROOT, im)).size > 3e5) bad.push(d + ': no picture, not 1200 by 630, or over 300 KB (WhatsApp drops it) ' + im);
       else if (!none.includes(d) && (im !== `/assets/og/${d}.jpg` || !CARDS[d])) bad.push(d + ': shows ' + im + ' (add it to scripts/og.cjs)');
       if (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/)) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
