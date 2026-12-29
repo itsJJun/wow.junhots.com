@@ -51,6 +51,7 @@
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's leveling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
+//   camping  Camping (28 Dec): the best three for your class, the numbers at your level, the recipe pages' cost, a phone's width
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   phoneinputs  phone level boxes are 40 px like the controls beside them (22 Dec)
@@ -73,6 +74,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..', 'public');
+const SITE = JSON.parse(fs.readFileSync(path.join(__dirname, '../site.json'), 'utf8')).url;   // the site's address (it moves: never type it in here)
 // the Guide's people whose real spot is off their zone map (out at sea): may sit past the map's edge; "seaspots" checks them
 const SEA = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/guide-npc-spots.json'), 'utf8'))).filter(k => !k.startsWith('_')));
 const fails = [];
@@ -247,7 +249,7 @@ async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Da
 function pages() {
   const out = [''];
   for (const d of fs.readdirSync(ROOT)) {
-    if (['assets', 'data', 'downloads', 'admin'].includes(d)) continue;
+    if (['assets', 'data', 'downloads', 'admin', 'bring'].includes(d)) continue;   // (bring: a page that only passes you on, block bring)
     if (fs.existsSync(path.join(ROOT, d, 'index.html'))) out.push(d + '/');
   }
   return out;
@@ -357,6 +359,68 @@ print(json.dumps([
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
   }
 
+  // ---- bring: the two addresses and the page that carries saved settings from the old one to the new one (29 Dec, the move) ----
+  // A small stand-in for Cloudflare's forward: browsers that weren't sent over yet go through /bring/, everyone else straight to the same page.
+  if (!process.env.BASE) {
+    console.log('bring: saved settings come along to wow.itsjjun.com');
+    const bad = [], hits = [], O = 'http://' + 'wow.junhots.com', N = 'http://' + 'wow.itsjjun.com'; let fwd = true;
+    const srv2 = http.createServer((q, r) => {
+      const host = q.headers.host.split(':')[0], u = q.url; hits.push(host + u);
+      const from = fwd && host === 'wow.junhots.com' ? N : '';
+      if (from && !/^\/(bring|api)\//.test(u)) {
+        const via = !/ws_moved=1/.test(q.headers.cookie || '') && q.headers['x-visitor'];   // (Cloudflare looks at Sec-Fetch-Dest: document, which browsers send on https only)
+        r.writeHead(302, { location: via ? from + '/bring/?to=' + u : from + u }); return r.end();
+      }
+      const f = /^\/bring\/(\?|$)/.test(u) ? 'bring/index.html' : u.startsWith('/bring/bring.js') ? 'bring/bring.js' : null;
+      r.writeHead(200, { 'content-type': f && /js$/.test(f) ? 'text/javascript' : 'text/html', 'referrer-policy': 'strict-origin-when-cross-origin' });
+      r.end(f ? fs.readFileSync(path.join(ROOT, f)) : '<!doctype html><title>page</title>page');
+    });
+    await new Promise(res => srv2.listen(0, '127.0.0.1', res));
+    const at = '127.0.0.1:' + srv2.address().port;
+    const b2 = await chromium.launch({ args: [`--host-resolver-rules=MAP wow.junhots.com:80 ${at}, MAP wow.itsjjun.com:80 ${at}, MAP elsewhere.test:80 ${at}`, '--no-proxy-server', `--unsafely-treat-insecure-origin-as-secure=${O},${N}`] });
+    const SAVED = { 'wf-char': '{"level":42,"cls":"WARLOCK"}', 'wf-theme': 'light', 'ws.side': 'mini', 'route.done': '[1,2,3]', 'na\u00efve \u2603': 'tau\u00dfend \ud83d\udc7b', empty: '' };
+    const OWN = { 'wf-ah': 'x'.repeat(5000), 'ws.files': '{"snap":{"name":"GearSnapshot.lua"}}', 'ws.dir': 'WTF', 'ws.owner': '1', 'ws.fbseen': '5', 'ws.fed./x.snap': '1' };
+    const store = pg => pg.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
+    const fill = (pg, o) => pg.evaluate(o => { for (const k in o) localStorage.setItem(k, o[k]); }, o);
+    const person = async (old, neu) => { const c = await b2.newContext({ extraHTTPHeaders: { 'x-visitor': '1' } }), pg = await c.newPage(); fwd = false;
+      if (old) { await pg.goto(O + '/x'); await fill(pg, old); } if (neu) { await pg.goto(N + '/x'); await fill(pg, neu); } fwd = true; hits.length = 0; return pg; };
+    const land = async (pg, url, want) => { await pg.goto(url).catch(() => {}); if (!await until(pg, () => pg.url() === want, 15000)) bad.push(url + ' ended on ' + pg.url().slice(0, 90) + ', want ' + want); await pg.waitForLoadState(); };
+    const same = (got, want, what) => { for (const k in want) if (got[k] !== want[k]) bad.push(what + ': ' + k + ' is ' + String(got[k]).slice(0, 40)); };
+    {   // an old link with ? and #: the same page, every setting as it was, the owner's mark and game files stay behind
+      const pg = await person({ ...SAVED, ...OWN }), p = '/item/6550/x?a=1&b=%2Fc#top'; await land(pg, O + p, N + p);
+      const s = await store(pg); same(s, SAVED, 'carried'); for (const k in OWN) if (k in s) bad.push(k + ' came along');
+      const m = JSON.parse(s['ws.moved'] || '{}'); if (m.n !== 6 || m.files !== 1) bad.push('ws.moved says ' + s['ws.moved']);
+      hits.length = 0; await land(pg, O + '/setup/?x=1', N + '/setup/?x=1'); if (hits.some(h => /bring/.test(h))) bad.push('the second old link went through /bring/ again');
+      if (await pg.evaluate(() => sessionStorage.length)) bad.push('something is left in the tab: ' + await pg.evaluate(() => JSON.stringify(sessionStorage)));
+      // the forward is off again (undo): the old address still has everything, and can be asked the other way round
+      fwd = false; await fill(pg, { fresh: 'made here' }); await pg.goto(O + '/x'); same(await store(pg), { ...SAVED, ...OWN }, 'undo');
+      await land(pg, O + '/bring/?to=/back', O + '/back'); same(await store(pg), { ...SAVED, ...OWN, fresh: 'made here' }, 'the other way round'); await pg.context().close(); }
+    {   // choices made at the new address win, unless the button on Set up once was pressed
+      const pg = await person(SAVED, { 'wf-theme': 'dark' }); await land(pg, O + '/x', N + '/x'); same(await store(pg), { ...SAVED, 'wf-theme': 'dark' }, 'newer choice');
+      await pg.evaluate(() => sessionStorage.setItem('ws.bringall', '1')); await land(pg, N + '/bring/', N + '/setup/'); same(await store(pg), SAVED, 'the button'); await pg.context().close(); }
+    {   // nobody else can put anything in: no number, a wrong number, a made-up page
+      const pg = await person(null), junk = 'p' + Buffer.from('{"d":{"evil":"1"}}').toString('base64url');
+      let sm = 5381; for (const c of junk) sm = (sm * 33 ^ c.charCodeAt(0)) >>> 0; const id = junk.length.toString(36) + '-' + sm.toString(36);   // (a link that is right in every way but the number)
+      for (const h of [`#ws1.00.0.1.${id}.${junk}`, `#ws1.0123456789abcdef.0.1.${id}.${junk}`, '#ws1.', '#ws1.zz']) { await land(pg, 'about:blank', 'about:blank'); await land(pg, N + '/bring/' + h, N + '/'); }
+      for (const to of ['//elsewhere.test/', '/\\elsewhere.test/', 'http://elsewhere.test/', 'javascript:alert(1)', '/bring/']) { await land(pg, 'about:blank', 'about:blank'); await land(pg, N + '/bring/?to=' + to, N + '/'); }
+      if ('evil' in await store(pg)) bad.push('a link from elsewhere wrote into the saved settings');
+      const el = await pg.context().newPage(); await el.goto('http://elsewhere.test/bring/?to=/a'); await until(el, () => el.url().endsWith('/a')); if (!el.url().startsWith('http://elsewhere.test/a')) bad.push('another address (a preview) was sent to ' + el.url());
+      await pg.context().close(); }
+    {   // search engines and link previews get the plain forward
+      const r = await new Promise(res => http.get({ host: '127.0.0.1', port: srv2.address().port, path: '/item/1', headers: { host: 'wow.junhots.com' } }, res)); if (r.headers.location !== N + '/item/1') bad.push('a search engine is sent to ' + r.headers.location); r.resume(); }
+    {   // a very big save (random text, so it hardly packs) comes in parts, whole; a browser without the packer sends it plain
+      let x = 7, big = ''; while (big.length < 2.2e6) { x = (x * 48271) % 2147483647; big += x.toString(36); }
+      const pg = await person({ big, small: 's' }); await land(pg, O + '/x', N + '/x'); const s = await store(pg); if (s.big !== big || s.small !== 's') bad.push('a 2.2 MB save came as ' + (s.big || '').length);
+      if (hits.filter(h => /^wow\.junhots\.com\/bring\/\?n=/.test(h)).length < 2) bad.push('the big save was not split'); await pg.context().close();
+      const pl = await person({ ...SAVED }); await pl.addInitScript(() => { delete window.CompressionStream; }); await land(pl, O + '/x', N + '/x'); same(await store(pl), SAVED, 'without the packer'); await pl.context().close(); }
+    // the rest of the site: not in the page list, search engines keep out, and the button stays hidden on the old address
+    const bh = fs.readFileSync(path.join(ROOT, 'bring/index.html'), 'utf8'); if (!/noindex/.test(bh) || /site\.js|beacon/.test(bh)) bad.push('bring/index.html: wants noindex, and no site.js or analytics');
+    if (/\/bring\//.test(fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8'))) bad.push('sitemap.xml lists /bring/');
+    if (!/<section id="wsBring" class="ws-bring" hidden>.*data-ws-bring/.test(fs.readFileSync(path.join(ROOT, 'setup/index.html'), 'utf8'))) bad.push('setup/: the hidden "Bring my settings over" is gone');
+    await b2.close(); srv2.close();
+    bad.length ? fail('bring', '/bring/', bad.slice(0, 6).join(' | ')) : ok('bring', '/bring/', 'same page, every setting, both ways; newer choices win; nothing gets in from elsewhere; 2.2 MB comes whole');
+  }
+
   // ---- address: the site's address is set once, in site.json (23 Dec), so a move to another address is a small change ----
   // Scripts and jobs read it there; the Worker's route and every address in the built pages must be the same one.
   {
@@ -367,7 +431,7 @@ print(json.dumps([
     if (!read('wrangler.jsonc').includes('{ "pattern": "' + host + '", "custom_domain": true }')) bad.push('wrangler.jsonc: no route for ' + host);
     // code and jobs: no address of ours typed in (whole-line comments may name it)
     const walkA = d => fs.readdirSync(path.join(REPO, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkA(d + '/' + e.name) : /\.(js|cjs|mjs|py|yml)$/.test(e.name) ? [d + '/' + e.name] : []);
-    const typed = new RegExp('https?://' + host.replace(/\./g, '\\.') + '(?![\\w.-])');
+    const typed = new RegExp('https?:(?:\\\\?/){2}' + host.replace(/\./g, '\\\\?\\.') + '(?![\\w.-])');   // (inside a pattern too: https:\/\/wow\.…)
     for (const f of [...walkA('src'), ...walkA('scripts'), ...walkA('.github/workflows')])
       read(f).split('\n').forEach((l, i) => { if (typed.test(l) && !/^\s*(#|\/\/|\*)/.test(l)) bad.push(f + ':' + (i + 1) + ': the address is typed in, read site.json instead'); });
     // the built pages: canonical and link preview addresses, the page list, robots.txt
@@ -457,7 +521,7 @@ print(json.dumps([
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
     const names = [...src.split('export const AI_BOTS = [')[1].split('];')[0].matchAll(/^  '([^']+)',$/gm)].map(m => m[1]);
     const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
-    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && /Sitemap: https:\/\/wow\.junhots\.com\/sitemap\.xml/.test(robots);
+    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && robots.includes('Sitemap: ' + SITE + '/sitemap.xml');
     const head = robots.split('Disallow: /\n')[0], missing = names.filter(n => !head.includes('User-agent: ' + n + '\n'));
     for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Bytespider', 'Meta-ExternalAgent', 'ChatGPT-User', 'Claude-User', 'Perplexity-User']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
     // search engines, link previews and AI search indexers (Jun 16 Dec: AI search results may list the site, not read it)
@@ -1596,6 +1660,18 @@ print(json.dumps([
       ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
+  // ---- farmeko: Winterspring's E'ko (scripts/farm_eko.py): only with the Cache of Mau'ari, so a button of its own from level 53 up (28 Dec) ----
+  console.log("farmeko: E'ko count only when you carry the cache");
+  {
+    const pg = await newPage(); await pg.addInitScript(() => localStorage.setItem('wf-farm', JSON.stringify({ a: 52, b: 60, elite: 1 }))); await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Prices:/.test(document.getElementById('src').textContent) && document.querySelectorAll('#rows tr.mob').length > 5), 15000);
+    await pg.fill('#q', "winterfall e'ko"); await until(pg, () => pg.evaluate(() => { const r = document.querySelector('#rows tr.mob'); return !!r && /Winterfall/.test(r.textContent); }), 5000); await pg.click('#rows tr.mob');
+    const see = () => pg.evaluate(() => ({ rows: document.querySelectorAll('#rows tr.mob').length, drop: [...document.querySelectorAll('tr.det .yt tbody tr')].filter(r => /Winterfall E'ko/.test(r.textContent)).length, note: /Cache of Mau'ari in your bags/.test((document.querySelector('tr.det') || document.body).textContent), link: !!document.querySelector('tr.det a[href^="/quest/975"]') }));
+    const off = await see(); await pg.click('#chips [data-c="eko"]'); await until(pg, async () => (await see()).drop > 0, 5000); if (!await pg.evaluate(() => !!document.querySelector('tr.det'))) await pg.click('#rows tr.mob');
+    const on = await see(); await pg.fill('#lvA', '20'); await pg.fill('#lvB', '30'); await pg.keyboard.press('Tab'); await until(pg, () => pg.evaluate(() => !document.querySelector('#chips [data-c="eko"]')), 5000);
+    const low = await pg.evaluate(() => !document.querySelector('#chips [data-c="eko"]')); await pg.context().close();
+    off.rows > 2 && !off.drop && off.note && off.link && on.drop === 1 && !on.note && low ? ok('farmeko', '/farm-finder/', off.rows + " monsters for \"winterfall e'ko\"; the drop counts only with the button on, which goes away below level 53") : fail('farmeko', '/farm-finder/', JSON.stringify({ off, on, low }));
+  }
+
   // ---- farmloot: jj Snapshot's record of your loot. Until 1.23 every corpse of a loot window got the whole window's coins, and one opened
   //      again counted what was left in it as a skinning: an old record's coins and skinnings stay out, its drops stay, and
   //      the line says what a new jj Snapshot adds. A record of 1.24 (v = 2) counts coins over the corpses they are from (23 Dec) ----
@@ -1689,7 +1765,7 @@ print(json.dumps([
     // the player count behind "of requests" says its day; on the live site it is the daily one, 4 days old at most (Mat timing uses the same)
     if (w === 390) { const d = await pg.evaluate(() => ({ day: D.census, note: document.querySelector('#popnote').textContent })), age = (Date.now() - Date.parse(d.day)) / 864e5;
       const at = new Date(d.day + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      d.note.includes('counted ' + at) && (srv || !/wow\.junhots\.com/.test(BASE) || age < 4) ? ok('edges', '/enchants/ @' + w, 'player count of ' + d.day + ', the day is on the page') : fail('edges', '/enchants/ @' + w, 'player count of ' + d.day + ': ' + d.note.slice(0, 60)); }
+      d.note.includes('counted ' + at) && (srv || !BASE.startsWith(SITE) || age < 4) ? ok('edges', '/enchants/ @' + w, 'player count of ' + d.day + ', the day is on the page') : fail('edges', '/enchants/ @' + w, 'player count of ' + d.day + ': ' + d.note.slice(0, 60)); }
     // Enchants: a formula's AH price is today's cheapest one, and none listed says so (they stood still from 15 Nov to 22 Dec)
     if (w === 390) { await pg.goto(BASE + 'enchants/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr').length > 100), 15000); await settled(pg);
       const r = await pg.evaluate(() => { const p = {}; for (let i = 0; i < 2100; i++) p[9e6 + i] = [1, 1]; const L = D.ench.filter(e => e.f.kind === 'drop' && e.f.pid).slice(0, 2); p[L[0].f.pid] = [123456, 3]; applyAH({ p, at: 1 }); all();
@@ -1725,7 +1801,7 @@ print(json.dumps([
   {
     const bad = [], seen = new Set(), pg = await newPage(); await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
     let n = 0;
-    for (const p of ['', 'farm-finder', 'gear-upgrades', 'demon-trainer', 'gathering-map', 'rares', 'census', 'waylaid-crates', 'quest/783', 'item/2589', 'hunter-pets', 'dungeons', 'talent-planner', 'class-spells', 'auction-house', 'warlock-guide']) {
+    for (const p of ['', 'farm-finder', 'gear-upgrades', 'demon-trainer', 'gathering-map', 'rares', 'census', 'waylaid-crates', 'quest/783', 'item/2589', 'hunter-pets', 'camping', 'dungeons', 'talent-planner', 'class-spells', 'auction-house', 'warlock-guide']) {
       await pg.goto(BASE + p + (p && !/\//.test(p) ? '/' : ''), { waitUntil: 'load' });
       const r = await pg.evaluate(() => { const o = [], walk = L => { for (const x of L) { if (x.cssRules && !x.selectorText) { walk(x.cssRules); continue; } if (!x.selectorText || !/\.(on|cur|me|now|hl|pick|sel|hp-cur)(?![\w-])|\[aria-(current|selected|pressed)/.test(x.selectorText)) continue;
           const s = x.style, bar = s.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color|color-mix|var|hsla?)\(.*\)/g, '').match(/-?[\d.]+(px)?(?=\s|$)/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; });
@@ -2548,7 +2624,7 @@ print(json.dumps([
   // CLS 0.24; the item, recipe and quest lists drew their filters above the "Loading…" line, CLS up to 0.64). Phone size, 4x slower CPU, fast 4G. ----
   console.log('jumps: layout shift while each page loads');
   {
-    const JUMPS = ['class-spells/', 'rares/', 'hunter-pets/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
+    const JUMPS = ['class-spells/', 'camping/', 'rares/', 'hunter-pets/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
       'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
     // and on a desktop screen for the pages whose layout differs most there
     const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'].map(p => [p, 'desktop']));
@@ -3229,6 +3305,60 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- camping: Camping (28 Dec): what each camp item gives at your level, the best three for your class, what it costs to make today ----
+  console.log('camping: camp items for your class and level');
+  {
+    const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'camping.py'), '--check'], { encoding: 'utf8' }), last = (g.stdout + g.stderr).trim().split('\n').pop();   // (also: every camp item of the game files is there, the menu row on every page)
+    g.status ? fail('camping', '/camping/data/camp.json', last) : ok('camping', '/camping/data/camp.json', last);
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'camping/data/camp.json'), 'utf8')), all = D.items.concat(D.fire, D.big), bad = [], pg = await newPage(), at = (l, v) => l.reduce((a, b) => v >= b[0] ? b[1] : a, '');
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, mats = [...new Set(Object.values(RI).flatMap(v => (v[10] || []).map(a => a[0])).concat(all.flatMap(x => x.m.map(m => m[0]))))];
+    const feed = mats.map(i => `i,${i},${200 + i * 7 % 900},50,9,${200 + i * 7 % 900}`).concat(['i,279957,3,5,5,3']);   // (Cookie's Feast for 3 copper: buying it beats making it)
+    await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${Math.round(Date.now() / 1000)},113,${feed.length}\n${feed.join('\n')}\n` }));
+    const me = o => pg.evaluate(o => o ? localStorage.setItem('wf-char', JSON.stringify(o)) : localStorage.removeItem('wf-char'), o);
+    const see = () => pg.evaluate(() => { const T = q => (document.querySelector(q) || {}).innerText || '', rows = q => [...document.querySelectorAll(q + ' tbody tr:not(.gh)')].map(r => ({ id: +/item\/(\d+)/.exec(r.querySelector('td.nm a').href)[1], b: r.className === 'b', g: r.querySelector('td.gv').textContent, no: (r.querySelector('td.sm') || {}).textContent, pr: r.querySelector('td.pr').textContent, c: (r.querySelector('td.pr .coin') || {}).textContent }));
+      return { ans: T('#cpAns'), lv: (document.querySelector('#cpLv') || {}).value, cl: (document.querySelector('#cpCls') || {}).value, gh: [...document.querySelectorAll('.gh')].map(e => e.innerText.trim()), rows: rows('#cpList'), fire: rows('#cpFire'), big: rows('#cpBig'), wide: document.documentElement.scrollWidth > innerWidth }; });
+    const open = async o => { await me(o); await pg.goto(BASE + 'camping/', { waitUntil: 'load' }); let s; await until(pg, async () => (s = await see()).rows.length && s.rows.every(x => x.pr && x.pr !== '…'), 15000); return s; };
+    await pg.goto(BASE + 'about/', { waitUntil: 'load' });
+    for (const [o, own] of [[{ cls: 'WARLOCK', spec: 'demonology', race: 2, level: 24 }, 0], [{ cls: 'PRIEST', spec: 'shadow', race: 1, level: 40 }, 279968], [{ cls: 'MAGE', spec: 'frost', race: 2, level: 60 }, 279962], [{ cls: 'DRUID', spec: 'bear', race: 4, level: 5 }, 279976]]) {
+      const s = await open(o), who = o.cls + ' ' + o.level, f = [1, 3, 4, 7].includes(o.race) ? 'A' : 'H', want = at(D.best[o.cls][o.spec], o.level).slice(0, 3).map(i => i === 279972 && f === 'A' ? 279973 : i), is = s.rows.filter(x => x.b).map(x => x.id), it = D.items.filter(x => !x.f || x.f === f);
+      if (s.cl !== o.cls + ' ' + o.spec || +s.lv !== o.level) bad.push(`${who}: opens as ${s.cl} ${s.lv}`);
+      if (String(is) !== String(want) || s.rows.length !== 11 || s.gh.length !== 2 || !s.gh[0].endsWith(' at ' + o.level)) bad.push(`${who}: best ${is}, not ${want}; ${s.rows.length} rows, ${s.gh}`);
+      for (const x of it) { const r = s.rows.find(y => y.id === x.id); if (!r || r.g !== at(x.b, o.level)) bad.push(`${who}: ${x.n} says ${r && r.g}`); }
+      if (own) { const r = s.rows.find(x => x.id === own); if (r.b || !/^Your own /.test(r.no)) bad.push(`${who}: its own buff is ${JSON.stringify(r)}`); }
+    }
+    // one more level and another class change this page only; no class known: nothing called best
+    { let s = await open({ cls: 'WARRIOR', spec: 'arms', race: 2, level: 39 }); await pg.click('.cp-step [data-d="1"]'); await pg.selectOption('#cpCls', 'ROGUE combat'); s = await see(); const c = await pg.evaluate(() => WFCHAR.get());
+      if (s.lv !== '40' || !/^At 40 a Rogue gets/.test(s.ans) || c.level !== 39 || !/warrior/i.test(c.cls)) bad.push('looking at a Rogue at 40: ' + JSON.stringify([s.lv, s.ans, c.level, c.cls]));
+      s = await open(null); if (s.gh.length || s.rows.length !== 11 || !/^Pick your class/.test(s.ans)) bad.push('nobody known: ' + JSON.stringify([s.ans, s.gh])); }
+    // the cost is the recipe page's own
+    { await pg.evaluate(() => { document.querySelector('.cp-more').open = true; }); let s; await until(pg, async () => (s = await see()).big.length > 0, 4000); const R = s.rows.concat(s.fire, s.big);
+      if (s.big.length !== D.big.length || !/^\d+ /.test(await pg.evaluate(() => document.querySelector('.cp-more summary').textContent)) || !/3.*to buy$/.test((R.find(x => x.id === 279957) || {}).pr)) bad.push('the bigger ones: ' + s.big.length + ' ' + JSON.stringify(R.find(x => x.id === 279957)));
+      if (R.some(x => !x.c)) bad.push('no price: ' + R.filter(x => !x.c).map(x => x.id));
+      for (const x of all.filter(x => x.rc && x.id !== 279957 && x.f !== 'A').slice(0, 14)) { await pg.goto(BASE + 'recipe/' + x.rc, { waitUntil: 'load' }); let c = ''; await until(pg, async () => (c = await pg.evaluate(() => (document.querySelector('.hd-ctot b .coin') || {}).textContent || '')) !== '', 10000);
+        if (c !== R.find(y => y.id === x.id).c) bad.push(`${x.n}: ${R.find(y => y.id === x.id).c} here, ${c} on its recipe page`); } }
+    // the class guides show the same three for their class and your level, each side its own banner (29 Dec)
+    await me(null); const G = u => pg.evaluate(() => [...document.querySelectorAll('#campRows .wand, #cg-camp .cg-r')].map(e => [+/item\/(\d+)/.exec(e.querySelector('a').href)[1], (e.querySelector('.why, .x').firstChild || {}).textContent, e.querySelector('img').naturalWidth > 0 || !/^\//.test(new URL(e.querySelector('img').src).pathname) || e.querySelector('img').src.includes('zamimg')]));
+    for (const [u, c, sp, l, f] of [['warlock', 'WARLOCK', 'demonology', 57, 'H'], ['priest', 'PRIEST', 'shadow', 24, 'A'], ['warrior', 'WARRIOR', 'protection', 40, 'H']]) {
+      await pg.evaluate(f => localStorage.setItem('cg.fac', f), f); await pg.goto(BASE + u + '-guide/?l=' + l + '&f=' + f + '#gear', { waitUntil: 'load' }); let R = []; await until(pg, async () => (R = await G()).length === 3, 10000);
+      const want = at(D.best[c][sp], l).slice(0, 3).map(i => i === 279972 && f === 'A' ? 279973 : i), say = want.map(i => at(D.items.find(x => x.id === i).b, l).split(', ')[0]);
+      if (String(R.map(x => x[0])) !== String(want) || String(R.map(x => x[1])) !== String(say) || R.some(x => !x[2])) bad.push(`the ${u} guide at ${l}: ${JSON.stringify(R)}, not ${want} ${say}`);
+      // its link opens the same answer, also for someone the site knows nothing about; and so does each class without a spec
+      await pg.goto(BASE + (await pg.evaluate(() => document.querySelector('#campAll, #cg-camp a[href^="/camping/"]').getAttribute('href'))).slice(1), { waitUntil: 'load' }); let s; await until(pg, async () => (s = await see()).rows.length === 11, 8000);
+      const same = i => i === 279973 ? 279972 : i; if (s.cl !== c + ' ' + sp || +s.lv !== l || String(s.rows.filter(x => x.b).map(x => same(x.id))) !== String(want.map(same))) bad.push(`the ${u} guide's link opens as ${s.cl} ${s.lv}: ${s.rows.filter(x => x.b).map(x => x.id)}`); }
+    for (const f of fs.readdirSync(ROOT).filter(d => /-guide$/.test(d))) { const j = path.join(ROOT, f, 'data/guide.json'), c = f.replace('-guide', '').toUpperCase(), sp = fs.existsSync(j) ? JSON.parse(fs.readFileSync(j, 'utf8')).spec.key : 'demonology';
+      const s = await open({ cls: c, race: 2, level: 30 }), k = await pg.evaluate(c => [wsSpec(c), wsSpec(c, 'Holy'), wsSpec(c, null, { 1: { points: 2 }, 2: { points: 1 }, 3: { points: 20 } })], c); if (s.cl !== c + ' ' + sp || k[0] !== sp) bad.push(`a ${c} without a spec: ${s.cl}, ${k[0]}, its guide says ${sp}`);
+      const third = { PALADIN: 'retribution', PRIEST: 'shadow', DRUID: 'restoration', WARLOCK: 'destruction' }[c]; if (third && k[2] !== third) bad.push(`${c} with most points in the third talent tab: ${k[2]}, not ${third}`); }
+    // (on the live site the page's title stands there before its body is drawn: wait for the link itself)
+    for (const [id, want] of [[279956, 1], [279979, 1], [279981, 1], [2589, 0]]) { await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' }); let n = 0; const count = async () => (n = await pg.evaluate(() => document.querySelectorAll('#dbp a[href="/camping/"]').length)) > 0; await until(pg, count, want ? 15000 : 3000); if (n !== want) bad.push(`item ${id}: ${n} links here`); }
+    !bad.length && !pg.errs.length ? ok('camping', '/camping/', 'the best three, the numbers at your level, your own buffs left out, the recipe pages\' cost') : fail('camping', '/camping/', bad.concat(pg.errs).slice(0, 5).join(' | '));
+    await pg.context().close();
+    const wd = [], ph = await newPage({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true }); await ph.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'PRIEST', spec: 'shadow', race: 1, level: 60 })));
+    await ph.goto(BASE + 'camping/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#cpFire tr').length > 3)); await ph.evaluate(() => { document.querySelector('.cp-more').open = true; }); await until(ph, () => ph.evaluate(() => !!document.querySelector('#cpBig tr')));
+    wd.push(...await ph.evaluate(() => { const o = [], W = document.querySelector('.cmpg').getBoundingClientRect().right; if (document.documentElement.scrollWidth > innerWidth) o.push('wider than the phone'); [...document.querySelectorAll('.cmpg :is(a, i, b, th, small, span, summary)')].filter(e => e.offsetWidth && e.getBoundingClientRect().right > W + 1).forEach(e => o.push(e.textContent.slice(0, 40)));
+      document.querySelectorAll('.cmpg thead tr').forEach(r => { const h = [...r.children].filter(e => e.offsetWidth); if (h.length !== 2 || h.some(e => e.offsetHeight > 36)) o.push('head: ' + r.textContent); }); return o; }));
+    !wd.length && !ph.errs.length ? ok('camping', '/camping/ (phone)', 'nothing cut or too wide at 360, heads on one line') : fail('camping', '/camping/ (phone)', wd.concat(ph.errs).slice(0, 5).join(' | ')); await ph.context().close();
+  }
+
   // ---- rares: Rares (5 Dec, wowf.io idea #14): every rare on the zone map, every spot it can be at, its own loot ----
   console.log('rares: rare monsters on the zone map');
   {   // (23 Dec) with your level known the page opens where rares are worth it (it was always the Barrens: at 40 every row faded); a zone in the link still wins, no level = the Barrens
@@ -3564,10 +3694,10 @@ print(json.dumps([
     await pg.goto(BASE + `${cls}/?l=60&f=H#gear`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000);
     // (23 Dec, designer) at level 60 both lists opened with level 2: the row for your level stands first, the ones below it fold into one line
     const firsts = []; for (const t of ['gear', 'talents']) { await pg.evaluate(t => document.querySelector('[data-tab=' + t + ']').click(), t); firsts.push(await pg.evaluate(t => { const v = [...document.querySelectorAll('#cg-' + t + ' :is(.cg-r, .cg-st)')].find(e => e.checkVisibility()), d = document.querySelector('#cg-' + t + ' details'); return !!v && v.classList.contains('cur') && !!d && /^[0-9]+ earlier/.test(d.textContent); }, t)); }
-    await pg.evaluate(() => { document.querySelector('[data-tab=gear]').click(); document.querySelectorAll('#cg-gear details').forEach(d => { d.open = true; }); });
-    const one = await pg.evaluate(() => { const X = (s, q) => { const r = [...document.querySelectorAll('#cg-gear ' + s)].find(e => e.checkVisibility()); return Math.round(r.querySelector(q).getBoundingClientRect().left); }, h = [...document.querySelectorAll('#cg-gear .cg-ph')].pop(), c = document.querySelector('#cg-gear .cur');
-      return { cols: ['img', 'h3'].every(q => X('.cg-r', q) === X('.cg-stat', q)), gap: h.getBoundingClientRect().top - h.previousElementSibling.getBoundingClientRect().bottom > 30, box: getComputedStyle(c).borderImageSource === 'none' }; });
-    Object.values(one).every(Boolean) ? ok('cguide', `/${cls}/#gear`, 'weapons and stats share their columns, one box around your row, the second title stands clear') : fail('cguide', `/${cls}/#gear`, JSON.stringify(one));
+    await pg.evaluate(() => { document.querySelector('[data-tab=gear]').click(); document.querySelectorAll('#cg-gear details').forEach(d => { d.open = true; }); });  await until(pg, () => pg.evaluate(() => !!document.querySelector('#cg-camp .cg-ph')), 8000);
+    const one = await pg.evaluate(() => { const X = (s, q) => { const r = [...document.querySelectorAll('#cg-gear ' + s)].find(e => e.checkVisibility()); return Math.round(r.querySelector(q).getBoundingClientRect().left); }, H = [...document.querySelectorAll('#cg-gear .cg-ph')].slice(1), c = document.querySelector('#cg-gear .cur');
+      return { cols: ['img', 'h3'].every(q => X('.cg-r', q) === X('.cg-stat', q)), gap: H.length > 1 && H.every(h => h.getBoundingClientRect().top - (h.previousElementSibling || h.parentElement.previousElementSibling).getBoundingClientRect().bottom > 30), box: getComputedStyle(c).borderImageSource === 'none' }; });
+    Object.values(one).every(Boolean) ? ok('cguide', `/${cls}/#gear`, 'weapons and stats share their columns, one box around your row, every later title stands clear') : fail('cguide', `/${cls}/#gear`, JSON.stringify(one));
     firsts.every(Boolean) ? ok('cguide', `/${cls}/?l=60`, 'weapons and talents open at your level, the earlier ones one tap away') : fail('cguide', `/${cls}/?l=60`, 'first row is not yours: ' + JSON.stringify(firsts));
     const past = await pg.evaluate(() => { const r = [...document.querySelectorAll('#cg-gear .cg-r')], X = e => Math.round(e.getBoundingClientRect().left);
       return { n: r.length, faint: [...document.querySelectorAll('.past, .done')].filter(e => +getComputedStyle(e).opacity < .7).length, off: r.filter(e => X(e.querySelector('.x')) !== X(e.querySelector('h3'))).length }; });
@@ -3580,6 +3710,38 @@ print(json.dumps([
     await strip.context().close();
     sr.n === 51 && !sr.over && sr.gap >= 9 ? ok('cguide', `/${cls}/#talents (phone)`, '51 level steps side by side, words 10 px from the icon') : fail('cguide', `/${cls}/#talents (phone)`, JSON.stringify(sr));
     !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
+    await pg.context().close();
+  }
+  {   // (28 Dec) the wands worth getting stand on the Warlock's, Mage's and Priest's guide, the very ones Best gear by level picks (guide_wands.cjs), both
+    // sides; what the auction house can have says today's price, the usual one first when today is far above it
+    const WD = JSON.parse(require('child_process').execFileSync('node', [path.join(__dirname, 'guide_wands.cjs')], { encoding: 'utf8' })), bad = [];
+    for (const cl in WD) for (const f of ['H', 'A']) { const r = WD[cl][f]; if (r.length < 5 || r.length > 8) bad.push(`${cl} ${f}: ${r.length} rows`); r.forEach((x, i) => { if (!x[6] || !x[10] || /undefined|null/.test(x[6])) bad.push(cl + ' ' + x[2] + ' has no place'); if (i && x[0] <= r[i - 1][0]) bad.push(cl + ' out of order at ' + x[0]); }); }
+    const pg = await newPage({ viewport: { width: 390, height: 844 } }); let asked = 0;
+    await pg.route(/\/api\/bliz\?/, r => { asked++; r.fulfill({ status: 200, contentType: 'text/plain', body: `#${Math.round(Date.now() / 1000)},113,2\ni,11287,174,142,142,198\ni,217287,16969,4,4,2897\n` }); });
+    for (const [cl, box] of [['WARLOCK', '#wandRows .wand'], ['MAGE', '#cg-gear .cg-r'], ['PRIEST', '#cg-gear .cg-r']]) for (const f of ['H', 'A']) {
+      const page = cl.toLowerCase() + '-guide', want = WD[cl][f];
+      await pg.goto(BASE + `${page}/?l=20&f=${f}#gear`, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$(box)).length > 0, 10000);
+      if (cl === 'WARLOCK') await pg.evaluate(f => { window.wsMySide = () => f; dispatchEvent(new Event('ws-char')); }, f);
+      const see = () => pg.evaluate(box => { const id = e => +/item\/(\d+)/.exec(e.querySelector('h3 a').href)[1], r = [...document.querySelectorAll(box)].filter(e => / DPS/.test(e.textContent));
+        r.forEach(e => { const d = e.closest('details'); if (d) d.open = true; }); const e = r.find(e => e.querySelector('[data-buy]')); if (e) e.scrollIntoView({ block: 'center' });
+        return { ids: r.map(id), now: r.filter(e => /Now$/.test(e.querySelector('h3').textContent)).map(id),
+          buy: Object.fromEntries([...document.querySelectorAll('[data-buy]')].map(e => [e.dataset.buy, e.textContent.replace('\u200b', '')])), wide: document.documentElement.scrollWidth > innerWidth,
+          plain: [...document.querySelectorAll('main h2, #cg h2')].filter(e => e.offsetParent && !/^.?Marcellus/.test(getComputedStyle(e).fontFamily)).map(e => e.textContent) }; }, box);
+      let s = await see(); const buys = want.filter(x => x[12]).map(x => x[1]); await until(pg, async () => { s = await see(); return buys.every(id => s.buy[id]); }, 6000);
+      const say = { 11287: ', or buy one for 1s74c', 11288: ', none for sale now', 217287: ', or buy one, usually 28s97c (now 1g69s)' }, now = want.filter(x => x[0] <= 20).pop()[1];
+      if (String(s.ids) !== String(want.map(x => x[1]))) bad.push(`${page} ${f} shows ${s.ids}`);
+      if (String(s.now) !== String(now)) bad.push(`${page} ${f}: now ${s.now}, not ${now}`);
+      for (const id of buys) if (say[id] ? s.buy[id] !== say[id] : !s.buy[id]) bad.push(`${page} ${f}: ${id} "${s.buy[id]}"`);
+      if (s.wide) bad.push(page + ' wider than a phone'); if (s.plain.length) bad.push(page + ' headings in plain letters: ' + s.plain.slice(0, 2));
+    }
+    // (board) each row is what the Best gear by level page itself names at that level, the last one what it names at 60
+    for (const [cl, sp] of [['WARLOCK', 'demonology'], ['MAGE', 'frost'], ['PRIEST', 'shadow']]) for (const f of ['H', 'A']) { if (WD[cl][f].slice(-1)[0][0] !== 60) bad.push(cl + ' ' + f + ' ends before 60');
+      for (const x of WD[cl][f]) { await pg.goto(BASE + `item/?v=best&cl=${cl.toLowerCase()}&sp=${sp}&lv=${x[0]}&fa=${f}`, { waitUntil: 'load' }); let is = '';
+        await until(pg, async () => (is = await pg.evaluate(() => { const r = [...document.querySelectorAll('#hqList tr')].find(r => /^Ranged/.test(r.textContent)), a = r && r.querySelector('td.nm a'); return a ? (/item\/(\d+)/.exec(a.href) || [])[1] : ''; })) !== '', 8000);
+        if (+is !== x[1]) bad.push(`${cl} ${f} ${x[0]}: Best gear names ${is}, the guide ${x[1]}`); } }
+    // nobody pays for the prices (a big download) before a wand you can buy comes into view
+    asked = 0; await pg.goto(BASE + 'warlock-guide/?l=60#now', { waitUntil: 'load' }); await pg.waitForTimeout(600); if (asked) bad.push('prices loaded with no wand in view');
+    !bad.length && !pg.errs.length ? ok('cguide', 'wands', `Warlock ${WD.WARLOCK.H.length}, Mage ${WD.MAGE.H.length}, Priest ${WD.PRIEST.H.length} wands, Best gear's own picks for both sides, with today's price`) : fail('cguide', 'wands', bad.concat(pg.errs).slice(0, 5).join(' | '));
     await pg.context().close();
   }
   {   // (19 Dec) the Warlock guide's two tree views on the game's art too, with its 8 prerequisite arrows each
@@ -4183,10 +4345,11 @@ print(json.dumps([
         o.start = [...new Set([...document.querySelectorAll('#gCopyBtn, #startSec .ys-go-btn, #startSec .ys-skip, #startSec .ys-then')].filter(seen).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right); }))];
         o.tap = [...new Set([...document.querySelectorAll('.st-skip, .ys-lt')].filter(seen).map(e => { const c = getComputedStyle(e); return [Math.round(e.offsetHeight), c.fontSize, c.fontWeight, c.borderRadius].join(' '); }))];
         o.arrow = [...document.querySelectorAll('#startSec .wf-fold path, #nextCard .nhd .wf-fold path')].filter(seen).concat(document.querySelector('#nbody .st-skip')).map(e => Math.round(e.getBoundingClientRect().right));
-       
-       
+        // the longest zone name in the place under the stop's name: none of its words lies under "Skip" (board, 28 Dec: "level 36" did)
+        o.under = [...document.querySelectorAll('.stop .st-skip')].filter(seen).map(b => { const p = b.closest('.stop').querySelector('.where'), old = p.textContent; p.textContent = 'Stranglethorn Vale 48.6, 55.6 · level\u00a036'; const k = b.getBoundingClientRect(),
+          hit = [...box(p)].some(c => c.right > k.left && c.left < k.right && c.bottom > k.top && c.top < k.bottom); p.textContent = old; return hit; });
         return o; });
-      g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 && g.start.length === 1 && g.tap.length === 1 && parseInt(g.tap[0]) >= 44 && g.arrow.length === 3 && Math.max(...g.arrow) - Math.min(...g.arrow) <= 2 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
+      g.under.length && !g.under.includes(true) && g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 && g.start.length === 1 && g.tap.length === 1 && parseInt(g.tap[0]) >= 44 && g.arrow.length === 3 && Math.max(...g.arrow) - Math.min(...g.arrow) <= 2 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
       await c4.close();
     }
     // My character keeps the race as the game's number: a Night Elf Hunter opened the route as an Orc (gear thread, 23 Dec)
@@ -4813,7 +4976,7 @@ print(json.dumps([
     /NOT|:""/.test(JSON.stringify(got)) ? fail('dunstart', '/dungeons/', JSON.stringify(got)) : ok('dunstart', '/dungeons/', 'opens on your route: ' + JSON.stringify(got)); }
 
   // ---- dots: a dot between two facts never starts or ends a line, on any page (23 Dec, designer: "Level 13-18 · Cleft of Shadow, Orgrimmar ·"). site.js "ws-sep" hides those ----
-  { const bad = [], P = ['', 'gear-upgrades/', 'dungeons/', 'quest/', 'quest/960/', 'item/', 'item/2589/', 'rares/', 'world-map/', 'profession-leveling/', 'enchants/', 'recipe/', 'recipe/18560/', 'recipe/2385/', 'recipe/3939/', 'gathering-map/', 'waylaid-crates/', 'auction-house/', 'tailoring-finder/', 'mat-timing/', 'vendor-flips/', 'farm-finder/', 'warlock-guide/', 'hunter-guide/', 'class-spells/', 'hunter-pets/', 'census/', 'setup/'];
+  { const bad = [], P = ['', 'gear-upgrades/', 'dungeons/', 'quest/', 'quest/960/', 'item/', 'item/2589/', 'camping/', 'rares/', 'world-map/', 'profession-leveling/', 'enchants/', 'recipe/', 'recipe/18560/', 'recipe/2385/', 'recipe/3939/', 'gathering-map/', 'waylaid-crates/', 'auction-house/', 'tailoring-finder/', 'mat-timing/', 'vendor-flips/', 'farm-finder/', 'warlock-guide/', 'hunter-guide/', 'class-spells/', 'hunter-pets/', 'census/', 'setup/'];
     const lone = ()=>{const o={},T=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;const blk=e=>{while(e&&/^inline/.test(getComputedStyle(e).display)&&getComputedStyle(e).display!=='inline-block'||e&&getComputedStyle(e).display==='contents')e=e.parentElement;while(e&&e.parentElement&&/flex/.test(getComputedStyle(e.parentElement).display))e=e.parentElement;return e}; while(n=T.nextNode()){const s=n.data;let i=-1;while((i=s.indexOf('·',i+1))>=0){if(!n.parentElement.offsetParent&&getComputedStyle(n.parentElement).position!=='fixed')continue;const g=document.createRange();g.setStart(n,i);g.setEnd(n,i+1);const d=g.getBoundingClientRect();if(!d.width||n.parentElement.className==='ws-sep')continue;const B=blk(n.parentElement);if(!B||B.innerText.trim().length<2)continue; const X=document.createTreeWalker(B,NodeFilter.SHOW_TEXT);let m,L=0,R=0,any=0;while(m=X.nextNode()){if(!m.data.trim())continue;const q=document.createRange();q.selectNodeContents(m);for(const z of q.getClientRects()){if(z.width<2)continue;if(Math.min(z.bottom,d.bottom)-Math.max(z.top,d.top)>d.height*.5){if(z.left<d.left-2)L=1;if(z.right>d.right+5)R=1}}} for(const im of B.querySelectorAll('img,svg,button,input')){const z=im.getBoundingClientRect();if(z.width&&Math.min(z.bottom,d.bottom)-Math.max(z.top,d.top)>4){if(z.left<d.left)L=1;if(z.right>d.right)R=1}} if(!L||!R){const k=(B.className||B.tagName)+'';(o[k]=o[k]||[0,(L?'end ':'start ')+B.innerText.replace(/\s+/g,' ').slice(0,110)])[0]++}}}return o};
     for (const w of [320, 390, 1280]) await Promise.all([0, 1, 2, 3].map(async k => { for (const u of P.filter((x, i) => i % 4 === k)) { const pg = await newPage({ viewport: { width: w, height: 844 }, isMobile: w < 900, hasTouch: w < 900 }); await pg.goto(BASE + u, { waitUntil: 'load' }); let r = {};
       for (let t = 0; t < 4; t++) { await pg.waitForTimeout(t ? 1500 : 2000); r = await pg.evaluate(lone); if (!Object.keys(r).length) break; }
@@ -4865,8 +5028,8 @@ print(json.dumps([
   console.log('share: every page has its own link picture, 1200 by 630, and words that fit');
   { const { CARDS } = require('./og.cjs'), jpg = f => { const b = fs.readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return b.readUInt16BE(i + 7) + 'x' + b.readUInt16BE(i + 5); i += 2 + n; } return ''; };
     const none = ['about', 'admin'];   // (site pages: the logo)
-    const pages = fs.readdirSync(ROOT).filter(d => fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];
-    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = g(/property="og:image" content="https:\/\/wow\.junhots\.com([^"?]*)/), ds = g(/name="description" content="([^"]*)/);
+    const pages = fs.readdirSync(ROOT).filter(d => d !== 'bring' && fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];   // (bring: nobody stays there or shares it)
+    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = (u => u.startsWith(SITE + '/') ? u.slice(SITE.length) : '')(g(/property="og:image" content="([^"?]*)/)), ds = g(/name="description" content="([^"]*)/);
       if (!im || !fs.existsSync(path.join(ROOT, im)) || jpg(path.join(ROOT, im)) !== '1200x630' || fs.statSync(path.join(ROOT, im)).size > 3e5) bad.push(d + ': no picture, not 1200 by 630, or over 300 KB (WhatsApp drops it) ' + im);
       else if (!none.includes(d) && (im !== `/assets/og/${d}.jpg` || !CARDS[d])) bad.push(d + ': shows ' + im + ' (add it to scripts/og.cjs)');
       if (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/)) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
@@ -4946,6 +5109,19 @@ print(json.dumps([
       for (const i of ids) { await pg.goto(BASE + 'item/' + i, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(n => document.querySelector('h1') && document.querySelector('h1').textContent === n && !!document.querySelector('.hd') && !document.querySelector('.hq-loading'), T.items[i].n), 15000);   // (live, the Worker's page has the name before the page is drawn)
         const t = await pg.evaluate(() => (document.querySelector('.hd') || document.body).innerText.replace(/\s+/g, ' ')), src = T.src[i]; if (!t.includes(T.items[i].n) || !T.items[i].tt.every(l => t.includes(l[0].replace(/\s+/g, ' '))) || src && !t.includes(src[0]) || src && src[1] && !t.includes(src[1]) || src && !src[1] && !/don't know which boss/.test(t)) bad.push(i + ' ' + t.slice(0, 300)); }
       g.status === 0 && !bad.length ? ok('search', '/item/', g.stdout.trim() + ', ' + Object.keys(T.items).length + ' items from what players wear') : fail('search', '/item/', (g.stdout + g.stderr).slice(-300) + bad.join(' | ')); await pg.context().close(); }
+    // (28 Dec) raid tokens, Onyxia, a mage's scrolls and swords (scripts/data/item-sources.json): 64 of the new pages said "We don't know a source"; on a phone the boss was cut off ("Kathris the H")
+    { const P = {}, pg = await newPage(); await pg.setViewportSize({ width: 360, height: 800 });
+      for (const [i, want] of [[280903, /Raid token\s*Corrupted Pauldrons of the Harbinger\s*Kathris the Haunted, Hyjal Summit\s*The Weight of the World\s*Stratholme: Living and Stratholme: Undead\s*Give the token to Loren Ravenlock/], [280455, /Corrupted Helm of the Warden\s*Onyxia, Onyxia's Lair\s*The Eyes of the Spire\s*Upper Blackrock Spire/], [228162, /Dropped by\s*Onyxia/], [276632, /Made from\s*Scroll of Wit\s*rare\s*Witchblade.*Comprehension 175/], [277496, /A mage reads it from these\s*Comprehension 50\s*Scroll: UPDOG/], [211784, /What it's for\s*A mage turns it into one of these.*Scroll of Cryoblast.*Or, rarely, the Scroll of the Saber, which turns a Blade of Silverlaine into Coldflame Saber/], [260308, /Quest reward\s*Top of the Post/]]) {
+        await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get, #hd-use')), 8000);
+        P[i] = await pg.evaluate(() => { const t = document.querySelector('.hq.hd').textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'), out = [...document.querySelectorAll('.hd-rows .hd-rt span')].some(e => e.getBoundingClientRect().right > e.closest('li').getBoundingClientRect().right + 1); return (out ? 'cut off: ' : '') + (a < 0 ? '' : t.slice(a)); }); if (want.test(P[i]) && !/^cut off/.test(P[i])) delete P[i]; }
+      Object.keys(P).length ? fail('search', '/item/', 'raid tokens and scrolls: ' + JSON.stringify(P).slice(0, 600)) : ok('search', '/item/', 'raid tokens, Onyxia, mage swords and scrolls say where they come from'); await pg.context().close(); }
+    // (28 Dec) Forever's PvP gear, its sellers for a standing, and what a quest says about its thing: about 700 pages said "We don't know a source", and Classic's rank gear, which nobody can get, led nowhere
+    { const P = {}, pg = await newPage(); await pg.setViewportSize({ width: 360, height: 800 });
+      for (const s of ['pvp_gear', 'rep_sellers', 'quest_item_source', 'farm_eko', 'page_stats']) { const r = require('child_process').spawnSync('python3', [path.join(__dirname, s + '.py'), '--check'], { encoding: 'utf8' }); if (r.status) P[s] = (r.stdout + r.stderr).trim().split('\n').pop().slice(0, 200); }
+      for (const [i, want] of [[272739, /Captain Dirgehammer.*9,350.*15 .*Arathi Basin/], [272761, /Made with a seal.*Premier Beasthide Tunic\s*9,350 Honor, 15 marks.*Premier Emboldened Chest Seal/], [272604, /PvP\srank\s14/], [16476, /Premier /], [18437, /Premier /], [276939, /Vayn Moongaze/], [275983, /Nelanna Keeneye/], [6718, /The quest says how\s*.*[Ff]ish/]]) {
+        await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq.hd') && !document.querySelector('.hq-loading')), 8000);
+        P[i] = await pg.evaluate(() => (document.documentElement.scrollWidth > innerWidth + 1 ? 'too wide: ' : '') + document.querySelector('.hq.hd').textContent.replace(/[ \n]+/g, ' ')); if (want.test(P[i]) && !/^too wide|We don't know/.test(P[i])) delete P[i]; else P[i] = P[i].slice(-300); }
+      Object.keys(P).length ? fail('search', '/item/', 'PvP gear and sellers: ' + JSON.stringify(P).slice(0, 1200)) : ok('search', '/item/', "PvP gear, faction sellers and quest things say where they come from; Classic's rank gear leads to Forever's"); await pg.context().close(); }
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'season_items.py'), '--check'], { encoding: 'utf8' }), I = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/index.json'), 'utf8')).i;
       const drawn = () => until(pg, async () => pg.evaluate(() => /From Season of Discovery/.test(document.querySelector('.hq').textContent)), 8000);   // (the page has a line of its own before it is drawn)
       await pg.goto(BASE + 'item/221499/', { waitUntil: 'load' }); await drawn();
@@ -4974,7 +5150,7 @@ print(json.dumps([
       { const r = require('child_process').spawnSync('python3', [path.join(__dirname, 'dungeon_parts.py'), '--check'], { encoding: 'utf8' }); if (r.status) P['db.js MOBS: python3 scripts/dungeon_parts.py'] = false; }   // ("Crypt Crawler, Stratholme": which gate?)
       { const w = JSON.parse(/var WING = (\{.*?\})/.exec(fs.readFileSync(path.join(ROOT, 'assets/db.js'), 'utf8'))[1]), d = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')).d;
         for (const n in w) { const l = [...new Set((d.find(x => x.n === n) || { b: [] }).b.flatMap(b => b.id || []))].sort((a, b) => a - b); if (l.join() !== w[n].join()) P['db.js WING ' + n] = false; } }
-      for (const [i, want, no] of [['item/249694', /Found in\s*Totem of Ursoc/, /Drop chances/], ['item/19204', /Requires Timbermaw Hold - Revered.*Needs Revered with Timbermaw Hold/, /know a source/], ['item/17567', /Requires Knight-Captain \(PvP rank 8\).*who sells it yet\. It needs PvP rank 8, Knight-Captain\./, /know a source/], ['item/12696', /Requires Blacksmithing \(260\)\s*Requires Armorsmith/, /know a source/], ['item/3605', /12 Slot Quiver/, /\bBag\b/], ['item/18776', /Alliance only.*Requires Horse Riding/, /know a source/], ['item/276939', /who sells it yet\. It needs \w+ with Nightclaw Druids\./, /know a source/], ['item/271955', /Costs.*Bryanna Embreeze.*The Barrens.*Needs Exalted with Theramore Expeditionary Force/, /know/], ['item/260214', /\+19 Spirit\s*\+52 Spell Power.*Quest reward\s*Claws That Rend, Tusks that Gore/, /know/], ['item/280076', /Binds when picked up\s*Head\s*Leather\s*141 Armor\s*\+18 Stamina/, /x{9}/], ['item/13934', /Use: Restores 2,688 health over 30 sec\..*well fed and gain 40 Attack Power for 15 min\./, /x{9}/], ['item/8079', /Use: Restores 5,250 mana over 30 sec/, /x{9}/], ['item/250350', /Lasts for 1 hour/, /Lasts for 30 min/], ['item/279944', /nearby 34 increased Strength.*Requires a Campfire nearby.*What it gives, by level\s*1 to 23\s*\+6 Strength.*52 to 60\s*\+34 Strength/, /x{9}/], ['recipe/6414', /Makes 2\s*Roasted Kodo Meat.*Restores 76 health over 18 sec.*1 Stamina for 15 min/, /x{9}/], ['item/18370', /Dodge by 20% for 20 sec or until you Dodge 3 attacks\. \(6 Min Cooldown\)/, /\$/], ['item/13249', /\+45 Spell Damage\s*\+135 Healing/, /x{9}/], ['quest/92069', /pick 1 of 3.*Great Bear Claw.*Staff of Wild Beasts.*Wild Malleus/, /x{9}/], ['quest/4132', /pick one\s*Conqueror's Medallion.*Conqueror's Pendant/, /You also get/], ['item/228117', /Baron Rivendare.*Stratholme: Undead.*General Drakkisath.*Upper Blackrock Spire/, /Stratholme(?!:)/], ['item/280026', /Dungeon boss\s*3\s*Snowtalon.*King Op.*Vitrix/, /Dropped by|9999/], ['item/1076', /Dropped by\s*5/, /Trash|Dungeon boss/], ['item/10788', /Dungeon boss\s*6\s*Gasher\s*51/, /Dropped by|Altar/], ['item/20607', /Dropped by\s*2\s*Hukku.*52.*Sunken Temple.*Mijan.*52/, /9999/], ['item/2589', /Found in/, /Alliance Strongbox|Large Solid Chest/], ['quest/81870', /Alondrius/, /9999/]]) {
+      for (const [i, want, no] of [['item/249694', /Found in\s*Totem of Ursoc/, /Drop chances/], ['item/19204', /Requires Timbermaw Hold - Revered.*Needs Revered with Timbermaw Hold/, /know a source/], ['item/17567', /Requires Knight-Captain \(PvP rank 8\).*This is Classic's piece\. WoW Forever has its own: Premier Dreadweave Legguards\./, /know a source/], ['item/12696', /Requires Blacksmithing \(260\)\s*Requires Armorsmith/, /know a source/], ['item/3605', /12 Slot Quiver/, /\bBag\b/], ['item/18776', /Alliance only.*Requires Horse Riding/, /know a source/], ['item/275586', /who sells it yet\. It needs \w+ with Cenarion Circle\./, /know a source/], ['item/271955', /Costs.*Bryanna Embreeze.*The Barrens.*Needs Exalted with Theramore Expeditionary Force/, /know/], ['item/260214', /\+19 Spirit\s*\+52 Spell Power.*Quest reward\s*Claws That Rend, Tusks that Gore/, /know/], ['item/280076', /Binds when picked up\s*Head\s*Leather\s*141 Armor\s*\+18 Stamina/, /x{9}/], ['item/13934', /Use: Restores 2,688 health over 30 sec\..*well fed and gain 40 Attack Power for 15 min\./, /x{9}/], ['item/8079', /Use: Restores 5,250 mana over 30 sec/, /x{9}/], ['item/250350', /Lasts for 1 hour/, /Lasts for 30 min/], ['item/279944', /nearby 34 increased Strength.*Requires a Campfire nearby.*What it gives, by level\s*1 to 23\s*\+6 Strength.*52 to 60\s*\+34 Strength/, /x{9}/], ['recipe/6414', /Makes 2\s*Roasted Kodo Meat.*Restores 76 health over 18 sec.*1 Stamina for 15 min/, /x{9}/], ['item/18370', /Dodge by 20% for 20 sec or until you Dodge 3 attacks\. \(6 Min Cooldown\)/, /\$/], ['item/13249', /\+45 Spell Damage\s*\+135 Healing/, /x{9}/], ['quest/92069', /pick 1 of 3.*Great Bear Claw.*Staff of Wild Beasts.*Wild Malleus/, /x{9}/], ['quest/4132', /pick one\s*Conqueror's Medallion.*Conqueror's Pendant/, /You also get/], ['item/228117', /Baron Rivendare.*Stratholme: Undead.*General Drakkisath.*Upper Blackrock Spire/, /Stratholme(?!:)/], ['item/280026', /Dungeon boss\s*3\s*Snowtalon.*King Op.*Vitrix/, /Dropped by|9999/], ['item/1076', /Dropped by\s*5/, /Trash|Dungeon boss/], ['item/10788', /Dungeon boss\s*6\s*Gasher\s*51/, /Dropped by|Altar/], ['item/20607', /Dropped by\s*2\s*Hukku.*52.*Sunken Temple.*Mijan.*52/, /9999/], ['item/2589', /Found in/, /Alliance Strongbox|Large Solid Chest/], ['quest/81870', /Alondrius/, /9999/]]) {
         await pg.goto(BASE + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq .hq-srcs, .hq-obj, .hq h1')), 8000); await pg.waitForTimeout(400);
         const t = await pg.evaluate(() => document.querySelector('.hq').textContent.replace(/\s+/g, ' ')); P[i] = want.test(t) && !no.test(t); }
       g.status === 0 && Object.values(P).every(Boolean) ? ok('search', '/item/', 'who drops it: a place wherever one is known, no stand-in level, no chest that stands nowhere, no chance of 0') : fail('search', '/item/', 'who drops it: ' + (g.stdout + g.stderr).trim().split('\n').pop() + ' ' + JSON.stringify(P)); }
@@ -5026,12 +5202,12 @@ print(json.dumps([
       r.n > 5 && !r.cut.length ? ok('search', '/about/', `phone: ${r.n} results, every name whole`) : fail('search', '/about/', `phone: ${r.n} results, cut: ${r.cut.slice(0, 4).join(', ')}`);
       // the smallest phones (360 wide): the line under a page's title was cut after two lines on ten pages, a macro's name after one
       await p2.setViewportSize({ width: 360, height: 780 }); const bad = [];
-      for (const u of ['gear-upgrades/', 'dungeons/', 'quest/', 'item/', 'rares/', 'recipe/', 'enchants/', 'enchant-macros/', 'waylaid-crates/', 'auction-house/', 'mat-timing/', 'sell-spare-mats/', 'vendor-flips/', 'farm-finder/', 'class-spells/', 'hunter-pets/', 'updates/']) {
+      for (const u of ['gear-upgrades/', 'dungeons/', 'quest/', 'item/', 'camping/', 'rares/', 'recipe/', 'enchants/', 'enchant-macros/', 'waylaid-crates/', 'auction-house/', 'mat-timing/', 'sell-spare-mats/', 'vendor-flips/', 'farm-finder/', 'class-spells/', 'hunter-pets/', 'updates/']) {
         await p2.goto(BASE + u, { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!document.querySelector('.ws-ph .ws-pl')), 6000);
         const l = await p2.evaluate(() => [...document.querySelectorAll('.ws-ph .ws-pl, .m .nm, .m > div, .trow .slw, .qh .qn')].filter(e => e.offsetParent && (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 1)).map(e => e.textContent.trim().slice(0, 50)));
         if (l.length) bad.push('/' + u + ': ' + l[0]);
       }
-      bad.length ? fail('search', '360 px', 'cut: ' + bad.slice(0, 4).join(' | ')) : ok('search', '360 px', 'the line under the title and the macro names are whole on 17 pages');
+      bad.length ? fail('search', '360 px', 'cut: ' + bad.slice(0, 4).join(' | ')) : ok('search', '360 px', 'the line under the title and the macro names are whole on 18 pages');
       await c.close();
     }
   }
@@ -5269,9 +5445,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const q = x => document.querySelector(x), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), B = e => Math.round(e.getBoundingClientRect().bottom), T = [...document.querySelectorAll('.ws-tcs')];
         const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
         return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
-          left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L((T.find(t => t.matches('.c3, .c6')) || T[1]).children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
           names: ['.ws-pn', '.ws-now'].map(x => L([...q(x).querySelectorAll('.ws-pnr b, .ws-nr b')].find(e => e.offsetWidth)) - L(q(x))),   // (both lists' names start equally far in, on phones too)
-          beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}; for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = (y[k] || 0) + 1; } return new Set(Object.values(y)).size; }),
+          beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}, g = R(t); for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = Math.max(y[k] || 0, R(e)); } return Object.values(y).every(v => Math.abs(v - g) <= 1) ? 1 : 2; }),   // (seven cards: the first is two wide, so every row still ends at the edge)
+         
           cut: [...document.querySelectorAll('.ws-tc b, .ws-tc small, .ws-tc em, .ws-pnr b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), title: q('.ws-h').textContent, chg: !!q('.ws-lead .ws-chg') }; });
       const same = v => v.every(x => Math.abs(x - v[0]) <= 1);
       s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
@@ -6016,7 +6193,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   // "Trainers and ranks" opened Profession leveling on another profession) ----
   console.log('links: every link leads to its page, dungeon and profession');
   {
-    const G = ['druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior'].map(c => c + '-guide/'), P = G.concat(['', 'about/', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/2589', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'quest/783', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'setup/', 'tailoring-finder/', 'talent-planner/', 'updates/', 'vendor-flips/', 'waylaid-crates/', 'world-map/']), q = P.slice(), L = new Map(), bad = [];
+    const G = ['druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior'].map(c => c + '-guide/'), P = G.concat(['', 'about/', 'auction-house/', 'camping/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/2589', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'quest/783', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'setup/', 'tailoring-finder/', 'talent-planner/', 'updates/', 'vendor-flips/', 'waylaid-crates/', 'world-map/']), q = P.slice(), L = new Map(), bad = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
       const pg = await newPage({ viewport: { width: 1440, height: 900 } }); await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2000);
       const take = async () => { for (const h of await pg.evaluate(() => [...document.querySelectorAll('a[href]')].filter(a => a.origin === location.origin).map(a => a.pathname + a.search + a.hash))) if (!L.has(h)) L.set(h, p); };
@@ -6037,6 +6214,18 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     await pg.context().close();
     bad.length ? fail('links', 'all', bad.length + ': ' + bad.slice(0, 8).join('; ')) : ok('links', 'all', L.size + ' links on ' + P.length + ' pages, ' + ds.length + ' dungeons');
   }
+
+  // ---- menus: the phone's section rows and the side panel are the same on every page (28 Dec: the Level route's row had two of seven pages) ----
+  console.log('menus: one menu on every page, section headings in the heading font');
+  { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'menus.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('menus', 'all', g.stdout.trim()) : fail('menus', 'all', (g.stdout + g.stderr).trim().slice(-400));
+    const pg = await newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    for (const u of ['level-route/', 'dungeons/']) { await pg.goto(BASE + u, { waitUntil: 'load' }); await pg.waitForTimeout(500);
+      const m = await pg.evaluate(() => ({ n: [...document.querySelectorAll('.ws-sub a')].filter(e => e.checkVisibility()).map(e => e.textContent.trim()).join(', '), wide: document.documentElement.scrollWidth > innerWidth, on: (document.querySelector('.ws-sub [aria-current]') || {}).textContent }));
+      m.n === 'Level 1-60 route, Dungeons, Quests, Items, Camping, Rares, World map' && !m.wide && m.on ? ok('menus', '/' + u, 'phone row: ' + m.n) : fail('menus', '/' + u, JSON.stringify(m)); }
+    // the pages of plain text have the same headings as the rest (28 Dec: Set up and Data sources stood in the text font)
+    for (const u of ['setup/', 'about/']) { await pg.goto(BASE + u, { waitUntil: 'load' }); const f = await pg.evaluate(() => { const h = getComputedStyle(document.querySelector('h1')).fontFamily; return [...document.querySelectorAll('main h2')].filter(e => getComputedStyle(e).fontFamily !== h).map(e => e.textContent); });
+      f.length ? fail('menus', '/' + u, 'not in the heading font: ' + f.join(', ')) : ok('menus', '/' + u, 'headings in the heading font'); }
+    await pg.context().close(); }
 
   // ---- topbar: the thin line with Jun's sites on top of every page (27 Dec) ----
   console.log("topbar: the line with Jun's sites, on every page");
@@ -6063,7 +6252,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       const t = await p.evaluate(() => [...document.querySelectorAll('.ws-foot a[href="https://junhots.com"], .ws-foot .ws-social')].map(e => Math.round(e.getBoundingClientRect().top))); if (t.length !== 2 || Math.abs(t[0] - t[1]) > 1) bad.push(w + ' px: ' + t); }
     bad.length ? fail('narrow', 'footer', bad.join('; ')) : ok('narrow', 'footer', 'its links stand together at 8 widths'); await p.context().close(); }
   {
-    const P = ['', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/?v=best', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'tailoring-finder/', 'talent-planner/', 'vendor-flips/', 'waylaid-crates/', 'world-map/', 'warlock-guide/', 'updates/', 'setup/', 'about/', 'downloads/'], q = P.slice(), bad = [];
+    const P = ['', 'auction-house/', 'camping/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/?v=best', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'tailoring-finder/', 'talent-planner/', 'vendor-flips/', 'waylaid-crates/', 'world-map/', 'warlock-guide/', 'updates/', 'setup/', 'about/', 'downloads/'], q = P.slice(), bad = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
       const pg = await newPage({ viewport: { width: 900, height: 900 } }); await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
       for (const w of [320, 900, 960, 1024]) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(250);
@@ -6478,8 +6667,8 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     try { await pg.waitForFunction(() => document.documentElement.scrollHeight > 2600, null, { timeout: 12000 }); } catch (e) {} if (more) { await pg.evaluate(() => { const b = document.querySelector('.hq-more[data-more]'); if (b) b.click(); }); await pg.waitForTimeout(300); }
     await pg.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), more ? 5200 : 1300); await pg.waitForTimeout(300);
     // no link on that screen (Dungeons opens on your route's first dungeon, whose drops carry none): on to the next screen that has one
-    for (let k = 0; k < 6 && !(await pg.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].some(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && x.pathname !== location.pathname; }))); k++) { await pg.evaluate(() => scrollBy({ top: 400, behavior: 'instant' })); await pg.waitForTimeout(200); }
-    const q = await pg.evaluate(() => { const e = [...document.querySelectorAll('a[href^="/"]')].find(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && x.pathname !== location.pathname; }); if (!e) return null;
+    for (let k = 0; k < 6 && !(await pg.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].some(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && !/^\/downloads\//.test(x.pathname) && x.pathname !== location.pathname; }))); k++) { await pg.evaluate(() => scrollBy({ top: 400, behavior: 'instant' })); await pg.waitForTimeout(200); }
+    const q = await pg.evaluate(() => { const e = [...document.querySelectorAll('a[href^="/"]')].find(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && !/^\/downloads\//.test(x.pathname) && x.pathname !== location.pathname; }); if (!e) return null;
       const o = { h: e.getAttribute('href'), t: Math.round(e.getBoundingClientRect().top), y: Math.round(scrollY) }; document.addEventListener('click', v => { v.preventDefault(); setTimeout(() => { location.href = e.href; }, 60); }, { once: true, capture: true }); addEventListener('click', v => v.stopPropagation(), { capture: false }); e.click(); return o; });
     if (!q) { fail('back', '/' + p, 'no link in view to follow'); await pg.context().close(); continue; }
     try { await pg.waitForURL(u => u.pathname !== '/' + p, { timeout: 10000 }); await pg.waitForLoadState('load'); } catch (e) {} await pg.goBack({ waitUntil: 'load' }); let y = -1;
@@ -6529,7 +6718,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   // ---- tags: a word that says what something is stands plain in its colour; a box is for things you press (23 Dec: "Boss", "New", "Make", "AH", "Binds when picked up" in small boxes) ----
   console.log('tags: no boxed words that are not buttons');
   { const pg = await newPage({ viewport: { width: 1280, height: 900 } }), bad = [];
-    for (const p of ['gear-upgrades/', 'quest/960/', 'item/', 'item/?v=best', 'item/13468', 'recipe/', 'recipe/18560/', 'enchants/', 'gathering-map/', 'waylaid-crates/', 'auction-house/', 'tailoring-finder/', 'mat-timing/', 'vendor-flips/', 'farm-finder/', 'warlock-guide/', 'hunter-guide/', 'class-spells/', 'hunter-pets/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2200);
+    for (const p of ['gear-upgrades/', 'quest/960/', 'item/', 'item/?v=best', 'item/13468', 'recipe/', 'recipe/18560/', 'enchants/', 'camping/', 'gathering-map/', 'waylaid-crates/', 'auction-house/', 'tailoring-finder/', 'mat-timing/', 'vendor-flips/', 'farm-finder/', 'warlock-guide/', 'hunter-guide/', 'class-spells/', 'hunter-pets/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2200);
       bad.push(...(await pg.evaluate(() => [...document.querySelectorAll('main :is(span, b, i, em, small)')].filter(e => { const P = e.closest('button, select, label, summary, a, [role=button]'); if (!e.checkVisibility() || P && P.offsetWidth < 300 || e.closest('[data-tip-map]') || e.querySelector('img, svg, canvas, button')) return false;
         const t = e.textContent.trim(), r = e.getBoundingClientRect(), c = getComputedStyle(e); if (!/[a-z]{2}/i.test(t) || t.length > 28 || r.height > 30 || r.height < 10 || r.width > 200 || /^Map spot/.test(t)) return false;
         const clear = x => /, 0\)$/.test(x); return parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && c.borderTopStyle !== 'none' && !clear(c.borderTopColor) || /inset/.test(c.boxShadow) || !clear(c.backgroundColor); }).map(e => (e.className || e.tagName) + ' "' + e.textContent.trim() + '"').slice(0, 2))).map(x => '/' + p + ' ' + x)); }
@@ -6599,7 +6788,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       r.length ? fail('columns', '/' + p, w + ': ' + r.slice(0, 4).join(' · ')) : ok('columns', '/' + p, w + ' px'); }
     // and a column's title starts or ends where the things under it do (23 Dec: "Price" ended 12 px before the prices, room kept for a sort arrow)
     const title = ()=>{const box=e=>{let L=1e9,R=-1e9;const T=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n;while(n=T.nextNode()){if(!n.data.trim()||!n.parentElement.checkVisibility()||[n.parentElement,n.parentElement.parentElement].some(q=>{const c=getComputedStyle(q);return c.fontSize==='0px'||c.color==='rgba(0, 0, 0, 0)'||c.clipPath!=='none'||c.clip!=='auto'||parseFloat(c.textIndent)}))continue;const g=document.createRange();g.selectNodeContents(n);for(const r of g.getClientRects()){if(r.width<1)continue;L=Math.min(L,r.left);R=Math.max(R,r.right)}}for(const i of e.querySelectorAll('img,svg,.coin,i')){if(!i.checkVisibility()||+getComputedStyle(i).opacity===0)continue;const r=i.getBoundingClientRect();if(r.width>9&&e.tagName==='TD'){L=Math.min(L,r.left);R=Math.max(R,r.right)}}return [L,R]};const o=[];for(const t of document.querySelectorAll('main table')){if(!t.checkVisibility())continue;const H=[...t.querySelectorAll('thead tr:last-child th')];if(!H.length||!H[0].checkVisibility()||t.querySelector('thead').offsetHeight<5)continue;const R=[...t.querySelectorAll('tbody tr')].filter(r=>r.checkVisibility()&&r.children.length===H.length).slice(0,12);if(R.length<2)continue;H.forEach((h,i)=>{const hb=box(h);if(hb[1]<0)return;const c=R.map(r=>box(r.children[i])).filter(x=>x[1]>0);if(c.length<2)return;const dl=Math.min(...c.map(x=>x[0]))-hb[0],dr=Math.max(...c.map(x=>x[1]))-hb[1],mid=(Math.min(...c.map(x=>x[0]))+Math.max(...c.map(x=>x[1]))-hb[0]-hb[1])/2;if(Math.abs(dl)>3&&Math.abs(dr)>3&&Math.abs(mid)>3)o.push(h.textContent.trim().slice(0,20)+' left '+Math.round(dl)+' right '+Math.round(dr))})}return o};
-    for (const p of ['auction-house/', 'quest/', 'recipe/', 'item/', 'item/?v=best', 'waylaid-crates/', 'rares/', 'enchants/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+    for (const p of ['auction-house/', 'quest/', 'recipe/', 'item/', 'item/?v=best', 'waylaid-crates/', 'camping/', 'rares/', 'enchants/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
       const r = (await pg.evaluate(title)).filter(x => !/^Fill it with/.test(x)); r.length ? fail('columns', '/' + p, w + ', titles: ' + r.slice(0, 4).join(' · ')) : ok('columns', '/' + p, w + ' px, titles over their columns'); }
     await pg.context().close(); }
 
@@ -6675,7 +6864,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   {
     const pg = await newPage(), J = async p => (await (await fetch(BASE + p)).json()), at = async (p, w) => { await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + p, { waitUntil: 'load' }); };
     await at('', 1440);
-    const D = { quest: Object.keys((await J('quest/data/index.json')).q).length,    /* (its page counts what is on the auction house now too, so a round number) */ item: Object.values((await J('item/data/index.json')).i).filter(v => v[8] & 383).length, rares: Object.keys((await J('rares/data/rares.json')).r).length, recipe: Object.keys((await J('recipe/data/index.json')).r).length };
+    const D = { quest: Object.keys((await J('quest/data/index.json')).q).length,    /* (its page counts what is on the auction house now too, so a round number) */ item: Object.values((await J('item/data/index.json')).i).filter(v => v[8] & 383 && !v[12]).length, rares: Object.keys((await J('rares/data/rares.json')).r).length, recipe: Object.keys((await J('recipe/data/index.json')).r).length };
     const h = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ws-tc')].map(a => [a.getAttribute('href').replace(/\//g, ''), a.innerText.replace(/\s+/g, ' ')])));
     const off = Object.entries(D).filter(([k, n]) => !(h[k] || '').includes(' ' + (k === 'item' ? Math.round(n / 1000) * 1000 : n).toLocaleString('en-US') + ' ')).map(([k, n]) => k + ' ' + n + ': ' + h[k]);
     !off.length && /Counted every day/.test(h.census) && /What players wear/.test(h.enchants) ? ok('sweep26', '/', 'the numbers on the tiles are the pages\' own') : fail('sweep26', '/', JSON.stringify([off, h.census, h.enchants]));
@@ -6981,7 +7170,8 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: (\+\d+% better than|big upgrade over) Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: (\+\d+% better than|big upgrade over) Combatant Claymore$/],
       ['yours goes over to the off hand', ONE, [790, "Forester's Axe"], /^▲With your Prison Shank in the off hand: \+\d+% better than Prison Shank alone$/],
       ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+%\)$/],
-      ['a page the gear file does not have, with a chance on hit (26 Dec)', TRI, [278304, 'Prism of Duality'], /^Effect not counted\. By its stats alone, \d+% less than Briarwood Reed/]];
+      ['a page the gear file does not have, with a chance on hit (26 Dec)', TRI, [278304, 'Prism of Duality'], /^Effect not counted\. By its stats alone, \d+% less than Briarwood Reed/],
+      ["Forever's own PvP gear, which the gear file doesn't have (28 Dec: \"Not rated\")", ONE, [272604, "Premier High Warlord's Greatsword"], /^▲(\+\d+% better than|Big upgrade over) Prison Shank/i], ["a ring of The Watchers (28 Dec: \"Not rated\")", TRI, [275977, "Watcher's Signet of Brilliance"], /^▲Fills an empty slot/]];
     const pg = await newPage(); let last = null, pairGain = 0;
     for (const [what, f, it, re] of cases) {
       await pg.goto(BASE + 'item/' + it[0], { waitUntil: 'load' });
@@ -7156,7 +7346,7 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
   // "Filters" line (or "You") that opens, closes and says what is on, steps behind "How it works", the same quiet link for your own prices ----
   console.log('answerfirst: the first useful row is on a phone\'s first screen; settings fold into one line');
   {
-    const ROW = { '': '.ws-steps .ws-card', 'gear-upgrades/': '#doll', 'talent-planner/': '.mp-c', 'level-route/': '#nextCard', 'dungeons/': '#map > *, .boss', 'quest/': '#hqList tbody tr', 'item/': '#hqList tbody tr', 'recipe/': '#hqList tbody tr', 'rares/': '.rr-map', 'world-map/': '.gm-world', 'gathering-map/': '.gm-world',
+    const ROW = { '': '.ws-steps .ws-card', 'gear-upgrades/': '#doll', 'talent-planner/': '.mp-c', 'level-route/': '#nextCard', 'dungeons/': '#map > *, .boss', 'quest/': '#hqList tbody tr', 'item/': '#hqList tbody tr', 'recipe/': '#hqList tbody tr', 'camping/': '#cpList tr.b', 'rares/': '.rr-map', 'world-map/': '.gm-world', 'gathering-map/': '.gm-world',
       'profession-leveling/': '.pchip', 'enchants/': '#next .card', 'enchant-macros/': '#list .m', 'waylaid-crates/': '.wc-bk, #wcList tbody tr', 'auction-house/': '.ah-t tbody tr, .ah-empty', 'tailoring-finder/': '#picks > *, #rows tr', 'mat-timing/': '#tiles', 'sell-spare-mats/': '#status', 'vendor-flips/': '#craftGrid > *', 'farm-finder/': '#rows tr',
       'warlock-guide/': '.now', 'hunter-guide/': '#cg-now', 'demon-trainer/': '#core > *', 'class-spells/': '.cs-list > *', 'hunter-pets/': '.hp-ab', 'census/': 'main svg:not(.ws-wm)' };
     const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'Warrior', level: 24, race: 2, spec: 'Arms' })));

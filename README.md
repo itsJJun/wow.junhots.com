@@ -27,6 +27,8 @@ This Worker is separate from the junhots.com (Heroes of the Storm) site: its own
 
 ## The site's address
 
+The site is moving to `wow.itsjjun.com`: `/bring/` (`public/bring/bring.js`) passes a visitor's saved settings from one address to the other.
+
 It is set once, in `site.json`. The page build, the hourly price job and the live checks read it from there.
 `wrangler.jsonc` can't, so its route is changed by hand; `scripts/check-site.cjs` ("address") fails if the two differ.
 

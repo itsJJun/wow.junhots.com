@@ -12,6 +12,7 @@ const CARDS = {   // page: [art, what you get in one line, name when it should d
   dungeons: ['warlock-destruction', 'Maps, bosses, drops and quests'],
   quest: ['priest-holy', 'Every quest, each step on a map'],
   item: ['paladin-protection', 'Where it drops, what it costs today'],
+  camping: ['cooking', 'The best buffs for your class and level'],
   rares: ['hunter-marksmanship', 'Every spot, and what only they drop'],
   'world-map': ['map', 'Flights, boats, trainers and quests'],
   'profession-leveling': ['engineering', 'The cheapest way from 1 to 300'],

@@ -690,6 +690,33 @@
     var c = low && window.wsCurve(id, BOOK && BOOK.items[id] && !own ? 0 : low);
     return c ? window.wsPay(c, n > 0 ? n : 1) / (n > 0 ? n : 1) : low;
   };
+  // wsBuy(el): every <span data-buy="item id"> inside el gets what one costs on your auction house now, once it comes into view (the prices
+  // are a big download: a folded row or a section nobody scrolls to costs none). The guides' wands, 28 Dec
+  var BUY = null, bcoin = function (v) { var G = Math.floor(v / 1e4), S = Math.floor(v / 100) % 100, C = v % 100, u = function (n, k) { return n ? '<span class="' + k + '">' + n + '<span class="u">' + k + '</span></span>' : ''; };
+    return '<span class="coin" style="white-space:nowrap">' + u(G, 'g') + u(S, 's') + (G ? '' : u(C, 'c')) + '</span>'; };
+  function buyFill(e) {
+    window.wsRaw().then(function (b) { if (!b) return;
+      var c = b.items[e.dataset.buy], v = c && c[0], us = b.usual && b.usual[e.dataset.buy];
+      e.innerHTML = !v ? ', none for sale now' : us && v > 2 * us ? ', or buy one, usually ' + bcoin(us) + ' (now ' + bcoin(v) + ')' : ', or buy one for ' + bcoin(v);
+    }).catch(function () {});
+  }
+  window.wsBuy = function (el) {
+    if (!BUY && window.IntersectionObserver) BUY = new IntersectionObserver(function (l) { l.forEach(function (x) { if (x.isIntersecting) { BUY.unobserve(x.target); buyFill(x.target); } }); }, { rootMargin: '300px' });
+    [].forEach.call((el || document).querySelectorAll('[data-buy]'), function (e) { e.innerHTML = '&#8203;'; if (BUY) BUY.observe(e); else buyFill(e); });   // (an empty span has no size to see)
+  };
+  // wsCamp(class, spec, level, side) -> Promise of the three camp items that help most there, best first: [{id, n, url, ic, g (what it gives), p (who
+  // can place it), no (the buff it doesn't stack with)}]. The class guides' campfire rows; the same list as /camping/ (camping.js). 29 Dec
+  var CAMPJ = null;
+  window.wsCamp = function (cls, spec, lv, side) {
+    if (!CAMPJ) CAMPJ = fetch('/camping/data/camp.json').then(function (r) { return r.json(); }).catch(function () { CAMPJ = null; return null; });
+    return CAMPJ.then(function (D) {
+      var L = D && D.best[cls] && D.best[cls][spec]; if (!L) return [];
+      var at = function (l) { return l.reduce(function (v, b) { return lv >= b[0] ? b[1] : v; }, ''); }, of = function (id) { return D.items.filter(function (x) { return x.id === id; })[0]; };
+      return at(L).slice(0, 3).map(function (id) { var x = of(id);
+        if (x.f && x.f !== side) x = D.items.filter(function (y) { return y.n === x.n && y.f === side; })[0] || x;   // (each side has its own banner)
+        return { id: x.id, n: x.n, url: '/item/' + x.id + '/' + x.sl, ic: x.ic, g: at(x.b), p: x.p + ' ' + x.l, no: x.no }; });
+    });
+  };
   // wsLevel(id, book, hist) -> where its price stands today, for "vs usual", trends and what yours will bring: the middle one of today's usual
   // price, yesterday's, and the price at the 100th piece now. A lone cheap listing moves none of two of them, a real fall moves both
   window.wsLevel = function (id, book, hist) {
@@ -1260,6 +1287,7 @@
     try { downNote(); } catch (e) {}
     patchNotes();
     ownerNudge();
+    try { movedNote(); } catch (e) {}
     addEventListener('storage', function (e) { if (e.key === 'wf-char' || e.key === 'ws.files') { factionNote(); startHere(); } });
     // phones: the tabs scroll sideways, so bring the current one into view
     document.querySelectorAll('.ws-tabs [aria-current], .ws-sub [aria-current]').forEach(function (a) {
@@ -1603,6 +1631,14 @@
   var C3_TABS = { WARRIOR: ['arms', 'fury', 'protection'], PALADIN: ['holy', 'protection', 'retribution'], HUNTER: ['beastmastery', 'marksmanship', 'survival'],
     ROGUE: ['assassination', 'combat', 'subtlety'], PRIEST: ['discipline', 'holy', 'shadow'], SHAMAN: ['elemental', 'enhancement', 'restoration'],
     MAGE: ['arcane', 'fire', 'frost'], WARLOCK: ['affliction', 'demonology', 'destruction'], DRUID: ['balance', 'feral', 'restoration'] };
+  // wsSpec(class, spec, talents) -> the spec every page counts with: the one named, else the talent tab with most points (in the game's order: the
+  // stat weights list Priest and Paladin the other way round), else what the class levels as, the same as its guide (known = 1: '' then). 29 Dec
+  window.wsSpec = function (cls, spec, tal, known) {
+    var T = C3_TABS[cls] || [], s = typeof spec === 'string' ? spec.toLowerCase().replace(/[^a-z]/g, '') : '', best = 0, by = '';
+    if (T.indexOf(s) >= 0 || cls === 'DRUID' && s === 'bear' || cls === 'HUNTER' && s === 'survivalmelee') return s;
+    if (tal) T.forEach(function (n, i) { var t = tal[i + 1], p = +(t && typeof t === 'object' ? t.points : t) || 0; if (p > best) { best = p; by = n; } });
+    return by || !known && LEVEL_SPEC[cls] || '';
+  };
   // your level, class, race, spec and worn items from GearSnapshot.lua (spec: Forever Leveling BiS's pick, else the talent tab with most points)
   // the whole GearSnapshotDB table from a GearSnapshot.lua text, for pages that need more than snapLook (Talent planner)
   window.wsSnapDB = function (t) { var m = /GearSnapshotDB\s*=\s*\{/.exec(t); if (!m) return null; try { return luaTable(t, m.index); } catch (e) { return null; } };
@@ -1720,6 +1756,25 @@
       // an old file and a linked folder: see first if the folder has a newer one, so the wrong character never flashes by
       if (!v.sex && ls.get('ws.dir')) Promise.race([folderRead, new Promise(function (r) { setTimeout(r, 3000); })]).then(draw); else draw();
     });
+  }
+
+  // ---- the move to wow.itsjjun.com (29 Dec): what /bring/ passed on, told once, and the button on Set up once (only at the new address) ----
+  function movedNote() {
+    var box = document.getElementById('wsBring');
+    if (box && location.hostname === 'wow.itsjjun.com') {
+      box.hidden = false;
+      $('[data-ws-bring]', box).onclick = function () { try { sessionStorage.setItem('ws.bringall', '1'); } catch (e) {} location.href = '/bring/'; };
+    }
+    var m = null; try { m = JSON.parse(ls.get('ws.moved') || 'null'); } catch (e) {}
+    if (!m || m.told) return;
+    m.told = 1; ls.set('ws.moved', JSON.stringify(m));
+    if (!m.files) { if (m.all) toast(m.n ? 'Your settings are here now.' : 'Nothing was saved at the old address in this browser.', !m.n); return; }
+    // game files and the folder link can't change address (the browser's rule): asked for once
+    var bar = document.createElement('div');
+    bar.className = 'ws-nudge'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<a href="#" data-ws-open-files>Settings moved over. Load your game files again</a><button type="button" aria-label="Hide" title="Hide">×</button>';
+    bar.addEventListener('click', function () { bar.remove(); });
+    document.body.appendChild(bar);
   }
 
   // ---- the site owner's reminder (browsers that logged in on /admin/ once): Blizzard prices stopped, new reports ----

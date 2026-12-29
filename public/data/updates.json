@@ -1,5 +1,69 @@
 [
   {
+    "date": "2026-12-29",
+    "kind": "fix",
+    "title": "Class guides: the three camp items that help you most",
+    "text": "Every class guide's Gear page now ends with what to place at a campfire at your level: what each gives, who can place it and which buff it doesn't stack with. The Warlock guide had an older list without the First Aid Kit and the Enchanted Lute.",
+    "link": "/warlock-guide/#gear",
+    "linkText": "See the Warlock's"
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "fix",
+    "title": "Phones: the Level route's menu shows all of Leveling",
+    "text": "Its second menu line had only the route and Dungeons. Quests, Items, Camping, Rares and World map are there now, as on every other page.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "fix",
+    "title": "The same spec on every page",
+    "text": "If the site knows your class but not your spec, every page now starts on the one its class guide levels as. Rares and Item pages also read a Shadow Priest's and a Retribution Paladin's talents right, when jj Gear is not installed.",
+    "link": "/rares/",
+    "linkText": "Open Rares"
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "new",
+    "title": "Camping: the best camp items for your level",
+    "text": "What each camp item gives you at your level, the three that help your class most, who can place them, and what one costs to make on your auction house today. The three campfires and the 24 bigger items are there too.",
+    "link": "/camping/",
+    "linkText": "Open Camping"
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "new",
+    "title": "Warlock, Mage and Priest guides: which wands to get",
+    "text": "A short list from level 5 to 60 with only the wands that are a real step up, where each comes from, and what a crafted one costs on your auction house today. Picked by Best gear by level, for both factions.",
+    "link": "/warlock-guide/#gear",
+    "linkText": "See the Warlock's wands"
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "fix",
+    "title": "Item pages: spell power on 32 caster weapons",
+    "text": "Forever's PvP staves and spellblades, Benediction, Jin'do's Judgement and more had no spell power on their page. It is there now, and \"Upgrade for you?\" counts it on the Premier ones.",
+    "link": "/item/272603/premier-high-warlords-war-staff",
+    "linkText": "See one"
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "new",
+    "title": "Farm finder: E'ko from Winterspring",
+    "text": "If you have the Cache of Mau'ari, turn on E'ko: Winterspring's monsters then count the E'ko they drop. The button is there from level 53.",
+    "link": "/farm-finder/",
+    "linkText": "See what pays"
+  },
+  {
+    "date": "2026-12-28",
+    "kind": "new",
+    "title": "Item pages: over 700 more say where to get it",
+    "text": "Forever's PvP gear shows its vendor, the Honor and the marks. Raid tokens and Onyxia's loot show their boss, mage scrolls show what they turn into, and faction recipes and rings show their seller. Classic's PvP rank gear can't be bought here, so its pages lead to the Forever piece. \"Upgrade for you?\" now rates Forever's PvP gear too.",
+    "link": "/item/",
+    "linkText": "Look up an item"
+  },
+  {
     "date": "2026-12-27",
     "kind": "new",
     "title": "All of Jun's sites one click away",

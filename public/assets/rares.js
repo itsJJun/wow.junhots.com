@@ -351,12 +351,7 @@
       var W = r[0], GX = (r[1] && r[1].i) || {}, all = {}; G.setEffects(r[1] && r[1].e); G.setLimits(r[1] && r[1].one); r.slice(3).forEach(function (d) { for (var k in d) all[k] = d[k]; });
       if (!W.W[YOU.cls]) return;
       // your spec: the file's spec, else the talent tree with the most points (as the item pages do)
-      var specs = Object.keys(W.W[YOU.cls]), sp = specs[0], nm = function (t) { return String(t).toLowerCase().replace(/[^a-z]/g, ''); };
-      if (typeof YOU.spec === 'string' && W.W[YOU.cls][nm(YOU.spec)]) sp = nm(YOU.spec);
-      else {
-        var pts = [1, 2, 3].map(function (k) { return YOU.spec && typeof YOU.spec === 'object' ? +YOU.spec[k] || 0 : +(YOU.talents && YOU.talents[k] && YOU.talents[k].points) || 0; });
-        var mx = Math.max.apply(null, pts); if (mx > 0 && specs[pts.indexOf(mx)]) sp = specs[pts.indexOf(mx)];
-      }
+      var sp = wsSpec(YOU.cls, YOU.spec, YOU.spec && typeof YOU.spec === 'object' ? YOU.spec : YOU.talents);
       // an item as the shared verdict has it
       var it = function (id, o) { var g = GX[id] || [0, 0, 0, 0]; o.id = +id; o.v = o.inv; o.st = o.st || {}; o.u = g[0]; o.rs = g[1] ? [g[1], g[2]] : null; o.rm = g[3] || 0; return o; };
       var ofFile = function (d) { return it(d.id, { nm: d.n, inv: d.inv, c: d.c, s: d.s, st: d.st, dps: d.w && d.w[0], speed: d.w && d.w[1], r: d.rl || 0, cm: d.cm }); };

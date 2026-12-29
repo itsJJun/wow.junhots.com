@@ -15,11 +15,12 @@ import collections, csv, glob, json, os, re, sys, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from effect_items import effect
 from recipe_skill import PUB, dump, put, read
-LIST, SRC = os.path.join(HERE, 'data/new-items.json'), os.environ.get('WF_SRC', '/mnt/project-files')
+LIST, MORE, SRC = os.path.join(HERE, 'data/new-items.json'), os.path.join(HERE, 'data/item-sources.json'), os.environ.get('WF_SRC', '/mnt/project-files')
 QUAL = {'POOR': 0, 'COMMON': 1, 'UNCOMMON': 2, 'RARE': 3, 'EPIC': 4, 'LEGENDARY': 5}
 BIND = {'ON_ACQUIRE': 1, 'ON_EQUIP': 2, 'ON_USE': 3, 'QUEST': 4}
 INV = {'NON_EQUIP': 0, 'HEAD': 1, 'NECK': 2, 'SHOULDER': 3, 'BODY': 4, 'CHEST': 5, 'WAIST': 6, 'LEGS': 7, 'FEET': 8, 'WRIST': 9, 'HAND': 10, 'FINGER': 11, 'TRINKET': 12, 'WEAPON': 13, 'SHIELD': 14,
        'RANGED': 15, 'CLOAK': 16, 'TWOHWEAPON': 17, 'BAG': 18, 'TABARD': 19, 'ROBE': 20, 'WEAPONMAINHAND': 21, 'WEAPONOFFHAND': 22, 'HOLDABLE': 23, 'AMMO': 24, 'THROWN': 25, 'RANGEDRIGHT': 26, 'QUIVER': 27, 'RELIC': 28}
+RAIDS = ('Hyjal Summit', 'The Barrow Deeps')   # (Onyxia's Lair is no choice in the Items list: her older loot isn't under one either)
 CLASS = [(1, 'Warrior'), (2, 'Paladin'), (4, 'Hunter'), (8, 'Rogue'), (16, 'Priest'), (64, 'Shaman'), (128, 'Mage'), (256, 'Warlock'), (1024, 'Druid')]
 slug = lambda s: re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", '')).strip('-')
 
@@ -123,11 +124,29 @@ def table(worn, db2, details=None, loot=None, raids=None):
     print(len(old['items']), 'items,', len(old['src']), 'with a raid; without an icon:', [i for i, x in old['items'].items() if x['ic'] == 'inv_misc_questionmark'])
 
 
+def more(x, M, card):
+    """what scripts/data/item-sources.json says about this item: ({key of src: value}, {key of use: value}, bits of the list, its raid)"""
+    i, inv = x['id'], str({20: 5}.get(x['inv'], x['inv'])); src, use, bits, raid = {}, {}, 0, None
+    if i in M['onyxia']: src, bits = {'d': [[10184, 'Onyxia', '63', 1, "Onyxia's Lair", '', 1, None, 0]], 'dn': 1}, 1
+    if inv in M['token'] and any(l[0] in M['set'] for l in x['tt']):   # a class set's piece: a raid boss's token, then a quest
+        name, icon, boss, raid, quest, where = M['token'][inv]; g = next(g for g, who in M['group'].items() if x['cmn'] in who)
+        src, bits = {'tk': ['%s of the %s' % (name, g), icon, boss, raid, quest, where]}, 64
+    if str(i) in M['sword']: s, w, k = M['sword'][str(i)]; src, bits = {'up': [s, card(w), k]}, 64
+    for k, (raw, read_) in ((k, v) for k, v in M['scroll'].items() if k != '_'):
+        if i in read_: src, bits = {'dc': [int(k), [card(r) for r in raw]]}, 64
+        if i in raw:
+            use = {'dc': [card(r) for r in read_]}
+            for s, (scroll, w, k2) in M['sword'].items():
+                if k2 == int(k): use['dr'] = [scroll, card(w), card(int(s))]
+    return src, use, bits, raid
+
+
 def main(write=False):
     from db_pages import STATBITS
-    T, ip = read(LIST), os.path.join(PUB, 'item/data/index.json'); ix, bad, S = read(ip), [], {}
+    T, M, ip = read(LIST), read(MORE),  os.path.join(PUB, 'item/data/index.json'); ix, bad, S = read(ip), [], {}
+    T['src'] = {**T['src'], **M['raid']}; told = {str(i) for i in M['onyxia'] + [y for k, v in M['scroll'].items() if k != '_' for l in v for y in l]} | set(M['sword'])
     dg = {n: k for k, n in enumerate(ix['dg'])}
-    for i in sorted(set(T['items']) | set(T['src']), key=int):
+    for i in sorted(set(T['items']) | set(T['src']) | told, key=int):
         p = os.path.join(PUB, 'item/data/i%02d.json' % (int(i) % 100)); d = S.setdefault(p, read(p)); was = d.get(i)
         x = json.loads(json.dumps(was or T['items'].get(i))) if was or i in T['items'] else None
         if not x: continue   # raid loot nobody was seen wearing yet
@@ -135,10 +154,15 @@ def main(write=False):
             raid, *boss = T['src'][i]; b = x.setdefault('src', {}).setdefault('b', [])
             if boss[0]: b[:] = [r for r in b if r[:2] != [raid, '']]   # (the raid alone was all we knew)
             b += [[raid, y] for y in boss if [raid, y] not in [r[:2] for r in b]]
-        for r in (x.get('src') or {}).get('b') or []: dg.setdefault(r[0], len(dg))
+        a, u, bits, raid = more(x, M, lambda y: [y, *ix['i'][str(y)][:3]])
+        if a and not ('d' in a and any(r[0] == 10184 for r in (x.get('src') or {}).get('d') or [])): x.setdefault('src', {}).update(a)
+        if u: x.setdefault('use', {}).update(u)
+        for r in ((x.get('src') or {}).get('b') or []) + ([[raid]] if raid in RAIDS else []): dg.setdefault(r[0], len(dg))
         row = ix['i'].get(i); n = list(row) if row else [x['n'], x['q'], x['ic'], x['il'], x['rl'], x['c'], x['s'], x['inv'], 0 if x.get('bd') in (1, 4) else 128, x['sl'],
                                                          sum(1 << k for k, keys in enumerate(STATBITS) if any((x.get('st') or {}).get(y) for y in keys)), 0]
         if (x.get('src') or {}).get('b'): n[8] |= 33; n[11] = sorted(set(n[11] or []) | {dg[r[0]] for r in x['src']['b']})
+        n[8] |= bits
+        if raid in RAIDS: n[11] = sorted(set(n[11] or []) | {dg[raid]})
         if x != was or n != row: bad.append(i); d[i] = x; ix['i'][i] = n
     if write and bad:
         ix['dg'] = sorted(dg, key=dg.get); ix['i'] = dict(sorted(ix['i'].items(), key=lambda y: int(y[0])))

@@ -128,6 +128,7 @@ DESC = {
 # the thin line that links Jun's sites, the same on every one of them (27 Dec): the look is the itsjjun.com project's, not ours.
 # scripts/top_bar.py puts these pieces into every page that stands in public/
 from top_bar import BAR_HEAD, JJBAR, SISTERS
+import camping   # its words, icon and address (scripts/camping.py)
 
 
 def head_tags(title, desc, path, og=None):
@@ -192,7 +193,7 @@ def group_pages(c):
         out.insert(0, ('ah', '/auction-house/', 'Auction house', icon_url('inv_misc_coin_02')))
     if 'route' in c['tools']:
         out += [('quest', '/quest/', 'Quests', '/assets/ui/hl-quest.png'), ('item', '/item/', 'Items', '/assets/icons/inv_misc_bag_10.webp'),
-                ('rares', '/rares/', 'Rares', icon_url('ability_hunter_snipershot')), ('world', '/world-map/', 'World map', icon_url('inv_misc_map08'))]
+                ('camping', camping.URL, camping.NAME, camping.ICON), ('rares', '/rares/', 'Rares', icon_url('ability_hunter_snipershot')), ('world', '/world-map/', 'World map', icon_url('inv_misc_map08'))]
     if 'leveling' in c['tools']:
         out += [('recipe', '/recipe/', 'Recipes', '/assets/icons/inv_misc_book_06.webp'), ('gather', '/gathering-map/', 'Gathering map', icon_url('trade_herbalism')),
                 ('crates', '/waylaid-crates/', 'Waylaid Crates', icon_url('inv_crate_05'))]
@@ -492,7 +493,7 @@ def own_page(path, title, desc, body, active_top=None, og=None, noindex=False):
 
 
 # Home tool list: a few plain words under each tool's name (the longer blurb is the hover title)
-HINT = {'crafted': 'Better gear for your level', 'talents': 'Plan your talents', 'route': 'Every quest in order', 'dungeons': 'Bosses, drops and quests',
+HINT = {'crafted': 'Better gear for your level', 'talents': 'Plan your talents', 'route': 'Every quest in order', 'dungeons': 'Bosses, drops, quests',
         'leveling': 'Cheapest way to 300', 'enchants': 'Which enchants to learn', 'macros': 'For enchanting others',
         'tailoring': 'Crafts that make gold', 'timing': 'Buy now or wait', 'sell': 'Sell, vendor or keep', 'flips': 'Buy cheap, sell for more',
         'farm': 'Best gold per kill', 'warlock': 'Demonology', 'demons': 'Demon books to buy'}
@@ -528,7 +529,8 @@ def build_home(updates):
             'warlock': 'Level 1 to 60', 'demons': 'Which and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
     EXTRA = {'route': [('/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
-                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', 'About ' + num(round(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8] & 383)), -3), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
+                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', 'About ' + num(round(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8] & 383 and not (len(v) > 12 and v[12]))), -3), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
+                       (camping.URL, camping.ICON, camping.NAME, camping.CARD[0], num(_count('camping/data/camp.json', 'items', lambda l: len({x['n'] for x in l})) + _count('camping/data/camp.json', 'big'), camping.CARD[1]), camping.CARD[2], False),
                        ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True),
                        ('/world-map/', icon_url('inv_misc_map08'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
@@ -576,7 +578,7 @@ def build_home(updates):
         for r, h in ((rows[:cut], c['label']), (rows[cut:], 'Class facts')):
             if r:
                 cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs%s">%s</div></div>' % (
-                    c['id'], esc(h), ' c5' if len(r) == 10 else ' c6' if len(r) == 6 else ' c3' if len(r) == 3 else '', ''.join(r)))
+                    c['id'], esc(h), ' c5' if len(r) == 10 else ' c7' if len(r) == 7 else ' c6' if len(r) == 6 else ' c3' if len(r) == 3 else '', ''.join(r)))
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = notes_section()
     # what the auction house does right now: filled by site.js homeNow from /api/blizm; taken away without it
@@ -821,7 +823,7 @@ def build_setup():
             '<li><b>Bags and bank:</b> open your bank and mailbox, then <code>/reload</code>.</li></ul>'
             '<h2>3. Load them on this site</h2>'
             '<p><b>Load game files</b>, then <b>Pick WTF folder</b>: <code>World of Warcraft\\_forever_\\WTF</code>. Files stay in your browser.</p>'
-            '<p><a class="ws-cta" href="#" data-ws-open-files>Load game files</a></p></div>' % rows)
+            '<p><a class="ws-cta" href="#" data-ws-open-files>Load game files</a></p>%s</div>' % (rows, BRING_SETUP))
     os.makedirs(os.path.join(PUB, 'setup'), exist_ok=True)
     open(os.path.join(PUB, 'setup/index.html'), 'w', encoding='utf-8').write(
         own_page('/setup/', 'Set up once · WoW Forever · jjWoW', 'Which addons to install and how to load your WoW Forever files into the tools.', body, active_top='setup'))
@@ -919,6 +921,13 @@ def build_who():
     open(os.path.join(PUB, 'census/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
 
+def build_camping():
+    """Camping (28 Dec): what each camp item gives at your level, the best three for your class, what it costs today. Words, menu row and data:
+    scripts/camping.py (run after db_pages.py); drawn by /assets/camping.js with db.js's helpers."""
+    os.makedirs(os.path.join(PUB, 'camping'), exist_ok=True)
+    open(os.path.join(PUB, 'camping/index.html'), 'w').write(add_art(own_page(camping.URL, camping.TITLE, camping.DESC, camping.BODY, active_top='camping'), CAT_OF.get('route')))
+
+
 def build_rares():
     """Rares (5 Dec, wowf.io idea #14): every rare and rare elite on WoW Forever, zone by zone: numbered pins on the zone map,
     every spot each can be at, its own loot. Drawn by /assets/rares.js from /rares/data/rares.json (scripts/rares.py, run by hand)."""
@@ -985,6 +994,26 @@ def build_ah():
     open(os.path.join(PUB, 'auction-house/index.html'), 'w').write(add_art(page, CAT_OF.get('tailoring')))
 
 
+# The hand-over between the site's two addresses (the move to wow.itsjjun.com, 29 Dec): saved settings stay with the address they were
+# saved on, so /bring/ passes them on (public/bring/bring.js tells how). A light page of its own: no menu, no site.js, no analytics.
+BRING_SETUP = ('<section id="wsBring" class="ws-bring" hidden><h2>Used the site before at wow.junhots.com?</h2>'
+               '<p>Your character, gear and choices from there can come here. They replace what you set here.</p>'
+               '<p><button type="button" class="own-btn own-alt" data-ws-bring>Bring my settings over</button></p></section>')
+
+
+def build_bring():
+    os.makedirs(os.path.join(PUB, 'bring'), exist_ok=True)
+    open(os.path.join(PUB, 'bring/index.html'), 'w', encoding='utf-8').write(
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<title>Bringing your settings over · jjWoW</title>\n<meta name="robots" content="noindex">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
+        '<style>html { color-scheme: dark; background: #110e0b; color: #ece2cc; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; } '
+        'body { min-height: 90vh; margin: 0; display: grid; place-content: center; text-align: center; padding: 0 20px; } p { margin: 0 0 6px; } '
+        'a { color: %s; } .w { opacity: 0; animation: w 0s 5s forwards; } @keyframes w { to { opacity: 1; } }</style>\n</head>\n<body>\n'
+        '<p>Bringing your settings over…</p>\n<p class="w"><a id="go" href="/">Go on without them</a></p>\n'
+        '<noscript><p>This needs JavaScript. <a href="/">Open jjWoW</a></p></noscript>\n'
+        '<script src="/bring/bring.js"></script>\n</body>\n</html>\n' % ACCENT)
+
+
 def build_404():
     body = page_head('/assets/icons/inv_misc_map08.webp', 'Page not found', 'That page does not exist (any more). <button type="button" class="ws-lk" data-ws-search>Search the site</button> or <a href="/">go to all tools</a>.')
     old = os.path.join(PUB, '404.html')   # "Did you mean" and its script (23 Dec) are kept as they stand in the page
@@ -996,7 +1025,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/', '/world-map/', '/hunter-pets/'] + ['/%s-guide/' % g[0] for g in CLASS_GUIDES]
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/camping/', '/rares/', '/world-map/', '/hunter-pets/'] + ['/%s-guide/' % g[0] for g in CLASS_GUIDES]
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -1049,6 +1078,7 @@ def main():
     build_setup()
     build_admin()
     build_404()
+    build_bring()
     build_quest()
     build_db()
     build_gather()
@@ -1057,6 +1087,7 @@ def main():
     build_crates()
     build_ah()
     build_rares()
+    build_camping()
     build_hunter_pets()
     build_class_guides()
     build_world()
