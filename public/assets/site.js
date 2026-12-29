@@ -1274,6 +1274,7 @@
     try { downNote(); } catch (e) {}
     patchNotes();
     ownerNudge();
+    try { movedNote(); } catch (e) {}
     addEventListener('storage', function (e) { if (e.key === 'wf-char' || e.key === 'ws.files') { factionNote(); startHere(); } });
     // phones: the tabs scroll sideways, so bring the current one into view
     document.querySelectorAll('.ws-tabs [aria-current], .ws-sub [aria-current]').forEach(function (a) {
@@ -1734,6 +1735,25 @@
       // an old file and a linked folder: see first if the folder has a newer one, so the wrong character never flashes by
       if (!v.sex && ls.get('ws.dir')) Promise.race([folderRead, new Promise(function (r) { setTimeout(r, 3000); })]).then(draw); else draw();
     });
+  }
+
+  // ---- the move to wow.itsjjun.com (29 Dec): what /bring/ passed on, told once, and the button on Set up once (only at the new address) ----
+  function movedNote() {
+    var box = document.getElementById('wsBring');
+    if (box && location.hostname === 'wow.itsjjun.com') {
+      box.hidden = false;
+      $('[data-ws-bring]', box).onclick = function () { try { sessionStorage.setItem('ws.bringall', '1'); } catch (e) {} location.href = '/bring/'; };
+    }
+    var m = null; try { m = JSON.parse(ls.get('ws.moved') || 'null'); } catch (e) {}
+    if (!m || m.told) return;
+    m.told = 1; ls.set('ws.moved', JSON.stringify(m));
+    if (!m.files) { if (m.all) toast(m.n ? 'Your settings are here now.' : 'Nothing was saved at the old address in this browser.', !m.n); return; }
+    // game files and the folder link can't change address (the browser's rule): asked for once
+    var bar = document.createElement('div');
+    bar.className = 'ws-nudge'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<a href="#" data-ws-open-files>Settings moved over. Load your game files again</a><button type="button" aria-label="Hide" title="Hide">×</button>';
+    bar.addEventListener('click', function () { bar.remove(); });
+    document.body.appendChild(bar);
   }
 
   // ---- the site owner's reminder (browsers that logged in on /admin/ once): Blizzard prices stopped, new reports ----

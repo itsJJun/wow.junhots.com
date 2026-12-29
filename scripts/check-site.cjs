@@ -248,7 +248,7 @@ async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Da
 function pages() {
   const out = [''];
   for (const d of fs.readdirSync(ROOT)) {
-    if (['assets', 'data', 'downloads', 'admin'].includes(d)) continue;
+    if (['assets', 'data', 'downloads', 'admin', 'bring'].includes(d)) continue;   // (bring: a page that only passes you on, block bring)
     if (fs.existsSync(path.join(ROOT, d, 'index.html'))) out.push(d + '/');
   }
   return out;
@@ -356,6 +356,68 @@ print(json.dumps([
     const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
     JSON.stringify(JSON.parse(got)) === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
+  }
+
+  // ---- bring: the two addresses and the page that carries saved settings from the old one to the new one (29 Dec, the move) ----
+  // A small stand-in for Cloudflare's forward: browsers that weren't sent over yet go through /bring/, everyone else straight to the same page.
+  if (!process.env.BASE) {
+    console.log('bring: saved settings come along to wow.itsjjun.com');
+    const bad = [], hits = [], O = 'http://' + 'wow.junhots.com', N = 'http://' + 'wow.itsjjun.com'; let fwd = true;
+    const srv2 = http.createServer((q, r) => {
+      const host = q.headers.host.split(':')[0], u = q.url; hits.push(host + u);
+      const from = fwd && host === 'wow.junhots.com' ? N : '';
+      if (from && !/^\/(bring|api)\//.test(u)) {
+        const via = !/ws_moved=1/.test(q.headers.cookie || '') && q.headers['x-visitor'];   // (Cloudflare looks at Sec-Fetch-Dest: document, which browsers send on https only)
+        r.writeHead(302, { location: via ? from + '/bring/?to=' + u : from + u }); return r.end();
+      }
+      const f = /^\/bring\/(\?|$)/.test(u) ? 'bring/index.html' : u.startsWith('/bring/bring.js') ? 'bring/bring.js' : null;
+      r.writeHead(200, { 'content-type': f && /js$/.test(f) ? 'text/javascript' : 'text/html', 'referrer-policy': 'strict-origin-when-cross-origin' });
+      r.end(f ? fs.readFileSync(path.join(ROOT, f)) : '<!doctype html><title>page</title>page');
+    });
+    await new Promise(res => srv2.listen(0, '127.0.0.1', res));
+    const at = '127.0.0.1:' + srv2.address().port;
+    const b2 = await chromium.launch({ args: [`--host-resolver-rules=MAP wow.junhots.com:80 ${at}, MAP wow.itsjjun.com:80 ${at}, MAP elsewhere.test:80 ${at}`, '--no-proxy-server', `--unsafely-treat-insecure-origin-as-secure=${O},${N}`] });
+    const SAVED = { 'wf-char': '{"level":42,"cls":"WARLOCK"}', 'wf-theme': 'light', 'ws.side': 'mini', 'route.done': '[1,2,3]', 'na\u00efve \u2603': 'tau\u00dfend \ud83d\udc7b', empty: '' };
+    const OWN = { 'wf-ah': 'x'.repeat(5000), 'ws.files': '{"snap":{"name":"GearSnapshot.lua"}}', 'ws.dir': 'WTF', 'ws.owner': '1', 'ws.fbseen': '5', 'ws.fed./x.snap': '1' };
+    const store = pg => pg.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
+    const fill = (pg, o) => pg.evaluate(o => { for (const k in o) localStorage.setItem(k, o[k]); }, o);
+    const person = async (old, neu) => { const c = await b2.newContext({ extraHTTPHeaders: { 'x-visitor': '1' } }), pg = await c.newPage(); fwd = false;
+      if (old) { await pg.goto(O + '/x'); await fill(pg, old); } if (neu) { await pg.goto(N + '/x'); await fill(pg, neu); } fwd = true; hits.length = 0; return pg; };
+    const land = async (pg, url, want) => { await pg.goto(url).catch(() => {}); if (!await until(pg, () => pg.url() === want, 15000)) bad.push(url + ' ended on ' + pg.url().slice(0, 90) + ', want ' + want); await pg.waitForLoadState(); };
+    const same = (got, want, what) => { for (const k in want) if (got[k] !== want[k]) bad.push(what + ': ' + k + ' is ' + String(got[k]).slice(0, 40)); };
+    {   // an old link with ? and #: the same page, every setting as it was, the owner's mark and game files stay behind
+      const pg = await person({ ...SAVED, ...OWN }), p = '/item/6550/x?a=1&b=%2Fc#top'; await land(pg, O + p, N + p);
+      const s = await store(pg); same(s, SAVED, 'carried'); for (const k in OWN) if (k in s) bad.push(k + ' came along');
+      const m = JSON.parse(s['ws.moved'] || '{}'); if (m.n !== 6 || m.files !== 1) bad.push('ws.moved says ' + s['ws.moved']);
+      hits.length = 0; await land(pg, O + '/setup/?x=1', N + '/setup/?x=1'); if (hits.some(h => /bring/.test(h))) bad.push('the second old link went through /bring/ again');
+      if (await pg.evaluate(() => sessionStorage.length)) bad.push('something is left in the tab: ' + await pg.evaluate(() => JSON.stringify(sessionStorage)));
+      // the forward is off again (undo): the old address still has everything, and can be asked the other way round
+      fwd = false; await fill(pg, { fresh: 'made here' }); await pg.goto(O + '/x'); same(await store(pg), { ...SAVED, ...OWN }, 'undo');
+      await land(pg, O + '/bring/?to=/back', O + '/back'); same(await store(pg), { ...SAVED, ...OWN, fresh: 'made here' }, 'the other way round'); await pg.context().close(); }
+    {   // choices made at the new address win, unless the button on Set up once was pressed
+      const pg = await person(SAVED, { 'wf-theme': 'dark' }); await land(pg, O + '/x', N + '/x'); same(await store(pg), { ...SAVED, 'wf-theme': 'dark' }, 'newer choice');
+      await pg.evaluate(() => sessionStorage.setItem('ws.bringall', '1')); await land(pg, N + '/bring/', N + '/setup/'); same(await store(pg), SAVED, 'the button'); await pg.context().close(); }
+    {   // nobody else can put anything in: no number, a wrong number, a made-up page
+      const pg = await person(null), junk = 'p' + Buffer.from('{"d":{"evil":"1"}}').toString('base64url');
+      let sm = 5381; for (const c of junk) sm = (sm * 33 ^ c.charCodeAt(0)) >>> 0; const id = junk.length.toString(36) + '-' + sm.toString(36);   // (a link that is right in every way but the number)
+      for (const h of [`#ws1.00.0.1.${id}.${junk}`, `#ws1.0123456789abcdef.0.1.${id}.${junk}`, '#ws1.', '#ws1.zz']) { await land(pg, 'about:blank', 'about:blank'); await land(pg, N + '/bring/' + h, N + '/'); }
+      for (const to of ['//elsewhere.test/', '/\\elsewhere.test/', 'http://elsewhere.test/', 'javascript:alert(1)', '/bring/']) { await land(pg, 'about:blank', 'about:blank'); await land(pg, N + '/bring/?to=' + to, N + '/'); }
+      if ('evil' in await store(pg)) bad.push('a link from elsewhere wrote into the saved settings');
+      const el = await pg.context().newPage(); await el.goto('http://elsewhere.test/bring/?to=/a'); await until(el, () => el.url().endsWith('/a')); if (!el.url().startsWith('http://elsewhere.test/a')) bad.push('another address (a preview) was sent to ' + el.url());
+      await pg.context().close(); }
+    {   // search engines and link previews get the plain forward
+      const r = await new Promise(res => http.get({ host: '127.0.0.1', port: srv2.address().port, path: '/item/1', headers: { host: 'wow.junhots.com' } }, res)); if (r.headers.location !== N + '/item/1') bad.push('a search engine is sent to ' + r.headers.location); r.resume(); }
+    {   // a very big save (random text, so it hardly packs) comes in parts, whole; a browser without the packer sends it plain
+      let x = 7, big = ''; while (big.length < 2.2e6) { x = (x * 48271) % 2147483647; big += x.toString(36); }
+      const pg = await person({ big, small: 's' }); await land(pg, O + '/x', N + '/x'); const s = await store(pg); if (s.big !== big || s.small !== 's') bad.push('a 2.2 MB save came as ' + (s.big || '').length);
+      if (hits.filter(h => /^wow\.junhots\.com\/bring\/\?n=/.test(h)).length < 2) bad.push('the big save was not split'); await pg.context().close();
+      const pl = await person({ ...SAVED }); await pl.addInitScript(() => { delete window.CompressionStream; }); await land(pl, O + '/x', N + '/x'); same(await store(pl), SAVED, 'without the packer'); await pl.context().close(); }
+    // the rest of the site: not in the page list, search engines keep out, and the button stays hidden on the old address
+    const bh = fs.readFileSync(path.join(ROOT, 'bring/index.html'), 'utf8'); if (!/noindex/.test(bh) || /site\.js|beacon/.test(bh)) bad.push('bring/index.html: wants noindex, and no site.js or analytics');
+    if (/\/bring\//.test(fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8'))) bad.push('sitemap.xml lists /bring/');
+    if (!/<section id="wsBring" class="ws-bring" hidden>.*data-ws-bring/.test(fs.readFileSync(path.join(ROOT, 'setup/index.html'), 'utf8'))) bad.push('setup/: the hidden "Bring my settings over" is gone');
+    await b2.close(); srv2.close();
+    bad.length ? fail('bring', '/bring/', bad.slice(0, 6).join(' | ')) : ok('bring', '/bring/', 'same page, every setting, both ways; newer choices win; nothing gets in from elsewhere; 2.2 MB comes whole');
   }
 
   // ---- address: the site's address is set once, in site.json (23 Dec), so a move to another address is a small change ----
