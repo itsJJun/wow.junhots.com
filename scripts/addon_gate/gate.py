@@ -28,6 +28,7 @@ faulthandler.enable()   # (22 Dec: one run in some 190 died with a bare "Segment
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import apinames as APN  # noqa: E402
+import nsnames as NSN  # noqa: E402
 import fingerprint as FP  # noqa: E402
 
 OURS = re.compile(r'^(Junhots|!Junhots|GearSnapshot)')
@@ -444,6 +445,9 @@ def check_static(d, fp, rep, others):
     known = load_json(KNOWN_FILE, {})
     game_events, gone_events = load_events(), load_events(GONE_FILE)
     game_api, api_ok = APN.load(), {x for s in srcs.values() for x in APN.ALLOW.findall(s)}
+    own = {r: s for r, s in srcs.items() if '/Libs/' not in '/' + r}   # (jj Travel 1.12.90's "Ready in 0 min": ns.P, which is ns.Planner)
+    for name, at in sorted(NSN.never_set(own, {r for r, s in own.items() if len(s) > 400 * 1024 and s.count('function') < len(s) / 20000}).items()):
+        rep.warn(NSN.said(name, at))
     for rel, s in sorted(srcs.items()):
         if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:
             continue  # third-party libraries embedded as-is (their authors' code)

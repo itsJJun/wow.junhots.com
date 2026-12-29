@@ -792,6 +792,28 @@ def picture_cases(root):
     return bad
 
 
+def nsname_cases(root):
+    """Warnings: a name the addon asks its own table for and nothing sets (jj Travel 1.12.90 Cast.lua:79: ns.P for ns.Planner, "Ready in 0 min")."""
+    top = 'local _, ns = ...\n'
+    wrong = top + 'local function Time(s) return ns.P and ns.P.Time and ns.P.Time(s) or (math.floor(s / 60 + 0.5) .. " min") end\nns.Say = function() return Time(30) end\n'
+    bad = 0
+    for name, files, want in (
+            ('ns_wrong', {'Core.lua': top + 'ns.Planner = { Time = function(s) return s .. " sec" end }', 'Cast.lua': wrong}, ['Cast.lua:2: asks its own table for "P"', '(3 places)']),
+            ('ns_wrong_quoted', {'Core.lua': top + 'ns.Planner = {}\nlocal KEY = "P"\nns.Key = KEY == "P" and ns.Key', 'Cast.lua': wrong}, ['asks its own table for "P"']),   # (the letter in quotes elsewhere sets nothing)
+            ('ns_wrong_compared', {'Core.lua': top + 'function ns.Go() if ns.state == 1 then return true end end'}, ['Core.lua:2: asks its own table for "state"', '(1 place)']),
+            ('ns_ok', {'Core.lua': top + 'ns.a, ns.b = 1, 2\nns.c = ns.c or ns.a == ns.b\nfunction ns.Pack(k, v) ns[k] = v end\nfunction ns.Go() if ns.late then ns.late = nil end; if ns.log then ns.log(1) end end   -- (tests)\n'
+                                       'function ns.All() return ns.QUESTS, ns.ONE, ns.TWO, ns.old end   -- gate: ok ns.old is another addon\'s\n-- ns.gone in a comment, "ns.words" in quotes: neither\nlocal s = "ns.words"',
+                       'Data.lua': 'local _, d = ...\nd.Pack("QUESTS", {})\nfor i, k in ipairs({ "ONE", "TWO" }) do d[k] = i end'}, None)):
+        d, out = make(root, name, files), os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        said = [w for w in r['warnings'] if 'asks its own table' in w]
+        ok = r['pass'] and (len(said) == 1 and all(x in said[0] for x in want) if want else not said)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]} errors: {r["errors"]}'))
+        bad += not ok
+    return bad
+
+
 def accent_cases(root):
     """22 Dec (Jun picked the final jjWoW logo): every jjWoW toc Title colours "jj" with the one logo accent
     (rename.ACCENT). A warning while the addons catch up; the old gold accent or no colour warns, the accent is quiet."""
@@ -1694,11 +1716,12 @@ def main():
         bad += stop_cases(root)
         bad += accent_cases(root)
         bad += picture_cases(root)
+        bad += nsname_cases(root)
         bad += second_player_cases(root)
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + 5 + 3 + 1 + len(FIGHTS)
+    n = len(CASES) + 6 + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 7 + 5 + 3 + 1 + 4 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
