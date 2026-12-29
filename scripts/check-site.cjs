@@ -74,6 +74,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..', 'public');
+const SITE = JSON.parse(fs.readFileSync(path.join(__dirname, '../site.json'), 'utf8')).url;   // the site's address (it moves: never type it in here)
 // the Guide's people whose real spot is off their zone map (out at sea): may sit past the map's edge; "seaspots" checks them
 const SEA = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/guide-npc-spots.json'), 'utf8'))).filter(k => !k.startsWith('_')));
 const fails = [];
@@ -430,7 +431,7 @@ print(json.dumps([
     if (!read('wrangler.jsonc').includes('{ "pattern": "' + host + '", "custom_domain": true }')) bad.push('wrangler.jsonc: no route for ' + host);
     // code and jobs: no address of ours typed in (whole-line comments may name it)
     const walkA = d => fs.readdirSync(path.join(REPO, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkA(d + '/' + e.name) : /\.(js|cjs|mjs|py|yml)$/.test(e.name) ? [d + '/' + e.name] : []);
-    const typed = new RegExp('https?://' + host.replace(/\./g, '\\.') + '(?![\\w.-])');
+    const typed = new RegExp('https?:(?:\\\\?/){2}' + host.replace(/\./g, '\\\\?\\.') + '(?![\\w.-])');   // (inside a pattern too: https:\/\/wow\.…)
     for (const f of [...walkA('src'), ...walkA('scripts'), ...walkA('.github/workflows')])
       read(f).split('\n').forEach((l, i) => { if (typed.test(l) && !/^\s*(#|\/\/|\*)/.test(l)) bad.push(f + ':' + (i + 1) + ': the address is typed in, read site.json instead'); });
     // the built pages: canonical and link preview addresses, the page list, robots.txt
@@ -520,7 +521,7 @@ print(json.dumps([
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
     const names = [...src.split('export const AI_BOTS = [')[1].split('];')[0].matchAll(/^  '([^']+)',$/gm)].map(m => m[1]);
     const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
-    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && /Sitemap: https:\/\/wow\.junhots\.com\/sitemap\.xml/.test(robots);
+    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && robots.includes('Sitemap: ' + SITE + '/sitemap.xml');
     const head = robots.split('Disallow: /\n')[0], missing = names.filter(n => !head.includes('User-agent: ' + n + '\n'));
     for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Bytespider', 'Meta-ExternalAgent', 'ChatGPT-User', 'Claude-User', 'Perplexity-User']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
     // search engines, link previews and AI search indexers (Jun 16 Dec: AI search results may list the site, not read it)
@@ -1764,7 +1765,7 @@ print(json.dumps([
     // the player count behind "of requests" says its day; on the live site it is the daily one, 4 days old at most (Mat timing uses the same)
     if (w === 390) { const d = await pg.evaluate(() => ({ day: D.census, note: document.querySelector('#popnote').textContent })), age = (Date.now() - Date.parse(d.day)) / 864e5;
       const at = new Date(d.day + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      d.note.includes('counted ' + at) && (srv || !/wow\.junhots\.com/.test(BASE) || age < 4) ? ok('edges', '/enchants/ @' + w, 'player count of ' + d.day + ', the day is on the page') : fail('edges', '/enchants/ @' + w, 'player count of ' + d.day + ': ' + d.note.slice(0, 60)); }
+      d.note.includes('counted ' + at) && (srv || !BASE.startsWith(SITE) || age < 4) ? ok('edges', '/enchants/ @' + w, 'player count of ' + d.day + ', the day is on the page') : fail('edges', '/enchants/ @' + w, 'player count of ' + d.day + ': ' + d.note.slice(0, 60)); }
     // Enchants: a formula's AH price is today's cheapest one, and none listed says so (they stood still from 15 Nov to 22 Dec)
     if (w === 390) { await pg.goto(BASE + 'enchants/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr').length > 100), 15000); await settled(pg);
       const r = await pg.evaluate(() => { const p = {}; for (let i = 0; i < 2100; i++) p[9e6 + i] = [1, 1]; const L = D.ench.filter(e => e.f.kind === 'drop' && e.f.pid).slice(0, 2); p[L[0].f.pid] = [123456, 3]; applyAH({ p, at: 1 }); all();
@@ -5014,8 +5015,8 @@ print(json.dumps([
   console.log('share: every page has its own link picture, 1200 by 630, and words that fit');
   { const { CARDS } = require('./og.cjs'), jpg = f => { const b = fs.readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return b.readUInt16BE(i + 7) + 'x' + b.readUInt16BE(i + 5); i += 2 + n; } return ''; };
     const none = ['about', 'admin'];   // (site pages: the logo)
-    const pages = fs.readdirSync(ROOT).filter(d => fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];
-    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = g(/property="og:image" content="https:\/\/wow\.junhots\.com([^"?]*)/), ds = g(/name="description" content="([^"]*)/);
+    const pages = fs.readdirSync(ROOT).filter(d => d !== 'bring' && fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];   // (bring: nobody stays there or shares it)
+    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = (u => u.startsWith(SITE + '/') ? u.slice(SITE.length) : '')(g(/property="og:image" content="([^"?]*)/)), ds = g(/name="description" content="([^"]*)/);
       if (!im || !fs.existsSync(path.join(ROOT, im)) || jpg(path.join(ROOT, im)) !== '1200x630' || fs.statSync(path.join(ROOT, im)).size > 3e5) bad.push(d + ': no picture, not 1200 by 630, or over 300 KB (WhatsApp drops it) ' + im);
       else if (!none.includes(d) && (im !== `/assets/og/${d}.jpg` || !CARDS[d])) bad.push(d + ': shows ' + im + ' (add it to scripts/og.cjs)');
       if (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/)) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
