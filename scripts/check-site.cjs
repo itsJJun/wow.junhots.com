@@ -3336,7 +3336,20 @@ print(json.dumps([
       if (R.some(x => !x.c)) bad.push('no price: ' + R.filter(x => !x.c).map(x => x.id));
       for (const x of all.filter(x => x.rc && x.id !== 279957 && x.f !== 'A').slice(0, 14)) { await pg.goto(BASE + 'recipe/' + x.rc, { waitUntil: 'load' }); let c = ''; await until(pg, async () => (c = await pg.evaluate(() => (document.querySelector('.hd-ctot b .coin') || {}).textContent || '')) !== '', 10000);
         if (c !== R.find(y => y.id === x.id).c) bad.push(`${x.n}: ${R.find(y => y.id === x.id).c} here, ${c} on its recipe page`); } }
-    for (const [id, want] of [[279956, 1], [279979, 1], [279981, 1], [2589, 0]]) { await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('main h1'))); const n = await pg.evaluate(() => document.querySelectorAll('#dbp a[href="/camping/"]').length); if (n !== want) bad.push(`item ${id}: ${n} links here`); }
+    // the class guides show the same three for their class and your level, each side its own banner (29 Dec)
+    await me(null); const G = u => pg.evaluate(() => [...document.querySelectorAll('#campRows .wand, #cg-camp .cg-r')].map(e => [+/item\/(\d+)/.exec(e.querySelector('a').href)[1], (e.querySelector('.why, .x').firstChild || {}).textContent, e.querySelector('img').naturalWidth > 0 || !/^\//.test(new URL(e.querySelector('img').src).pathname) || e.querySelector('img').src.includes('zamimg')]));
+    for (const [u, c, sp, l, f] of [['warlock', 'WARLOCK', 'demonology', 57, 'H'], ['priest', 'PRIEST', 'shadow', 24, 'A'], ['warrior', 'WARRIOR', 'protection', 40, 'H']]) {
+      await pg.evaluate(f => localStorage.setItem('cg.fac', f), f); await pg.goto(BASE + u + '-guide/?l=' + l + '&f=' + f + '#gear', { waitUntil: 'load' }); let R = []; await until(pg, async () => (R = await G()).length === 3, 10000);
+      const want = at(D.best[c][sp], l).slice(0, 3).map(i => i === 279972 && f === 'A' ? 279973 : i), say = want.map(i => at(D.items.find(x => x.id === i).b, l).split(', ')[0]);
+      if (String(R.map(x => x[0])) !== String(want) || String(R.map(x => x[1])) !== String(say) || R.some(x => !x[2])) bad.push(`the ${u} guide at ${l}: ${JSON.stringify(R)}, not ${want} ${say}`);
+      // its link opens the same answer, also for someone the site knows nothing about; and so does each class without a spec
+      await pg.goto(BASE + (await pg.evaluate(() => document.querySelector('#campAll, #cg-camp a[href^="/camping/"]').getAttribute('href'))).slice(1), { waitUntil: 'load' }); let s; await until(pg, async () => (s = await see()).rows.length === 11, 8000);
+      const same = i => i === 279973 ? 279972 : i; if (s.cl !== c + ' ' + sp || +s.lv !== l || String(s.rows.filter(x => x.b).map(x => same(x.id))) !== String(want.map(same))) bad.push(`the ${u} guide's link opens as ${s.cl} ${s.lv}: ${s.rows.filter(x => x.b).map(x => x.id)}`); }
+    for (const f of fs.readdirSync(ROOT).filter(d => /-guide$/.test(d))) { const j = path.join(ROOT, f, 'data/guide.json'), c = f.replace('-guide', '').toUpperCase(), sp = fs.existsSync(j) ? JSON.parse(fs.readFileSync(j, 'utf8')).spec.key : 'demonology';
+      const s = await open({ cls: c, race: 2, level: 30 }), k = await pg.evaluate(c => [wsSpec(c), wsSpec(c, 'Holy'), wsSpec(c, null, { 1: { points: 2 }, 2: { points: 1 }, 3: { points: 20 } })], c); if (s.cl !== c + ' ' + sp || k[0] !== sp) bad.push(`a ${c} without a spec: ${s.cl}, ${k[0]}, its guide says ${sp}`);
+      const third = { PALADIN: 'retribution', PRIEST: 'shadow', DRUID: 'restoration', WARLOCK: 'destruction' }[c]; if (third && k[2] !== third) bad.push(`${c} with most points in the third talent tab: ${k[2]}, not ${third}`); }
+    // (on the live site the page's title stands there before its body is drawn: wait for the link itself)
+    for (const [id, want] of [[279956, 1], [279979, 1], [279981, 1], [2589, 0]]) { await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' }); let n = 0; const count = async () => (n = await pg.evaluate(() => document.querySelectorAll('#dbp a[href="/camping/"]').length)) > 0; await until(pg, count, want ? 15000 : 3000); if (n !== want) bad.push(`item ${id}: ${n} links here`); }
     !bad.length && !pg.errs.length ? ok('camping', '/camping/', 'the best three, the numbers at your level, your own buffs left out, the recipe pages\' cost') : fail('camping', '/camping/', bad.concat(pg.errs).slice(0, 5).join(' | '));
     await pg.context().close();
     const wd = [], ph = await newPage({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true }); await ph.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'PRIEST', spec: 'shadow', race: 1, level: 60 })));
@@ -3681,10 +3694,10 @@ print(json.dumps([
     await pg.goto(BASE + `${cls}/?l=60&f=H#gear`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000);
     // (23 Dec, designer) at level 60 both lists opened with level 2: the row for your level stands first, the ones below it fold into one line
     const firsts = []; for (const t of ['gear', 'talents']) { await pg.evaluate(t => document.querySelector('[data-tab=' + t + ']').click(), t); firsts.push(await pg.evaluate(t => { const v = [...document.querySelectorAll('#cg-' + t + ' :is(.cg-r, .cg-st)')].find(e => e.checkVisibility()), d = document.querySelector('#cg-' + t + ' details'); return !!v && v.classList.contains('cur') && !!d && /^[0-9]+ earlier/.test(d.textContent); }, t)); }
-    await pg.evaluate(() => { document.querySelector('[data-tab=gear]').click(); document.querySelectorAll('#cg-gear details').forEach(d => { d.open = true; }); });
-    const one = await pg.evaluate(() => { const X = (s, q) => { const r = [...document.querySelectorAll('#cg-gear ' + s)].find(e => e.checkVisibility()); return Math.round(r.querySelector(q).getBoundingClientRect().left); }, h = [...document.querySelectorAll('#cg-gear .cg-ph')].pop(), c = document.querySelector('#cg-gear .cur');
-      return { cols: ['img', 'h3'].every(q => X('.cg-r', q) === X('.cg-stat', q)), gap: h.getBoundingClientRect().top - h.previousElementSibling.getBoundingClientRect().bottom > 30, box: getComputedStyle(c).borderImageSource === 'none' }; });
-    Object.values(one).every(Boolean) ? ok('cguide', `/${cls}/#gear`, 'weapons and stats share their columns, one box around your row, the second title stands clear') : fail('cguide', `/${cls}/#gear`, JSON.stringify(one));
+    await pg.evaluate(() => { document.querySelector('[data-tab=gear]').click(); document.querySelectorAll('#cg-gear details').forEach(d => { d.open = true; }); });  await until(pg, () => pg.evaluate(() => !!document.querySelector('#cg-camp .cg-ph')), 8000);
+    const one = await pg.evaluate(() => { const X = (s, q) => { const r = [...document.querySelectorAll('#cg-gear ' + s)].find(e => e.checkVisibility()); return Math.round(r.querySelector(q).getBoundingClientRect().left); }, H = [...document.querySelectorAll('#cg-gear .cg-ph')].slice(1), c = document.querySelector('#cg-gear .cur');
+      return { cols: ['img', 'h3'].every(q => X('.cg-r', q) === X('.cg-stat', q)), gap: H.length > 1 && H.every(h => h.getBoundingClientRect().top - (h.previousElementSibling || h.parentElement.previousElementSibling).getBoundingClientRect().bottom > 30), box: getComputedStyle(c).borderImageSource === 'none' }; });
+    Object.values(one).every(Boolean) ? ok('cguide', `/${cls}/#gear`, 'weapons and stats share their columns, one box around your row, every later title stands clear') : fail('cguide', `/${cls}/#gear`, JSON.stringify(one));
     firsts.every(Boolean) ? ok('cguide', `/${cls}/?l=60`, 'weapons and talents open at your level, the earlier ones one tap away') : fail('cguide', `/${cls}/?l=60`, 'first row is not yours: ' + JSON.stringify(firsts));
     const past = await pg.evaluate(() => { const r = [...document.querySelectorAll('#cg-gear .cg-r')], X = e => Math.round(e.getBoundingClientRect().left);
       return { n: r.length, faint: [...document.querySelectorAll('.past, .done')].filter(e => +getComputedStyle(e).opacity < .7).length, off: r.filter(e => X(e.querySelector('.x')) !== X(e.querySelector('h3'))).length }; });
@@ -6201,6 +6214,18 @@ print(json.dumps([[B.paid(*g) for g in json.loads(sys.argv[2])], B.worth_of(H, t
     await pg.context().close();
     bad.length ? fail('links', 'all', bad.length + ': ' + bad.slice(0, 8).join('; ')) : ok('links', 'all', L.size + ' links on ' + P.length + ' pages, ' + ds.length + ' dungeons');
   }
+
+  // ---- menus: the phone's section rows and the side panel are the same on every page (28 Dec: the Level route's row had two of seven pages) ----
+  console.log('menus: one menu on every page, section headings in the heading font');
+  { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'menus.py'), '--check'], { encoding: 'utf8' }); g.status === 0 ? ok('menus', 'all', g.stdout.trim()) : fail('menus', 'all', (g.stdout + g.stderr).trim().slice(-400));
+    const pg = await newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    for (const u of ['level-route/', 'dungeons/']) { await pg.goto(BASE + u, { waitUntil: 'load' }); await pg.waitForTimeout(500);
+      const m = await pg.evaluate(() => ({ n: [...document.querySelectorAll('.ws-sub a')].filter(e => e.checkVisibility()).map(e => e.textContent.trim()).join(', '), wide: document.documentElement.scrollWidth > innerWidth, on: (document.querySelector('.ws-sub [aria-current]') || {}).textContent }));
+      m.n === 'Level 1-60 route, Dungeons, Quests, Items, Camping, Rares, World map' && !m.wide && m.on ? ok('menus', '/' + u, 'phone row: ' + m.n) : fail('menus', '/' + u, JSON.stringify(m)); }
+    // the pages of plain text have the same headings as the rest (28 Dec: Set up and Data sources stood in the text font)
+    for (const u of ['setup/', 'about/']) { await pg.goto(BASE + u, { waitUntil: 'load' }); const f = await pg.evaluate(() => { const h = getComputedStyle(document.querySelector('h1')).fontFamily; return [...document.querySelectorAll('main h2')].filter(e => getComputedStyle(e).fontFamily !== h).map(e => e.textContent); });
+      f.length ? fail('menus', '/' + u, 'not in the heading font: ' + f.join(', ')) : ok('menus', '/' + u, 'headings in the heading font'); }
+    await pg.context().close(); }
 
   // ---- topbar: the thin line with Jun's sites on top of every page (27 Dec) ----
   console.log("topbar: the line with Jun's sites, on every page");

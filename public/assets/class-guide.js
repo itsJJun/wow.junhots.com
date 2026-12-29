@@ -316,8 +316,11 @@
       '<div class="cg-rows">' + list('road', (D.road || {})[FAC] || [], CAST, W1 ? 'Now' : 'Best now', W1 ? 'earlier wand' : 'earlier weapon') + '</div>' + (W1 ? WANDS : '<p class="mut" style="font-size:12px">Picked with the same scoring as Gear upgrades: a new line only when it is at least 5% better. ') + best +
       (D.wands ? '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_wand_01', '') + 'Your wand, level by level</h2><span class="mut">' + esc(D.spec.name) + ' · ' + side + '</span></div><div class="cg-rows">' + list('wands', D.wands[FAC] || [], false, 'Now', 'earlier wand') + '</div>' + WANDS + best : '') +
       '<div class="cg-ph"><h2 class="cg-h2">' + img(bestStat(L)[1], '') + 'What a stat is worth at ' + L + '</h2><span class="mut">From our own leveling sims</span></div>' +
-      '<div class="cg-rows">' + pts.map(function (k, i) { return stat(k, i, '1 point'); }).join('') + pct.map(function (k, i) { return stat(k, pts.length + i, '1%'); }).join('') + '</div>';
+      '<div class="cg-rows">' + pts.map(function (k, i) { return stat(k, i, '1 point'); }).join('') + pct.map(function (k, i) { return stat(k, pts.length + i, '1%'); }).join('') + '</div><div id="cg-camp"></div>';
     if (window.wsBuy) wsBuy(el);
+    if (window.wsCamp) { var l0 = L; wsCamp(D.cls, D.spec.key, L, FAC).then(function (R) { var c = document.getElementById('cg-camp'); if (!c || L !== l0 || !R.length) return;
+      c.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('spell_fire_fire', '') + 'By a campfire at ' + L + '</h2></div><div class="cg-rows">' + R.map(function (x, i) {
+        return '<div class="cg-r"><span class="lv">' + (i + 1) + '</span>' + img(x.ic, 'm') + '<div><h3><a class="it q1" href="' + x.url + '">' + esc(x.n) + '</a></h3><p>Placed with ' + esc(x.p) + '. Doesn\'t stack with ' + esc(x.no) + '</p></div><div class="x">' + esc(x.g.split(', ')[0]) + '<small>' + esc(x.g.split(', ').slice(1).join(', ')) + '</small></div></div>'; }).join('') + '</div><p class="mut" style="font-size:12px">The three that help you most at your level. <a style="white-space:nowrap" href="/camping/?c=' + D.cls.toLowerCase() + '&s=' + D.spec.key + '&l=' + L + '">All camp items and what they cost →</a></p>'; }); }
   }
 
   // ---------------------------------------------------------------- Dungeons

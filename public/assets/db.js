@@ -102,7 +102,7 @@
       var fac = db.faction || '';
       if (!fac) fac = /^(orc|undead|scourge|tauren|troll)$/i.test(db.race || '') ? 'Horde' : /^(human|dwarf|night ?elf|gnome)$/i.test(db.race || '') ? 'Alliance' : '';
       var g = { name: db.name, cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: +db.level || 0, fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null,
-                gear: db.gear || {}, spec: db.spec, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {},
+                gear: db.gear || {}, spec: db.spec, tal: db.talents, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {},
                 wskills: db.wskills ? Object.keys(db.wskills).reduce(function (o, k) { o[k] = true; return o; }, {}) : null,
                 own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {}, bagB: window.WSGEAR && WSGEAR.bagIds ? WSGEAR.bagIds(db) : null };
       var me = db.name + '-' + (db.realm || '');
@@ -119,13 +119,9 @@
   function mySpec(W) {
     var sc = siteChar(), cls = (GAME && GAME.cls) || String(sc.cls || '').toUpperCase(), lv = (GAME && GAME.level) || +sc.level || 0;
     if (!W[cls]) return null;
-    var specs = Object.keys(W[cls]), sp = String(sc.spec || '').toLowerCase().replace(/[^a-z]/g, '');
-    if (GAME && typeof GAME.spec === 'string' && W[cls][GAME.spec.toLowerCase().replace(/[^a-z]/g, '')]) sp = GAME.spec.toLowerCase().replace(/[^a-z]/g, '');
-    else if (GAME && GAME.spec && typeof GAME.spec === 'object') {   // points per talent tree
-      var pts = [1, 2, 3].map(function (k) { return +GAME.spec[k] || 0; }), best = pts.indexOf(Math.max.apply(null, pts));
-      if (Math.max.apply(null, pts) > 0) sp = specs[best];
-    }
-    if (!W[cls][sp]) sp = specs[0];
+    // the file's spec, else its talents, else your pick on Home, else what the class levels as (wsSpec in site.js)
+    var gs = GAME && GAME.spec, sp = GAME && wsSpec(cls, gs, gs && typeof gs === 'object' ? gs : GAME.tal, 1) || String(sc.cls || '').toUpperCase() === cls && wsSpec(cls, sc.spec, null, 1) || wsSpec(cls);
+    if (!W[cls][sp]) sp = Object.keys(W[cls])[0];
     return { cls: cls, cid: CLS[cls], spec: sp, lv: lv || 60, name: (GAME && GAME.name) || '', race: GAME ? GAME.race : sc.race };
   }
 
@@ -1400,7 +1396,7 @@
     function fill() {   // anything not in the address: yours (game files, then Home), else a level 30 Warrior
       var me = mySpec(W.W);
       if (!W.W[B.cl]) B.cl = me ? me.cls : 'WARRIOR';
-      if (!W.W[B.cl][B.sp]) B.sp = me && me.cls === B.cl ? me.spec : Object.keys(W.W[B.cl])[0];
+      if (!W.W[B.cl][B.sp]) B.sp = me && me.cls === B.cl ? me.spec : wsSpec(B.cl);
       if (!B.lv) B.lv = myLv() || 30;
       if (B.fa !== 'A' && B.fa !== 'H') B.fa = myFac() || 'H';
     }

@@ -1,5 +1,29 @@
 [
   {
+    "date": "2026-12-29",
+    "kind": "fix",
+    "title": "Class guides: the three camp items that help you most",
+    "text": "Every class guide's Gear page now ends with what to place at a campfire at your level: what each gives, who can place it and which buff it doesn't stack with. The Warlock guide had an older list without the First Aid Kit and the Enchanted Lute.",
+    "link": "/warlock-guide/#gear",
+    "linkText": "See the Warlock's"
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "fix",
+    "title": "Phones: the Level route's menu shows all of Leveling",
+    "text": "Its second menu line had only the route and Dungeons. Quests, Items, Camping, Rares and World map are there now, as on every other page.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-29",
+    "kind": "fix",
+    "title": "The same spec on every page",
+    "text": "If the site knows your class but not your spec, every page now starts on the one its class guide levels as. Rares and Item pages also read a Shadow Priest's and a Retribution Paladin's talents right, when jj Gear is not installed.",
+    "link": "/rares/",
+    "linkText": "Open Rares"
+  },
+  {
     "date": "2026-12-28",
     "kind": "new",
     "title": "Camping: the best camp items for your level",

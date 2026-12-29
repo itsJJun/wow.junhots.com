@@ -704,6 +704,19 @@
     if (!BUY && window.IntersectionObserver) BUY = new IntersectionObserver(function (l) { l.forEach(function (x) { if (x.isIntersecting) { BUY.unobserve(x.target); buyFill(x.target); } }); }, { rootMargin: '300px' });
     [].forEach.call((el || document).querySelectorAll('[data-buy]'), function (e) { e.innerHTML = '&#8203;'; if (BUY) BUY.observe(e); else buyFill(e); });   // (an empty span has no size to see)
   };
+  // wsCamp(class, spec, level, side) -> Promise of the three camp items that help most there, best first: [{id, n, url, ic, g (what it gives), p (who
+  // can place it), no (the buff it doesn't stack with)}]. The class guides' campfire rows; the same list as /camping/ (camping.js). 29 Dec
+  var CAMPJ = null;
+  window.wsCamp = function (cls, spec, lv, side) {
+    if (!CAMPJ) CAMPJ = fetch('/camping/data/camp.json').then(function (r) { return r.json(); }).catch(function () { CAMPJ = null; return null; });
+    return CAMPJ.then(function (D) {
+      var L = D && D.best[cls] && D.best[cls][spec]; if (!L) return [];
+      var at = function (l) { return l.reduce(function (v, b) { return lv >= b[0] ? b[1] : v; }, ''); }, of = function (id) { return D.items.filter(function (x) { return x.id === id; })[0]; };
+      return at(L).slice(0, 3).map(function (id) { var x = of(id);
+        if (x.f && x.f !== side) x = D.items.filter(function (y) { return y.n === x.n && y.f === side; })[0] || x;   // (each side has its own banner)
+        return { id: x.id, n: x.n, url: '/item/' + x.id + '/' + x.sl, ic: x.ic, g: at(x.b), p: x.p + ' ' + x.l, no: x.no }; });
+    });
+  };
   // wsLevel(id, book, hist) -> where its price stands today, for "vs usual", trends and what yours will bring: the middle one of today's usual
   // price, yesterday's, and the price at the 100th piece now. A lone cheap listing moves none of two of them, a real fall moves both
   window.wsLevel = function (id, book, hist) {
@@ -1618,6 +1631,14 @@
   var C3_TABS = { WARRIOR: ['arms', 'fury', 'protection'], PALADIN: ['holy', 'protection', 'retribution'], HUNTER: ['beastmastery', 'marksmanship', 'survival'],
     ROGUE: ['assassination', 'combat', 'subtlety'], PRIEST: ['discipline', 'holy', 'shadow'], SHAMAN: ['elemental', 'enhancement', 'restoration'],
     MAGE: ['arcane', 'fire', 'frost'], WARLOCK: ['affliction', 'demonology', 'destruction'], DRUID: ['balance', 'feral', 'restoration'] };
+  // wsSpec(class, spec, talents) -> the spec every page counts with: the one named, else the talent tab with most points (in the game's order: the
+  // stat weights list Priest and Paladin the other way round), else what the class levels as, the same as its guide (known = 1: '' then). 29 Dec
+  window.wsSpec = function (cls, spec, tal, known) {
+    var T = C3_TABS[cls] || [], s = typeof spec === 'string' ? spec.toLowerCase().replace(/[^a-z]/g, '') : '', best = 0, by = '';
+    if (T.indexOf(s) >= 0 || cls === 'DRUID' && s === 'bear' || cls === 'HUNTER' && s === 'survivalmelee') return s;
+    if (tal) T.forEach(function (n, i) { var t = tal[i + 1], p = +(t && typeof t === 'object' ? t.points : t) || 0; if (p > best) { best = p; by = n; } });
+    return by || !known && LEVEL_SPEC[cls] || '';
+  };
   // your level, class, race, spec and worn items from GearSnapshot.lua (spec: Forever Leveling BiS's pick, else the talent tab with most points)
   // the whole GearSnapshotDB table from a GearSnapshot.lua text, for pages that need more than snapLook (Talent planner)
   window.wsSnapDB = function (t) { var m = /GearSnapshotDB\s*=\s*\{/.exec(t); if (!m) return null; try { return luaTable(t, m.index); } catch (e) { return null; } };

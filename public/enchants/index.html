@@ -1359,7 +1359,7 @@ renderAge();
 function initBis() {
   const cs = $('#bisClass'), ss = $('#bisSpec');
   cs.innerHTML = D.classes.map(c => `<option value="${c.key}">${c.name}</option>`).join('');
-  const fill = () => { const c = D.classes.find(x => x.key === cs.value); ss.innerHTML = c.specs.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); };
+  const fill = () => { const c = D.classes.find(x => x.key === cs.value); ss.innerHTML = c.specs.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); ss.value = { PRIEST: 'shadow', WARLOCK: 'demonology' }[cs.value] || c.specs[0].id; };   // (no spec known: the one its class guide levels as)
   // start on the character picked in Gear upgrades (or the last pick here), else the first class
   const CH = window.WFCHAR ? WFCHAR.get() : {};
   let pick = LS('bis', null); if (!pick && CH.cls) pick = { c: CH.cls, s: CH.spec }; if (!pick) { try { const g = JSON.parse(localStorage.getItem('crafted-upgrades-v1') || '{}'); if (g.cls) pick = { c: g.cls, s: g.spec }; } catch (e) {} }
